@@ -16,6 +16,7 @@ export const CATEGORY: Record<string, { category: string; urgent: boolean }> = {
   INVITE_STUDENT: { category: 'ACCOUNT', urgent: true },
   INVITE_PARENT: { category: 'ACCOUNT', urgent: true },
   PASSWORD_RESET: { category: 'ACCOUNT', urgent: true },
+  CONTACT_VERIFY: { category: 'ACCOUNT', urgent: true },
   PAYMENT_RECEIVED: { category: 'FINANCE', urgent: false },
   RESULTS_PUBLISHED: { category: 'ACADEMIC', urgent: false },
   ASSIGNMENT_NEW: { category: 'ACADEMIC', urgent: false },

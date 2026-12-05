@@ -31,6 +31,7 @@ model User {
   username       String?    @unique // e.g. student ID login
   passwordHash   String?
   displayName    String
+  photoKey       String?
   locale         Locale     @default(si)
   status         UserStatus @default(ACTIVE)
   emailVerifiedAt DateTime?

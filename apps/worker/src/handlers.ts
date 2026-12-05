@@ -186,6 +186,15 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
     });
   },
 
+  /** A user asked to change their email/phone: the code goes only to the NEW address, proving they control it. */
+  'auth.contact_verify': async (tx, p) => {
+    await notify(tx, {
+      userId: p.userId, event: 'CONTACT_VERIFY', dedupeKey: `contact:${createHash('sha256').update(String(p.tokenId)).digest('hex')}`, inApp: false,
+      vars: { code: String(p.code) },
+      channels: [{ channel: p.kind === 'email' ? 'EMAIL' : 'SMS', target: p.value }],
+    });
+  },
+
   'class.reminder': async (tx, p) => {
     const cls = await className(tx, { sessionId: p.sessionId });
     const enrolled = await tx.enrollment.findMany({ where: { classId: cls.session!.classId, status: 'ACTIVE' }, include: { student: true } });
@@ -260,4 +269,5 @@ export const SECRET_FIELDS: Record<string, (p: Payload) => Payload> = {
   'student.approved': (p) => ({ ...p, invites: (p.invites ?? []).map((i: Payload) => ({ userId: i.userId, token: '[REDACTED]' })) }),
   'auth.password_reset_requested': (p) => ({ ...p, token: '[REDACTED]' }),
   'user.invited': (p) => ({ ...p, token: '[REDACTED]' }),
+  'auth.contact_verify': (p) => ({ ...p, code: '[REDACTED]' }),
 };

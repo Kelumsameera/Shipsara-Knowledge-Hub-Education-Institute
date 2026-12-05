@@ -101,6 +101,7 @@ export const si: DeepString<typeof en> = {
     CLASS_RESCHEDULED: '{{date}} දින {{className}} පන්තිය {{newDate}} දින {{time}} ට වෙනස් කර ඇත. – Sipsara Knowledge Hub',
     INVITE_STUDENT: 'Sipsara Knowledge Hub වෙත සාදරයෙන් පිළිගනිමු! සිසු අංකය: {{studentNo}}. ඔබගේ මුරපදය මෙතැනින් සකසන්න (දින 7ක් වලංගුයි): {{link}}',
     INVITE_PARENT: 'Sipsara Knowledge Hub: {{studentName}} ලියාපදිංචි විය (අංකය {{studentNo}}). දෙමාපිය ගිණුම මෙතැනින් සාදන්න (දින 7ක් වලංගුයි): {{link}}',
+    CONTACT_VERIFY: 'Sipsara Knowledge Hub: ඔබගේ තහවුරු කිරීමේ කේතය {{code}} (මිනිත්තු 10ක් වලංගුයි). එය කිසිවෙකුට නොදෙන්න.',
     PASSWORD_RESET: 'Sipsara Knowledge Hub: මුරපදය මෙතැනින් වෙනස් කරන්න (මිනිත්තු 30ක් වලංගුයි): {{link}}. ඔබ මෙය ඉල්ලුවේ නැත්නම් නොසලකා හරින්න.',
   },
   notificationTitles: {
@@ -109,7 +110,7 @@ export const si: DeepString<typeof en> = {
     ENROLLMENT_CONFIRMED: 'ලියාපදිංචිය තහවුරුයි', CLASS_REMINDER: 'පන්තිය ඉක්මනින් ආරම්භ වේ', CLASS_CANCELLED: 'පන්තිය අවලංගුයි',
     CLASS_RESCHEDULED: 'පන්තියේ වේලාව වෙනස් විය', REGISTRATION_APPROVED: 'ලියාපදිංචිය අනුමතයි', PAYMENT_RECEIVED: 'ගෙවීම ලැබුණි',
     ASSIGNMENT_NEW: 'නව පැවරුමක්', ASSIGNMENT_MARKED: 'පැවරුම ලකුණු කළා', RESULTS_PUBLISHED: 'ප්‍රතිඵල නිකුත් විය', INVITE_STUDENT: 'ඔබගේ ගිණුම සකසන්න', INVITE_PARENT: 'දෙමාපිය ගිණුම සකසන්න',
-    PASSWORD_RESET: 'මුරපදය වෙනස් කිරීම',
+    PASSWORD_RESET: 'මුරපදය වෙනස් කිරීම', CONTACT_VERIFY: 'තහවුරු කිරීමේ කේතය',
   },
   fin: {
     refundHint: 'මුදල් ආපසු දීමට පෙර දෙවන පුද්ගලයෙකුගේ අනුමැතිය අවශ්‍යයි.', discountHint: 'සෑම භාවිතයක්ම සොයාගත හැකි වන පරිදි වට්ටම් කේත සෑදීමෙන් පසු වෙනස් කළ නොහැක.', value: 'වටිනාකම', uses: 'භාවිත වාර ගණන',
@@ -231,6 +232,14 @@ export const si: DeepString<typeof en> = {
     notSet: 'සකසා නැත', keepSecret: 'සුරැකී ඇත. තබා ගැනීමට හිස්ව තබන්න, නැතහොත් ප්‍රතිස්ථාපනයට නව අගයක් ඇතුළත් කරන්න.', secretHint: 'සංකේතනය කර ගබඩා වේ. සුරැකීමෙන් පසු බැලිය නොහැක.',
     enabled: 'මෙම සම්බන්ධතාවය භාවිත කරන්න', sandboxLabel: 'පරීක්ෂණ (sandbox) ආකාරය', testBtn: 'සම්බන්ධතාවය පරීක්ෂා කරන්න',
     test: { CONNECTED: 'සම්බන්ධතා පරීක්ෂණය සාර්ථකයි', REJECTED: 'සේවා සපයන්නා මෙම අක්තපත්‍ර ප්‍රතික්ෂේප කළේය', UNREACHABLE: 'සේවා සපයන්නා වෙත ළඟා විය නොහැකි විය', NOT_CONFIGURED: 'තවම සකසා නැත', NOT_VERIFIABLE: 'PayHere ස්වයංක්‍රීයව පරීක්ෂා කළ නොහැක. තහවුරු කිරීමට sandbox ගෙවීමක් කරන්න.', NOT_AVAILABLE: 'මෙම සේවාදායකයේ ඊමේල් පරීක්ෂාව නොමැත' },
+  },
+  pf: {
+    edit: 'විස්තර සංස්කරණය', saveName: 'නම සුරකින්න', photo: 'පැතිකඩ ඡායාරූපය', uploadPhoto: 'ඡායාරූපය උඩුගත කරන්න', removePhoto: 'ඡායාරූපය ඉවත් කරන්න', photoHint: 'PNG, JPEG හෝ WebP, 2 MB දක්වා.',
+    change: 'වෙනස් කරන්න', changeEmail: 'ඊමේල් ලිපිනය වෙනස් කරන්න', changePhone: 'ජංගම දුරකථන අංකය වෙනස් කරන්න', newEmail: 'නව ඊමේල් ලිපිනය', newPhone: 'නව ජංගම දුරකථන අංකය', sendCode: 'කේතය යවන්න',
+    codeSent: '{{target}} වෙත ඉලක්කම් 6ක කේතයක් යැව්වා. එය මිනිත්තු 10ක් වලංගුයි.', code: 'තහවුරු කිරීමේ කේතය', confirm: 'තහවුරු කරන්න', verified: 'තහවුරු කර ඇත', unverified: 'තහවුරු කර නැත',
+    changed: 'යාවත්කාලීන කළා. අනෙක් උපාංගවලින් ඉවත් කළා.', inUse: 'මෙම ලිපිනය වෙනත් ගිණුමකට අයත්ය. වෙනත් එකක් භාවිත කරන්න හෝ කාර්යාලය අමතන්න.',
+    codeInvalid: 'කේතය වැරදියි හෝ කල් ඉකුත් වී ඇත. නව කේතයක් ඉල්ලන්න.', unchanged: 'මෙය දැනටමත් ඔබගේ ලිපිනයයි.', badValue: 'ලිපිනය පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
+    photoBad: '2 MB දක්වා PNG, JPEG හෝ WebP රූපයක් තෝරන්න.', photoSaved: 'ඡායාරූපය යාවත්කාලීන කළා', photoRemoved: 'ඡායාරූපය ඉවත් කළා',
   },
   ui: {
     p: { name: 'නම', email: 'ඊමේල්', phone: 'ජංගම දුරකථන අංකය', language: 'භාෂාව', role: 'වත්මන් භූමිකාව', roles: 'ඔබගේ භූමිකා', notSet: 'සකසා නැහැ', contactOffice: 'ඔබගේ නම, ඊමේල් හෝ ජංගම අංකය වෙනස් කිරීමට කරුණාකර ආයතන කාර්යාලය අමතන්න. වෙනස් කිරීමට පෙර මෙම තොරතුරු පරීක්ෂා කරනවා.', mfa: 'පියවර දෙකේ තහවුරු කිරීම', mfaOn: 'සක්‍රියයි', mfaOff: 'අක්‍රියයි', current: 'වත්මන් මුරපදය', newPw: 'නව මුරපදය', confirm: 'නව මුරපදය නැවත දෙන්න', mismatch: 'නව මුරපද දෙක සමාන නැහැ', changed: 'මුරපදය වෙනස් කළා. අනෙක් උපාංග වලින් ඉවත් කළා.', change: 'මුරපදය වෙනස් කරන්න', sessions: 'පිවිසී ඇති උපාංග', sessionsHint: 'ඔබ නොහඳුනන ඕනෑම උපාංගයකින් ඉවත් වන්න.', unknownDevice: 'නොදන්නා උපාංගය', lastUsed: 'අවසන් වරට {{when}}', revoke: 'ඉවත් කරන්න', revokeAll: 'සියලු උපාංග වලින් ඉවත් වන්න', revoked: 'උපාංගය ඉවත් කළා', confirmRevokeAll: 'මෙම උපාංගය ඇතුළුව සියලු උපාංග වලින් ඉවත් වන්නද?' },

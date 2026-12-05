@@ -96,6 +96,7 @@ export const en = {
     CLASS_RESCHEDULED: '{{className}} class on {{date}} has been moved to {{newDate}} at {{time}}. – Sipsara Knowledge Hub',
     INVITE_STUDENT: 'Welcome to Sipsara Knowledge Hub! Student ID: {{studentNo}}. Set your password here (valid 7 days): {{link}}',
     INVITE_PARENT: 'Sipsara Knowledge Hub: {{studentName}} is registered (ID {{studentNo}}). Create your parent account here (valid 7 days): {{link}}',
+    CONTACT_VERIFY: 'Sipsara Knowledge Hub: your verification code is {{code}} (valid 10 minutes). Do not share it with anyone.',
     PASSWORD_RESET: 'Sipsara Knowledge Hub: reset your password here (valid 30 minutes): {{link}}. If you did not ask for this, ignore this message.',
   },
   notificationTitles: {
@@ -104,7 +105,7 @@ export const en = {
     ENROLLMENT_CONFIRMED: 'Enrolment confirmed', CLASS_REMINDER: 'Class starting soon', CLASS_CANCELLED: 'Class cancelled',
     CLASS_RESCHEDULED: 'Class rescheduled', REGISTRATION_APPROVED: 'Registration approved', PAYMENT_RECEIVED: 'Payment received',
     ASSIGNMENT_NEW: 'New assignment', ASSIGNMENT_MARKED: 'Assignment marked', RESULTS_PUBLISHED: 'Results published', INVITE_STUDENT: 'Set up your account', INVITE_PARENT: 'Set up your parent account',
-    PASSWORD_RESET: 'Password reset',
+    PASSWORD_RESET: 'Password reset', CONTACT_VERIFY: 'Verification code',
   },
   fin: {
     refundHint: 'Refunds need approval by a second person before money is returned.', discountHint: 'Discount codes cannot be edited after creation, so every use stays traceable.', value: 'Value', uses: 'Times used',
@@ -226,6 +227,14 @@ export const en = {
     notSet: 'Not set', keepSecret: 'Saved. Leave empty to keep it, or type a new value to replace it.', secretHint: 'Stored encrypted. It cannot be viewed after saving.',
     enabled: 'Use this connection', sandboxLabel: 'Test (sandbox) mode', testBtn: 'Test connection',
     test: { CONNECTED: 'Connection test passed', REJECTED: 'The provider rejected these credentials', UNREACHABLE: 'Could not reach the provider', NOT_CONFIGURED: 'Not configured yet', NOT_VERIFIABLE: 'PayHere cannot be tested automatically. Make a sandbox payment to confirm.', NOT_AVAILABLE: 'Email testing is not available on this server' },
+  },
+  pf: {
+    edit: 'Edit details', saveName: 'Save name', photo: 'Profile photo', uploadPhoto: 'Upload photo', removePhoto: 'Remove photo', photoHint: 'PNG, JPEG or WebP, up to 2 MB.',
+    change: 'Change', changeEmail: 'Change email', changePhone: 'Change mobile number', newEmail: 'New email address', newPhone: 'New mobile number', sendCode: 'Send code',
+    codeSent: 'We sent a 6-digit code to {{target}}. It is valid for 10 minutes.', code: 'Verification code', confirm: 'Confirm', verified: 'Verified', unverified: 'Not verified',
+    changed: 'Updated. Other devices have been signed out.', inUse: 'This address belongs to another account. Use a different one or contact the office.',
+    codeInvalid: 'The code is wrong or has expired. Request a new code.', unchanged: 'This is already your current address.', badValue: 'Check the address and try again.',
+    photoBad: 'Choose a PNG, JPEG or WebP image up to 2 MB.', photoSaved: 'Photo updated', photoRemoved: 'Photo removed',
   },
   ui: {
     p: { name: 'Name', email: 'Email', phone: 'Mobile number', language: 'Language', role: 'Current role', roles: 'Your roles', notSet: 'Not set', contactOffice: 'To change your name, email or mobile number, please contact the institute office. These details are checked before they change.', mfa: 'Two-step verification', mfaOn: 'On', mfaOff: 'Off', current: 'Current password', newPw: 'New password', confirm: 'Confirm new password', mismatch: 'The two new passwords do not match', changed: 'Password changed. Other devices have been signed out.', change: 'Change password', sessions: 'Signed-in devices', sessionsHint: 'Sign out any device you do not recognise.', unknownDevice: 'Unknown device', lastUsed: 'Last used {{when}}', revoke: 'Sign out', revokeAll: 'Sign out all devices', revoked: 'Device signed out', confirmRevokeAll: 'Sign out every device, including this one?' },
