@@ -20,7 +20,7 @@ const SECTIONS: Sec[] = [
   { href: '/settings/security-policy', key: 'st.securityPolicy', icon: ShieldCheck, perm: 'settings.manage', ready: true },
   { href: '/settings/integrations', key: 'ui.s.integrations', icon: Plug, perm: 'integrations.manage', ready: true },
   { href: '/admin/users', key: 'ui.s.users', icon: UserCog, perm: 'users.read', ready: true },
-  { href: '/admin/backup', key: 'ui.s.backup', icon: DatabaseBackup, perm: 'settings.manage', ready: true },
+  { href: '/admin/backup', key: 'ui.s.backup', icon: DatabaseBackup, perm: 'backups.manage', ready: true },
 ];
 export function useSections() { const me = useMe(); return SECTIONS.filter((s) => !s.perm || me.permissions.includes(s.perm)); }
 

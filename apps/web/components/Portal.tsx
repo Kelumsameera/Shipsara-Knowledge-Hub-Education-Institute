@@ -89,7 +89,7 @@ const STAFF: NavGroup[] = [
     { href: '/admin/audit', key: 'ui.n.audit', icon: ScrollText, perm: 'audit.read' },
     { href: '/settings/integrations', key: 'ui.n.integrations', icon: Plug, perm: 'integrations.manage' },
     { href: '/settings', key: 'ui.n.settings', icon: Settings },
-    { href: '/admin/backup', key: 'ui.n.backup', icon: DatabaseBackup, perm: 'settings.manage', soon: true },
+    { href: '/admin/backup', key: 'ui.n.backup', icon: DatabaseBackup, perm: 'backups.manage' },
   ] },
 ];
 const ACCOUNT: NavGroup = { key: 'ui.g.account', items: [{ href: '/settings/appearance', key: 'ui.n.appearance', icon: Palette }, { href: '/settings', key: 'ui.s.title', icon: Settings }] };

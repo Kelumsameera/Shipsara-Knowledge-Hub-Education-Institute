@@ -24,6 +24,8 @@ CMD ["sh", "-c", "npx prisma migrate deploy && npx ts-node prisma/seed.ts"]
 
 FROM build AS api
 ENV NODE_ENV=production PORT=4000 STORAGE_DIR=/data/storage
+# pg_dump must match the server's major version (postgres:17) for in-app encrypted backups.
+RUN apt-get update && apt-get install -y --no-install-recommends curl gnupg  && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor -o /usr/share/keyrings/pgdg.gpg  && echo "deb [signed-by=/usr/share/keyrings/pgdg.gpg] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list  && apt-get update && apt-get install -y --no-install-recommends postgresql-client-17  && apt-get purge -y curl gnupg && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
 RUN mkdir -p /data/storage && chown node:node /data/storage
 WORKDIR /app/apps/api
 USER node

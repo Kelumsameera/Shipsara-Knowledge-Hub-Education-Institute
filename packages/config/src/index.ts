@@ -20,7 +20,7 @@ export const PERMISSIONS = [
   'certificates.issue', 'certificates.revoke',
   'notifications.send', 'announcements.manage',
   'reports.read', 'reports.export',
-  'cms.manage', 'settings.manage', 'integrations.manage', 'audit.read',
+  'cms.manage', 'settings.manage', 'integrations.manage', 'backups.manage', 'audit.read',
   'support.handle',
 ] as const;
 
@@ -51,7 +51,7 @@ const without = (...p: Permission[]) => ALL.filter((x) => !p.includes(x));
 /** Default grants. Teacher/student/parent permissions are further scoped by ownership in services. */
 export const ROLE_PERMISSIONS: Record<SystemRole, Permission[]> = {
   SUPER_ADMIN: ALL,
-  INSTITUTE_ADMIN: without('integrations.manage'),
+  INSTITUTE_ADMIN: without('integrations.manage', 'backups.manage'),
   BRANCH_MANAGER: [
     'users.read', 'branches.read', 'students.read', 'students.manage', 'students.approve',
     'guardians.read', 'guardians.manage', 'guardians.verify', 'teachers.read', 'academics.read',

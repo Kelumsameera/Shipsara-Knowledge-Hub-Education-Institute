@@ -250,6 +250,15 @@ export const en = {
     cancelled: 'Session cancelled. Families will be notified.', moved: 'Session moved. Families will be notified.', openClass: 'Open class', allClasses: 'All classes',
     st: { SCHEDULED: 'Scheduled', READY: 'Ready', LIVE: 'Live', COMPLETED: 'Completed', CANCELLED: 'Cancelled', RESCHEDULED: 'Moved' },
   },
+  bk: {
+    download: 'Download backup', 
+    hint: 'Encrypted copies of the database. Only the super admin can create or download them.',
+    create: 'Create backup', created: 'Backup started. It appears below when finished.', toolOk: 'Backup tool ready: {{v}}',
+    toolMissing: 'The database backup tool (pg_dump) is not installed on this server, so backups cannot be created here. Ask your system administrator to install the PostgreSQL client tools or set PG_DUMP_PATH.',
+    encrypted: 'Backups are encrypted with the server key. A downloaded file can only be restored by someone who holds that key.',
+    restoreTitle: 'Restoring', restore: 'Restoring is done by a system administrator, not from this page, so a click can never overwrite live data. See scripts/backup/restore.mjs.',
+    size: 'Size', by: 'Started by', st: { RUNNING: 'Running', DONE: 'Ready', FAILED: 'Failed' }, confirmDelete: 'Delete this backup file permanently?', running: 'A backup is already running.',
+  },
   ui: {
     branch: 'Branch', allBranches: 'All branches', myBranches: 'All my branches',
     p: { name: 'Name', email: 'Email', phone: 'Mobile number', language: 'Language', role: 'Current role', roles: 'Your roles', notSet: 'Not set', contactOffice: 'To change your name, email or mobile number, please contact the institute office. These details are checked before they change.', mfa: 'Two-step verification', mfaOn: 'On', mfaOff: 'Off', current: 'Current password', newPw: 'New password', confirm: 'Confirm new password', mismatch: 'The two new passwords do not match', changed: 'Password changed. Other devices have been signed out.', change: 'Change password', sessions: 'Signed-in devices', sessionsHint: 'Sign out any device you do not recognise.', unknownDevice: 'Unknown device', lastUsed: 'Last used {{when}}', revoke: 'Sign out', revokeAll: 'Sign out all devices', revoked: 'Device signed out', confirmRevokeAll: 'Sign out every device, including this one?' },

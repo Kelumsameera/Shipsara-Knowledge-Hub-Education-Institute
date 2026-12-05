@@ -141,7 +141,7 @@ export function safeEqual(a: string, b: string) {
   return ab.length === bb.length && timingSafeEqual(ab, bb);
 }
 
-function encKey() {
+export function encKey() {
   const k = process.env.APP_ENCRYPTION_KEY;
   if (!k || Buffer.from(k, 'base64').length !== 32) throw new Error('APP_ENCRYPTION_KEY must be 32 bytes base64');
   return Buffer.from(k, 'base64');

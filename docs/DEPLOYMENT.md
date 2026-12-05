@@ -57,7 +57,14 @@ Until real credentials are entered, the system uses clearly labelled development
 
 ## Backups
 
-- **Database:** run `docker compose exec db pg_dump -U skh -Fc skh > skh-$(date +%F).dump` nightly. Copy the dump off the server and test restores with `pg_restore` on staging.
+- **In the app:** the super admin can create encrypted backups under *Admin → Backups*. Files are written to `storage/backups` as `.skhbak` (AES-256-GCM with a key derived from `APP_ENCRYPTION_KEY`). The API image includes `pg_dump` 17; elsewhere set `PG_DUMP_PATH`. Without `pg_dump` the page says so and refuses to create a backup.
+- **Restoring** is never done from the web UI. On an admin machine:
+  ```sh
+  APP_ENCRYPTION_KEY=<same key> node scripts/backup/restore.mjs sipsara-<id>.skhbak restore.dump
+  pg_restore --no-owner --no-privileges --dbname "<EMPTY target database URL>" restore.dump
+  ```
+  Restore into a new, empty database first, check it, then switch `DATABASE_URL`. Never restore over the live database.
+- **Scheduled:** also run `docker compose exec db pg_dump -U skh -Fc skh > skh-$(date +%F).dump` nightly. Copy dumps off the server and test restores with `pg_restore` on staging.
 - **Files:** the `storage` volume holds lesson videos. Back it up with the database.
 - Store `APP_ENCRYPTION_KEY` separately from the backups.
 
