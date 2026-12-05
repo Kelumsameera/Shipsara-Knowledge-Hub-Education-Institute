@@ -158,3 +158,14 @@ th { color: var(--text-2); font-weight: 650; font-size: var(--fs-1); }
 .qr-card img { width: 240px; height: 240px; image-rendering: pixelated; }
 .scan-result { font-size: var(--fs-4); font-weight: 800; padding: 1.25rem; border-radius: var(--r-m); }
 @media (min-width: 861px) { .hide-desktop { display: none !important; } }
+
+/* Receipts & key-value lists */
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0; }
+.kv dt { color: var(--muted, #655C73); }
+.kv dd { margin: 0; }
+.receipt table { width: 100%; border-collapse: collapse; }
+.receipt th, .receipt td { padding: .5rem 0; border-bottom: 1px solid #e6def5; text-align: left; }
+@media print {
+  .no-print, .site-header, .site-footer { display: none !important; }
+  .receipt { box-shadow: none; border: 0; }
+}

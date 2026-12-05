@@ -105,4 +105,20 @@ export const si: DeepString<typeof en> = {
     CLASS_RESCHEDULED: 'පන්තියේ වේලාව වෙනස් විය', REGISTRATION_APPROVED: 'ලියාපදිංචිය අනුමතයි', PAYMENT_RECEIVED: 'ගෙවීම ලැබුණි',
     RESULTS_PUBLISHED: 'ප්‍රතිඵල නිකුත් විය', INVITE_STUDENT: 'ඔබගේ ගිණුම සකසන්න', INVITE_PARENT: 'දෙමාපිය ගිණුම සකසන්න',
     PASSWORD_RESET: 'මුරපදය වෙනස් කිරීම',
-  },};
+  },
+  fin: {
+    outstanding: 'ගෙවිය යුතු මුදල', overdue: 'කල් ඉකුත් බිල්පත්', invoices: 'බිල්පත්', payments: 'ගෙවීම්', receipts: 'රිසිට්පත්',
+    invoiceNo: 'බිල්පත', receiptNo: 'රිසිට්පත', date: 'දිනය', dueDate: 'ගෙවිය යුතු දිනය', total: 'මුළු මුදල', paid: 'ගෙවූ මුදල', balance: 'ඉතිරි මුදල', amount: 'මුදල',
+    method: 'ක්‍රමය', status: 'තත්ත්වය', payOnline: 'ඔන්ලයින් ගෙවන්න', paying: 'PayHere විවෘත කරමින්…', viewReceipt: 'රිසිට්පත බලන්න', print: 'මුද්‍රණය කරන්න',
+    nothingDue: 'දැනට ගෙවිය යුතු කිසිවක් නැහැ.', noPayments: 'තවම ගෙවීම් නැහැ.', subscriptions: 'දායකත්ව', validUntil: 'වලංගු වන්නේ',
+    onlineUnavailable: 'ඔන්ලයින් ගෙවීම් තවම සකසා නැහැ. කරුණාකර කාර්යාලයේදී ගෙවන්න.', sandboxNote: 'පරීක්ෂණ ප්‍රකාරය: PayHere sandbox, සැබෑ මුදල් අය නොකෙරේ.',
+    returned: 'ස්තූතියි. PayHere ගෙවීම තහවුරු කරමින් සිටී; තහවුරු වූ පසු රිසිට්පත මෙහි පෙන්වයි.', cancelled: 'ගෙවීම අවලංගු කළා. කිසිදු මුදලක් අය කළේ නැහැ.',
+    backToFees: 'පන්ති ගාස්තු වෙත', receivedBy: 'භාරගත්තේ', student: 'සිසුවා', allocatedTo: 'යොදාගත්තේ', credit: 'ඉතිරිය ශේෂයක් ලෙස',
+    collectedToday: 'අද ලැබුණු මුදල', openInvoices: 'නොගෙවූ බිල්පත්', pendingVerification: 'තහවුරු කළ යුතු බැංකු ගෙවීම්', refundRequests: 'ආපසු ගෙවීම් ඉල්ලීම්',
+    recordPayment: 'ගෙවීමක් ඇතුළත් කරන්න', studentNo: 'සිසු අංකය', findStudent: 'සිසුවා සොයන්න', reference: 'බැංකු යොමු අංකය', note: 'සටහන',
+    save: 'ගෙවීම සුරකින්න', saved: 'ගෙවීම සුරැකුණා', approve: 'අනුමත කරන්න', reject: 'ප්‍රතික්ෂේප කරන්න', generateMonthly: 'මාසික පන්ති බිල්පත් සාදන්න', month: 'මාසය',
+    generate: 'බිල්පත් සාදන්න', generated: 'අලුතින් {{created}}ක්, දැනටමත් තිබුණේ {{skipped}}ක්', requestRefund: 'ආපසු ගෙවීමක් ඉල්ලන්න', reason: 'හේතුව',
+    methods: { CASH: 'මුදලින්', BANK_TRANSFER: 'බැංකු මාරුව', CARD: 'කාඩ්පත', ONLINE_GATEWAY: 'ඔන්ලයින් (PayHere)', OTHER: 'වෙනත්' },
+    statuses: { DRAFT: 'කෙටුම්පත', ISSUED: 'නොගෙවූ', PARTIALLY_PAID: 'කොටසක් ගෙවූ', PAID: 'ගෙවූ', VOID: 'අවලංගු', REFUNDED: 'ආපසු ගෙවූ', PENDING: 'බලාපොරොත්තුවෙන්', PENDING_VERIFICATION: 'පරීක්ෂා කරමින්', COMPLETED: 'සම්පූර්ණයි', FAILED: 'අසාර්ථකයි', REVERSED: 'ආපසු ගෙවූ', ACTIVE: 'සක්‍රීයයි', GRACE_PERIOD: 'සහන කාලය', EXPIRED: 'කල් ඉකුත්', CANCELLED: 'අවලංගුයි', SUSPENDED: 'අත්හිටුවා ඇත', REQUESTED: 'ඉල්ලා ඇත', PROCESSED: 'සම්පූර්ණ කළා', REJECTED: 'ප්‍රතික්ෂේපිතයි', APPROVED: 'අනුමතයි' },
+  },
+};

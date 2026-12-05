@@ -111,6 +111,18 @@ async function generateSessions() {
   if (created) console.log(`Generated ${created} class sessions (${from} → ${to}).`);
 }
 
+/** ACTIVE → GRACE_PERIOD after the end date; EXPIRED (access revoked) after grace. Runs every scheduler tick. */
+async function expireSubscriptions() {
+  const now = new Date();
+  await db.subscription.updateMany({ where: { status: 'ACTIVE', endsAt: { lt: now }, graceEndsAt: { gt: now } }, data: { status: 'GRACE_PERIOD' } });
+  const ending = await db.subscription.findMany({ where: { status: { in: ['ACTIVE', 'GRACE_PERIOD'] }, graceEndsAt: { lte: now } }, select: { id: true } });
+  for (const x of ending) await db.$transaction([
+    db.subscription.update({ where: { id: x.id }, data: { status: 'EXPIRED' } }),
+    db.accessEntitlement.updateMany({ where: { subscriptionId: x.id, revokedAt: null }, data: { revokedAt: now } }),
+  ]);
+  if (ending.length) console.log(`Expired ${ending.length} subscriptions.`);
+}
+
 async function loop(name: string, fn: () => Promise<number | void>, idleMs: number) {
   while (!stopping) {
     let busy = false;
@@ -124,7 +136,7 @@ async function main() {
   console.log('Sipsara worker started (PostgreSQL-backed queue).');
   const shutdown = () => { stopping = true; };
   process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);
-  await Promise.all([loop('outbox', processOutbox, 1000), loop('delivery', processDeliveries, 2000), loop('scheduler', async () => { await scheduleReminders(); await generateSessions(); }, 60_000)]);
+  await Promise.all([loop('outbox', processOutbox, 1000), loop('delivery', processDeliveries, 2000), loop('scheduler', async () => { await scheduleReminders(); await generateSessions(); await expireSubscriptions(); }, 60_000)]);
   await db.$disconnect();
   console.log('Worker stopped.');
 }

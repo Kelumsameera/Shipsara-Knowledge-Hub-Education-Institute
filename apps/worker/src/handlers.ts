@@ -91,6 +91,19 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
     }
   },
 
+  'payment.completed': async (tx, p) => {
+    const student = await tx.student.findUniqueOrThrow({ where: { id: p.studentId } });
+    const amount = `Rs. ${(Number(p.amount) / 100).toLocaleString('en-LK', { minimumFractionDigits: 2 })}`;
+    for (const g of await guardiansOf(tx, p.studentId)) {
+      const u = g.guardian.user!;
+      await notify(tx, {
+        userId: u.id, event: 'PAYMENT_RECEIVED', dedupeKey: `payment:${p.paymentId}:${u.id}`,
+        vars: { studentName: studentName(student, u.locale as Locale), amount, receiptNo: String(p.receiptNo) },
+        channels: await pushTargets(tx, u.id),
+      });
+    }
+  },
+
   /** Invitation delivery for newly approved students and their guardians. */
   'student.approved': async (tx, p) => {
     const student = await tx.student.findUniqueOrThrow({ where: { id: p.studentId }, include: { guardians: { include: { guardian: true } } } });

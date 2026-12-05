@@ -248,6 +248,7 @@ model Student {
   attendanceEvents AttendanceEvent[]
   attendanceSummaries AttendanceSummary[]
   invoices         Invoice[]
+  payments         Payment[]
   subscriptions    Subscription[]
   examAttempts     ExamAttempt[]
   examResults      ExamResult[]
@@ -923,6 +924,7 @@ model Payment {
   verifiedAt    DateTime?
   note          String?
   createdAt     DateTime      @default(now())
+  student       Student       @relation(fields: [studentId], references: [id])
   allocations   PaymentAllocation[]
   refunds       Refund[]
 

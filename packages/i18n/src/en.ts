@@ -100,4 +100,20 @@ export const en = {
     CLASS_RESCHEDULED: 'Class rescheduled', REGISTRATION_APPROVED: 'Registration approved', PAYMENT_RECEIVED: 'Payment received',
     RESULTS_PUBLISHED: 'Results published', INVITE_STUDENT: 'Set up your account', INVITE_PARENT: 'Set up your parent account',
     PASSWORD_RESET: 'Password reset',
-  },} as const;
+  },
+  fin: {
+    outstanding: 'Amount due', overdue: 'Overdue invoices', invoices: 'Invoices', payments: 'Payments', receipts: 'Receipts',
+    invoiceNo: 'Invoice', receiptNo: 'Receipt', date: 'Date', dueDate: 'Due', total: 'Total', paid: 'Paid', balance: 'Balance', amount: 'Amount',
+    method: 'Method', status: 'Status', payOnline: 'Pay online', paying: 'Opening PayHere…', viewReceipt: 'View receipt', print: 'Print',
+    nothingDue: 'Nothing to pay right now.', noPayments: 'No payments yet.', subscriptions: 'Subscriptions', validUntil: 'Valid until',
+    onlineUnavailable: 'Online payment is not set up yet. Please pay at the front office.', sandboxNote: 'Test mode: PayHere sandbox, no real money is charged.',
+    returned: 'Thank you. Your payment is being confirmed by PayHere; the receipt appears here once it is confirmed.', cancelled: 'Payment was cancelled. Nothing was charged.',
+    backToFees: 'Back to class fees', receivedBy: 'Received by', student: 'Student', allocatedTo: 'Applied to', credit: 'Kept as credit',
+    collectedToday: 'Collected today', openInvoices: 'Open invoices', pendingVerification: 'Bank transfers to verify', refundRequests: 'Refund requests',
+    recordPayment: 'Record a payment', studentNo: 'Student ID', findStudent: 'Find student', reference: 'Bank reference', note: 'Note',
+    save: 'Save payment', saved: 'Payment saved', approve: 'Approve', reject: 'Reject', generateMonthly: 'Create monthly class invoices', month: 'Month',
+    generate: 'Create invoices', generated: '{{created}} created, {{skipped}} already existed', requestRefund: 'Request refund', reason: 'Reason',
+    methods: { CASH: 'Cash', BANK_TRANSFER: 'Bank transfer', CARD: 'Card', ONLINE_GATEWAY: 'Online (PayHere)', OTHER: 'Other' },
+    statuses: { DRAFT: 'Draft', ISSUED: 'Unpaid', PARTIALLY_PAID: 'Part paid', PAID: 'Paid', VOID: 'Void', REFUNDED: 'Refunded', PENDING: 'Pending', PENDING_VERIFICATION: 'Being checked', COMPLETED: 'Completed', FAILED: 'Failed', REVERSED: 'Refunded', ACTIVE: 'Active', GRACE_PERIOD: 'Grace period', EXPIRED: 'Expired', CANCELLED: 'Cancelled', SUSPENDED: 'Suspended', REQUESTED: 'Requested', PROCESSED: 'Processed', REJECTED: 'Rejected', APPROVED: 'Approved' },
+  },
+} as const;
