@@ -522,3 +522,20 @@ a.kpi:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)
 .branch-sel { display: inline-flex; align-items: center; gap: .35rem; padding: 0 .5rem; height: 38px; border: 1px solid var(--line); border-radius: 10px; color: var(--text-2); }
 .branch-sel select { border: 0; background: transparent; min-height: 0; padding: 0; width: auto; max-width: 160px; color: var(--text); font: inherit; font-size: .88rem; }
 @media (max-width: 760px) { .branch-sel { display: none; } }
+
+/* Week timetable */
+.tt-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .5rem; }
+.tt-day { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-m); padding: .6rem; min-height: 160px; display: flex; flex-direction: column; gap: .4rem; }
+.tt-day[data-today="true"] { border-color: var(--purple); box-shadow: inset 0 3px 0 var(--purple); }
+.tt-day h3 { font-size: .85rem; margin: 0 0 .2rem; color: var(--text-2); font-weight: 600; }
+.tt-none { font-size: .8rem; margin: 0; }
+.tt-s { all: unset; box-sizing: border-box; cursor: pointer; color: var(--fg); display: flex; flex-direction: column; gap: .1rem; padding: .45rem .55rem; border-radius: 8px; background: var(--lavender); border-inline-start: 3px solid var(--purple); font-size: .82rem; }
+.tt-s:hover { background: var(--lavender-2); }
+.tt-s:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.tt-s[data-status="CANCELLED"], .tt-s[data-status="RESCHEDULED"] { opacity: .6; border-color: var(--bad); text-decoration: line-through; }
+.tt-s[data-status="LIVE"] { border-color: var(--ok); }
+.tt-time { font-variant-numeric: tabular-nums; color: var(--text-2); }
+.tt-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-meta { color: var(--text-2); font-size: .75rem; }
+@media (max-width: 1100px) { .tt-week { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .tt-week { grid-template-columns: 1fr; } .tt-day { min-height: 0; } }

@@ -243,6 +243,13 @@ export const en = {
     reason: 'Reason', reasonHint: 'Required. Say why (for example, a medical note or a scanner fault).', corrected: 'Attendance corrected',
     change: 'Change', by: 'By', when: 'When',
   },
+  tt: {
+    hint: 'Week view of class sessions in your scope. Select a session to cancel or move it; enrolled families are notified.',
+    prev: 'Previous week', next: 'Next week', thisWeek: 'This week', none: 'No sessions', room: 'Room', online: 'Online',
+    cancelSession: 'Cancel session', reschedule: 'Move session', reason: 'Reason', date: 'New date', start: 'Starts', end: 'Ends',
+    cancelled: 'Session cancelled. Families will be notified.', moved: 'Session moved. Families will be notified.', openClass: 'Open class', allClasses: 'All classes',
+    st: { SCHEDULED: 'Scheduled', READY: 'Ready', LIVE: 'Live', COMPLETED: 'Completed', CANCELLED: 'Cancelled', RESCHEDULED: 'Moved' },
+  },
   ui: {
     branch: 'Branch', allBranches: 'All branches', myBranches: 'All my branches',
     p: { name: 'Name', email: 'Email', phone: 'Mobile number', language: 'Language', role: 'Current role', roles: 'Your roles', notSet: 'Not set', contactOffice: 'To change your name, email or mobile number, please contact the institute office. These details are checked before they change.', mfa: 'Two-step verification', mfaOn: 'On', mfaOff: 'Off', current: 'Current password', newPw: 'New password', confirm: 'Confirm new password', mismatch: 'The two new passwords do not match', changed: 'Password changed. Other devices have been signed out.', change: 'Change password', sessions: 'Signed-in devices', sessionsHint: 'Sign out any device you do not recognise.', unknownDevice: 'Unknown device', lastUsed: 'Last used {{when}}', revoke: 'Sign out', revokeAll: 'Sign out all devices', revoked: 'Device signed out', confirmRevokeAll: 'Sign out every device, including this one?' },

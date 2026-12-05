@@ -39,7 +39,7 @@ const STAFF: NavGroup[] = [
     { href: '/admin/classes', key: 'nav.classes', icon: School, perm: 'classes.read' },
     { href: '/admin/classrooms', key: 'ui.n.classrooms', icon: DoorOpen, perm: 'academics.read' },
     { href: '/admin/years', key: 'ui.n.years', icon: CalendarRange, perm: 'academics.read' },
-    { href: '/admin/timetable', key: 'ui.n.timetable', icon: CalendarDays, perm: 'classes.read', soon: true },
+    { href: '/admin/timetable', key: 'ui.n.timetable', icon: CalendarDays, perm: 'classes.read' },
   ] },
   { key: 'ui.g.attendance', items: [
     { href: '/admin/attendance', key: 'ui.n.liveMonitor', icon: Activity, perm: 'attendance.read' },
