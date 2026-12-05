@@ -96,6 +96,7 @@ export const en = {
     CLASS_RESCHEDULED: '{{className}} class on {{date}} has been moved to {{newDate}} at {{time}}. – Sipsara Knowledge Hub',
     INVITE_STUDENT: 'Welcome to Sipsara Knowledge Hub! Student ID: {{studentNo}}. Set your password here (valid 7 days): {{link}}',
     INVITE_PARENT: 'Sipsara Knowledge Hub: {{studentName}} is registered (ID {{studentNo}}). Create your parent account here (valid 7 days): {{link}}',
+    CERTIFICATE_ISSUED: '{{studentName}} received a certificate: {{title}} ({{number}}). Anyone can check it at {{link}}',
     CONTACT_VERIFY: 'Sipsara Knowledge Hub: your verification code is {{code}} (valid 10 minutes). Do not share it with anyone.',
     PASSWORD_RESET: 'Sipsara Knowledge Hub: reset your password here (valid 30 minutes): {{link}}. If you did not ask for this, ignore this message.',
   },
@@ -105,7 +106,7 @@ export const en = {
     ENROLLMENT_CONFIRMED: 'Enrolment confirmed', CLASS_REMINDER: 'Class starting soon', CLASS_CANCELLED: 'Class cancelled',
     CLASS_RESCHEDULED: 'Class rescheduled', REGISTRATION_APPROVED: 'Registration approved', PAYMENT_RECEIVED: 'Payment received',
     ASSIGNMENT_NEW: 'New assignment', ASSIGNMENT_MARKED: 'Assignment marked', RESULTS_PUBLISHED: 'Results published', INVITE_STUDENT: 'Set up your account', INVITE_PARENT: 'Set up your parent account',
-    PASSWORD_RESET: 'Password reset', CONTACT_VERIFY: 'Verification code',
+    PASSWORD_RESET: 'Password reset', CONTACT_VERIFY: 'Verification code', CERTIFICATE_ISSUED: 'Certificate issued',
   },
   fin: {
     refundHint: 'Refunds need approval by a second person before money is returned.', discountHint: 'Discount codes cannot be edited after creation, so every use stays traceable.', value: 'Value', uses: 'Times used',
@@ -258,6 +259,16 @@ export const en = {
     encrypted: 'Backups are encrypted with the server key. A downloaded file can only be restored by someone who holds that key.',
     restoreTitle: 'Restoring', restore: 'Restoring is done by a system administrator, not from this page, so a click can never overwrite live data. See scripts/backup/restore.mjs.',
     size: 'Size', by: 'Started by', st: { RUNNING: 'Running', DONE: 'Ready', FAILED: 'Failed' }, confirmDelete: 'Delete this backup file permanently?', running: 'A backup is already running.',
+  },
+  ce: {
+    hint: 'Course completion certificates are issued automatically. Issue others here; each has a public verification link.',
+    issue: 'Issue certificate', issued: 'Certificate issued', number: 'Number', type: 'Type', title: 'Title', titleEn: 'Title (English)', titleSi: 'Title (Sinhala)',
+    valid: 'Valid', revoked: 'Revoked', revoke: 'Revoke', revokeTitle: 'Revoke certificate', revokeReason: 'Reason (shown to staff only, at least 5 characters)', revokedOk: 'Certificate revoked',
+    verify: 'Verification page', studentPick: 'Student ID or name', studentNotFound: 'No active student matches that ID.',
+    types: { COURSE_COMPLETION: 'Course completion', ACHIEVEMENT: 'Achievement', WORKSHOP: 'Workshop', PROFESSIONAL: 'Professional' },
+    subHint: 'Package subscriptions and their access periods. Start or renew a subscription from the student’s fee page.',
+    package: 'Package', period: 'Access period', invoice: 'Invoice', autoRenew: 'Auto-renew',
+    sst: { PENDING: 'Waiting for payment', ACTIVE: 'Active', GRACE_PERIOD: 'Grace period', EXPIRED: 'Expired', CANCELLED: 'Cancelled', SUSPENDED: 'Suspended', REFUNDED: 'Refunded' },
   },
   ui: {
     branch: 'Branch', allBranches: 'All branches', myBranches: 'All my branches',

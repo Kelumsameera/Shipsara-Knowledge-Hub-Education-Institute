@@ -52,14 +52,14 @@ const STAFF: NavGroup[] = [
     { href: '/teacher/courses', key: 'nav.recordedCourses', icon: PlaySquare, perm: 'courses.manage' },
     { href: '/admin/resources', key: 'ui.n.resources', icon: FolderOpen, perm: 'resources.manage', soon: true },
     { href: '/admin/packages', key: 'ui.n.packages', icon: Package, perm: 'packages.manage' },
-    { href: '/admin/subscriptions', key: 'ui.n.subscriptions', icon: Repeat, perm: 'subscriptions.read', soon: true },
+    { href: '/admin/subscriptions', key: 'ui.n.subscriptions', icon: Repeat, perm: 'subscriptions.read' },
   ] },
   { key: 'ui.g.exams', items: [
     { href: '/admin/question-bank', key: 'ui.n.questionBank', icon: FileQuestion, perm: 'exams.manage' },
     { href: '/admin/exams', key: 'nav.exams', icon: FileText, perm: 'exams.read' },
     { href: '/admin/assignments', key: 'nav.assignments', icon: ClipboardList, perm: 'assignments.manage' },
     { href: '/admin/exams?status=PUBLISHED', key: 'ui.n.results', icon: Award, perm: 'results.publish' },
-    { href: '/admin/certificates', key: 'ui.n.certificates', icon: BadgeCheck, perm: 'certificates.issue', soon: true },
+    { href: '/admin/certificates', key: 'ui.n.certificates', icon: BadgeCheck, perm: 'certificates.issue' },
   ] },
   { key: 'ui.g.finance', items: [
     { href: '/admin/finance', key: 'ui.n.finOverview', icon: Wallet, perm: ['finance.read', 'finance.collect'] },

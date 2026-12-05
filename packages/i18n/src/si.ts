@@ -101,6 +101,7 @@ export const si: DeepString<typeof en> = {
     CLASS_RESCHEDULED: '{{date}} දින {{className}} පන්තිය {{newDate}} දින {{time}} ට වෙනස් කර ඇත. – Sipsara Knowledge Hub',
     INVITE_STUDENT: 'Sipsara Knowledge Hub වෙත සාදරයෙන් පිළිගනිමු! සිසු අංකය: {{studentNo}}. ඔබගේ මුරපදය මෙතැනින් සකසන්න (දින 7ක් වලංගුයි): {{link}}',
     INVITE_PARENT: 'Sipsara Knowledge Hub: {{studentName}} ලියාපදිංචි විය (අංකය {{studentNo}}). දෙමාපිය ගිණුම මෙතැනින් සාදන්න (දින 7ක් වලංගුයි): {{link}}',
+    CERTIFICATE_ISSUED: '{{studentName}} හට සහතිකයක් ලැබුණි: {{title}} ({{number}}). ඕනෑම අයෙකුට එය {{link}} හි පරීක්ෂා කළ හැක.',
     CONTACT_VERIFY: 'Sipsara Knowledge Hub: ඔබගේ තහවුරු කිරීමේ කේතය {{code}} (මිනිත්තු 10ක් වලංගුයි). එය කිසිවෙකුට නොදෙන්න.',
     PASSWORD_RESET: 'Sipsara Knowledge Hub: මුරපදය මෙතැනින් වෙනස් කරන්න (මිනිත්තු 30ක් වලංගුයි): {{link}}. ඔබ මෙය ඉල්ලුවේ නැත්නම් නොසලකා හරින්න.',
   },
@@ -110,7 +111,7 @@ export const si: DeepString<typeof en> = {
     ENROLLMENT_CONFIRMED: 'ලියාපදිංචිය තහවුරුයි', CLASS_REMINDER: 'පන්තිය ඉක්මනින් ආරම්භ වේ', CLASS_CANCELLED: 'පන්තිය අවලංගුයි',
     CLASS_RESCHEDULED: 'පන්තියේ වේලාව වෙනස් විය', REGISTRATION_APPROVED: 'ලියාපදිංචිය අනුමතයි', PAYMENT_RECEIVED: 'ගෙවීම ලැබුණි',
     ASSIGNMENT_NEW: 'නව පැවරුමක්', ASSIGNMENT_MARKED: 'පැවරුම ලකුණු කළා', RESULTS_PUBLISHED: 'ප්‍රතිඵල නිකුත් විය', INVITE_STUDENT: 'ඔබගේ ගිණුම සකසන්න', INVITE_PARENT: 'දෙමාපිය ගිණුම සකසන්න',
-    PASSWORD_RESET: 'මුරපදය වෙනස් කිරීම', CONTACT_VERIFY: 'තහවුරු කිරීමේ කේතය',
+    PASSWORD_RESET: 'මුරපදය වෙනස් කිරීම', CONTACT_VERIFY: 'තහවුරු කිරීමේ කේතය', CERTIFICATE_ISSUED: 'සහතිකය නිකුත් කළා',
   },
   fin: {
     refundHint: 'මුදල් ආපසු දීමට පෙර දෙවන පුද්ගලයෙකුගේ අනුමැතිය අවශ්‍යයි.', discountHint: 'සෑම භාවිතයක්ම සොයාගත හැකි වන පරිදි වට්ටම් කේත සෑදීමෙන් පසු වෙනස් කළ නොහැක.', value: 'වටිනාකම', uses: 'භාවිත වාර ගණන',
@@ -263,6 +264,16 @@ export const si: DeepString<typeof en> = {
     encrypted: 'උපස්ථ සේවාදායක යතුරෙන් සංකේතනය කර ඇත. බාගත් ගොනුවක් ප්‍රතිස්ථාපනය කළ හැක්කේ එම යතුර ඇති අයට පමණි.',
     restoreTitle: 'ප්‍රතිස්ථාපනය', restore: 'ප්‍රතිස්ථාපනය කරන්නේ පද්ධති පරිපාලකයෙකු විසිනි, මෙම පිටුවෙන් නොවේ; එවිට එක ක්ලික් එකකින් සජීවී දත්ත මැකී යා නොහැක. scripts/backup/restore.mjs බලන්න.',
     size: 'ප්‍රමාණය', by: 'ආරම්භ කළේ', st: { RUNNING: 'ක්‍රියාත්මකයි', DONE: 'සූදානම්', FAILED: 'අසාර්ථකයි' }, confirmDelete: 'මෙම උපස්ථ ගොනුව සදහටම මකන්නද?', running: 'උපස්ථයක් දැනටමත් ක්‍රියාත්මකයි.',
+  },
+  ce: {
+    hint: 'පාඨමාලා අවසන් කිරීමේ සහතික ස්වයංක්‍රීයව නිකුත් වේ. අනෙක්වා මෙහි නිකුත් කරන්න; සෑම එකකටම පොදු තහවුරු කිරීමේ සබැඳියක් ඇත.',
+    issue: 'සහතිකයක් නිකුත් කරන්න', issued: 'සහතිකය නිකුත් කළා', number: 'අංකය', type: 'වර්ගය', title: 'මාතෘකාව', titleEn: 'මාතෘකාව (ඉංග්‍රීසි)', titleSi: 'මාතෘකාව (සිංහල)',
+    valid: 'වලංගුයි', revoked: 'අවලංගු කළා', revoke: 'අවලංගු කරන්න', revokeTitle: 'සහතිකය අවලංගු කරන්න', revokeReason: 'හේතුව (කාර්ය මණ්ඩලයට පමණක් පෙනේ, අවම අකුරු 5)', revokedOk: 'සහතිකය අවලංගු කළා',
+    verify: 'තහවුරු කිරීමේ පිටුව', studentPick: 'සිසු අංකය හෝ නම', studentNotFound: 'එම අංකයට ගැළපෙන ක්‍රියාකාරී සිසුවෙකු නැත.',
+    types: { COURSE_COMPLETION: 'පාඨමාලා අවසන් කිරීම', ACHIEVEMENT: 'ජයග්‍රහණය', WORKSHOP: 'වැඩමුළුව', PROFESSIONAL: 'වෘත්තීය' },
+    subHint: 'පැකේජ දායකත්ව සහ ඒවායේ ප්‍රවේශ කාල සීමා. දායකත්වයක් ආරම්භ කිරීමට හෝ අලුත් කිරීමට සිසුවාගේ ගාස්තු පිටුව භාවිත කරන්න.',
+    package: 'පැකේජය', period: 'ප්‍රවේශ කාලය', invoice: 'ඉන්වොයිසිය', autoRenew: 'ස්වයං අලුත් කිරීම',
+    sst: { PENDING: 'ගෙවීම බලාපොරොත්තුවෙන්', ACTIVE: 'ක්‍රියාත්මකයි', GRACE_PERIOD: 'සහන කාලය', EXPIRED: 'කල් ඉකුත්', CANCELLED: 'අවලංගුයි', SUSPENDED: 'අත්හිටුවා ඇත', REFUNDED: 'මුදල් ආපසු දුන්නා' },
   },
   ui: {
     branch: 'ශාඛාව', allBranches: 'සියලු ශාඛා', myBranches: 'මගේ සියලු ශාඛා',

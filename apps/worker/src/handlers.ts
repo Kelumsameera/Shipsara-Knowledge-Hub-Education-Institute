@@ -195,6 +195,21 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
     });
   },
 
+  /** In-app + push to the student and verified guardians; the verify link is public by design. */
+  'certificate.issued': async (tx, p) => {
+    const c = await tx.certificate.findUnique({ where: { id: p.certificateId }, include: { student: true } });
+    if (!c || c.revokedAt) return;
+    const ids = [c.student.userId, ...(await guardiansOf(tx, c.studentId)).map((g) => g.guardian.userId)].filter(Boolean) as string[];
+    for (const id of new Set(ids)) {
+      const u = await tx.user.findUniqueOrThrow({ where: { id } }), l = u.locale as Locale;
+      await notify(tx, {
+        userId: id, event: 'CERTIFICATE_ISSUED', dedupeKey: `cert:${c.id}:${id}`,
+        vars: { studentName: studentName(c.student, l), title: l === 'si' ? c.titleSi ?? c.titleEn : c.titleEn, number: c.number, link: `${web()}/verify/${c.verifyCode}` },
+        channels: await pushTargets(tx, id), data: { certificateId: c.id },
+      });
+    }
+  },
+
   'class.reminder': async (tx, p) => {
     const cls = await className(tx, { sessionId: p.sessionId });
     const enrolled = await tx.enrollment.findMany({ where: { classId: cls.session!.classId, status: 'ACTIVE' }, include: { student: true } });

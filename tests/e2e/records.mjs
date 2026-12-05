@@ -1,0 +1,43 @@
+// Certificates (manual issue, public verify, scoped revoke) and the subscriptions list. Test-owned student only.
+const API = process.env.API ?? 'http://localhost:4000/api/v1';
+let pass = 0, fail = 0;
+const check = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${n} ${c ? '' : x}`); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function call(method, path, token, body) {
+  const r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', 'x-client': 'mobile', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 429) { await sleep(20000); return call(method, path, token, body); }
+  const t = await r.text(); return { status: r.status, body: t ? JSON.parse(t) : null, raw: t };
+}
+for (let i = 0; i < 40; i++) { try { if ((await fetch(API + '/health/live')).ok) break; } catch {} await sleep(1000); }
+const login = async (id) => (await call('POST', '/auth/login', null, { identifier: id, password: 'Shipsara@2026' })).body?.data?.accessToken;
+const [admin, parent, accountant] = await Promise.all(['admin@dev.skh.local', 'parent@dev.skh.local', 'accountant@dev.skh.local'].map(login));
+const tag = Date.now().toString(36).toUpperCase().slice(-5);
+const branchId = (await call('GET', '/students?pageSize=1', admin)).body.data[0].branchId;
+const app = await call('POST', '/students/apply', null, { branchId, fullNameEn: `Cert Test ${tag}`, dateOfBirth: '2011-05-05', guardian: { fullName: 'Cert Parent', phone: `07${Math.floor(10000000 + Math.random() * 89999999)}`, relation: 'FATHER' }, consentDataProcessing: true });
+const sid = app.body.data.id;
+
+check('cannot issue to an applicant', (await call('POST', '/admin/certificates', admin, { studentId: sid, type: 'ACHIEVEMENT', titleEn: 'Too early' })).body?.error?.code === 'STUDENT_NOT_ACTIVE');
+await call('POST', `/students/${sid}/approve`, admin);
+check('parent cannot issue', (await call('POST', '/admin/certificates', parent, { studentId: sid, type: 'ACHIEVEMENT', titleEn: 'Nope' })).status === 403);
+check('course completion cannot be issued by hand', (await call('POST', '/admin/certificates', admin, { studentId: sid, type: 'COURSE_COMPLETION', titleEn: 'Fake course' })).status === 400);
+const is = await call('POST', '/admin/certificates', admin, { studentId: sid, type: 'ACHIEVEMENT', titleEn: `Maths Olympiad ${tag}`, titleSi: 'ගණිත ඔලිම්පියාඩ්' });
+check('admin issues an achievement certificate', is.status === 201 && /^CERT-\d{4}-\d{6}$/.test(is.body.data.number), is.raw);
+const v1 = await call('GET', `/public/certificates/${is.body.data.verifyCode}`, null);
+check('public verification shows valid', v1.status === 200 && v1.body.data.valid === true && v1.body.data.studentName === `Cert Test ${tag}`);
+check('public verification discloses no ids/contacts', !('studentId' in v1.body.data) && !v1.raw.includes('phone') && !v1.raw.includes(sid));
+const list = await call('GET', `/admin/certificates?q=Cert Test ${tag}`, admin);
+check('listed for staff', list.body.data.length === 1 && list.body.data[0].student.studentNo);
+check('parent cannot list certificates', (await call('GET', '/admin/certificates', parent)).status === 403);
+check('revoke needs a reason', (await call('POST', `/certificates/${is.body.data.id}/revoke`, admin, { reason: 'no' })).status === 400);
+check('admin revokes', (await call('POST', `/certificates/${is.body.data.id}/revoke`, admin, { reason: `Issued in error ${tag}` })).status === 200);
+check('second revoke refused', (await call('POST', `/certificates/${is.body.data.id}/revoke`, admin, { reason: 'again please' })).status === 409);
+check('public verification shows revoked', (await call('GET', `/public/certificates/${is.body.data.verifyCode}`, null)).body.data.valid === false);
+check('filter revoked', (await call('GET', `/admin/certificates?q=Cert Test ${tag}&status=valid`, admin)).body.data.length === 0);
+check('revoke of unknown certificate is 404', (await call('POST', '/certificates/00000000-0000-4000-8000-000000000000/revoke', admin, { reason: 'does not exist' })).status === 404);
+
+const subs = await call('GET', '/admin/subscriptions?pageSize=5', accountant);
+check('accountant lists subscriptions with status counts', subs.status === 200 && typeof subs.body.meta.counts === 'object', subs.raw.slice(0, 200));
+check('parent cannot list all subscriptions', (await call('GET', '/admin/subscriptions', parent)).status === 403);
+check('invalid status filter rejected', (await call('GET', '/admin/subscriptions?status=FREE', accountant)).status === 400);
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

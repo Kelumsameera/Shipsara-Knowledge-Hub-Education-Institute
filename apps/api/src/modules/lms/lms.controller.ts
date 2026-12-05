@@ -7,7 +7,7 @@ import { createReadStream, mkdirSync, statSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { Auth, AuthContext, Errors, PrismaService, Public, RequirePermissions, ZodPipe, audit, emit, hmac, nextDocumentNumber, randomToken, safeEqual } from '../../common/core';
+import { Auth, AuthContext, Errors, assertBranch, PrismaService, Public, RequirePermissions, ZodPipe, audit, emit, hmac, nextDocumentNumber, randomToken, safeEqual } from '../../common/core';
 import { AccessService } from '../../common/access.service';
 
 const uuid = z.string().uuid();
@@ -299,6 +299,10 @@ export class LmsController {
 
   @Post('certificates/:id/revoke') @HttpCode(200) @RequirePermissions('certificates.revoke')
   async revoke(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ reason: z.string().trim().min(5).max(300) }))) b: { reason: string }) {
+    const cur = await this.db.certificate.findUnique({ where: { id }, select: { revokedAt: true, student: { select: { branchId: true } } } });
+    if (!cur) throw Errors.notFound();
+    assertBranch(a, cur.student.branchId);
+    if (cur.revokedAt) throw Errors.conflict('ALREADY_REVOKED');
     const c = await this.db.certificate.update({ where: { id }, data: { revokedAt: new Date(), revokeReason: b.reason } });
     await audit(this.db, a, 'certificate.revoked', 'Certificate', id, b);
     return { data: { id: c.id, revokedAt: c.revokedAt } };
