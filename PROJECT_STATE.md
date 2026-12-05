@@ -3,10 +3,11 @@
 _Last updated: 2026-12-05_
 
 ## Last verified build status
-- Migrations `20261205131922_init`, `20261205133917_notification_delivery` applied on local PostgreSQL (UTF-8 `skh_dev`, port 5433).
-- Typecheck clean: api, worker, web. Unit tests: api 25, worker 6, validation 10, i18n 2 — all pass.
-- E2E against live API + DB + worker: smoke 24/24, notifications 20/20, academics 31/31.
-- Web: all public and portal routes return 200 in `next dev`; home page reviewed by screenshot.
+- Migrations: init, notification_delivery, payment_student_fk — applied on local PostgreSQL (UTF-8 `skh_dev`, :5433).
+- Typecheck clean: api, worker, web. Unit tests: api 25, worker 6, validation 10, i18n 2.
+- E2E (live API + worker + DB): smoke 24, academics 31, notifications 20, finance 33, lms 26 — all pass.
+- Production builds verified: API (`dist/main.js` starts and serves), worker, Next (36 routes).
+- Docker/compose/nginx/CI files are written but NOT yet executed (no Docker on dev machine; repo not pushed).
 
 ## Implemented
 - Foundation: monorepo, RBAC catalogue, validation, i18n si/en (parity test), full Prisma data model.
@@ -16,15 +17,20 @@ _Last updated: 2026-12-05_
 - Worker (`apps/worker`): Postgres-backed outbox queue (no Redis needed), SMS (Notify.lk) / SMTP / Expo push adapters with labelled DEV adapters, locale templates, quiet hours, preferences, retries, class reminders, session generation.
 - Academics: reference CRUD, classes, teachers, schedules with clash detection, session generation, cancel/reschedule/substitute, timetables.
 - Web (`apps/web`, Next.js 15): Sipsara branding, public site + CMS pages, 4-step registration, login/reset/invite, student, parent, teacher portals, scanner (camera + encrypted offline queue), admin dashboard/admissions/students/classes/attendance/notifications/pages.
+- Finance: invoices (manual + monthly per enrolment), cash/card/bank payments with locked allocation and receipts, bank-transfer verification by a second user, PayHere checkout + signed notify (amount/currency/replay checks), refunds with separation of duties, packages, discounts, subscriptions → course entitlements, grace/expiry in worker; fee pages, printable receipts, admin finance screen.
+- LMS: course authoring (teachers own courses), private video storage with 15-min viewer-bound signed Range streaming, entitlement/preview/release/sequential gating, progress + resume, auto completion certificate, public /verify page.
+- Infrastructure: `infrastructure/docker/Dockerfile` (api/worker/web/migrate targets), `docker-compose.yml`, nginx, `.github/workflows/ci.yml`, `docs/DEPLOYMENT.md`. Fonts self-hosted.
 - `node scripts/dev.mjs` (or `pnpm dev:all`): starts DB (if :5433 free), migrates, runs API, worker and web.
 
 ## Next recommended
-1. Finance: packages/subscriptions, invoices, payments, PayHere sandbox adapter + webhook signature check, receipts, refunds.
-2. LMS (courses, signed video URLs, progress, quizzes, certificates); Zoom adapter.
-3. Exams/results/assignments/progress reports.
-4. Admin: settings, roles, users, audit log screens.
-5. Expo mobile app; Docker/compose, nginx, GitHub Actions, deployment docs.
+1. Zoom integration (meeting create per online session, join links gated by enrolment/entitlement, attendance from Zoom reports) — dev adapter until credentials exist.
+2. Exams/results/assignments/progress reports (schema exists; no API yet).
+3. Admin screens: settings, roles & permissions, users, audit log viewer, package/discount management UI.
+4. Expo mobile app (student/parent + staff scanner with encrypted offline queue).
+5. Run docker compose and CI for real; fix anything they surface.
 
 ## Known issues / notes
 - No Docker on dev machine; never delete the embedded Postgres data dir or force-kill shared Postgres.
+- `apps/api/.env` holds LOCAL TEST PayHere values (not a real merchant) used by tests/e2e/finance.mjs.
+- Uploaded videos live in `storage/` (gitignored).
 - Without SMS/email credentials, deliveries are recorded as DEV_LOGGED — nothing is sent externally.
