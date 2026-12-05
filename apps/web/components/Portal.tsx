@@ -279,10 +279,27 @@ function NotificationPopover() {
   const [open, setOpen] = useState(false); const [items, setItems] = useState<any[]>([]); const [unread, setUnread] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   const load = useCallback(() => api<any[]>('/notifications?pageSize=8').then((r) => { setItems(r.data); setUnread(r.meta?.unread ?? 0); }).catch(() => {}), []);
+  // Live updates over Server-Sent Events; if the stream cannot be used, poll every 60 s instead.
   useEffect(() => {
     load();
-    const id = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 60_000); // light polling
-    return () => clearInterval(id);
+    let es: EventSource | null = null; let poll: ReturnType<typeof setInterval> | null = null; let retry: ReturnType<typeof setTimeout> | null = null; let fails = 0; let stopped = false;
+    let last = '';
+    const startPolling = () => { poll ??= setInterval(() => { if (document.visibilityState === 'visible') load(); }, 60_000); };
+    const connect = () => {
+      if (stopped || typeof EventSource === 'undefined') { startPolling(); return; }
+      es = new EventSource('/api/v1/notifications/stream', { withCredentials: true });
+      es.addEventListener('notifications', (e) => {
+        fails = 0; if (poll) { clearInterval(poll); poll = null; }
+        const d = JSON.parse((e as MessageEvent).data); setUnread(d.unread);
+        if (d.latest !== last) { if (last) load(); last = d.latest; }
+      });
+      // Token expired or stream dropped: refresh the session via a normal API call, then reconnect with backoff.
+      const reconnect = () => { es?.close(); es = null; fails++; startPolling(); if (fails <= 6) retry = setTimeout(() => { load().finally(connect); }, Math.min(60_000, 2_000 * 2 ** fails)); };
+      es.addEventListener('expired', reconnect);
+      es.onerror = reconnect;
+    };
+    connect();
+    return () => { stopped = true; es?.close(); if (poll) clearInterval(poll); if (retry) clearTimeout(retry); };
   }, [load]);
   useOutside(ref, () => setOpen(false), open);
   const markAll = async () => { await api('/notifications/read-all', { method: 'POST' }).catch(() => {}); load(); };

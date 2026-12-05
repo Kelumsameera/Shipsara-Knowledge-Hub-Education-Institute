@@ -10,6 +10,7 @@ import { AuthService } from './modules/auth/auth.service';
 import { StudentsController } from './modules/students/students.controller';
 import { StudentsService } from './modules/students/students.service';
 import { NotificationsController } from './modules/notifications/notifications.controller';
+import { NotificationStreamController } from './modules/notifications/stream.controller';
 import { AttendanceController } from './modules/attendance/attendance.controller';
 import { AttendanceService } from './modules/attendance/attendance.service';
 import { ClassesController } from './modules/academics/classes.controller';
@@ -35,7 +36,7 @@ import { SettingsController } from './modules/portal/settings.controller';
     JwtModule.register({ global: true, secret: process.env.JWT_SECRET, signOptions: { issuer: 'skh-api', audience: 'skh' }, verifyOptions: { issuer: 'skh-api', audience: 'skh' } }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
   ],
-  controllers: [HealthController, AuthController, ProfileController, StudentsController, AttendanceController, NotificationsController, ReferenceController, ClassesController, PublicController, MeController, AdminController, FinanceController, LmsController, ZoomController, ExamsController, AssignmentsController, UiController, AccessAdminController, CommunicationController, SettingsController],
+  controllers: [HealthController, AuthController, ProfileController, StudentsController, AttendanceController, NotificationStreamController, NotificationsController, ReferenceController, ClassesController, PublicController, MeController, AdminController, FinanceController, LmsController, ZoomController, ExamsController, AssignmentsController, UiController, AccessAdminController, CommunicationController, SettingsController],
   providers: [
     PrismaService, AccessService, AuthService, StudentsService, AttendanceService, ClassesService, FinanceService, ZoomService, ExamsService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
