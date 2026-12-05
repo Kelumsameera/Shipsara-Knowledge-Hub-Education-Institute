@@ -32,7 +32,7 @@ export function Crud({ id, path, columns, fields, managePerm, filters, title, to
       else if (f.type === 'number') { if (v !== '' && v != null) body[f.name] = Number(v); }
       else if (f.type === 'list') body[f.name] = String(v ?? '').split(',').map((x) => x.trim()).filter(Boolean);
       else if (v !== '' && v != null) body[f.name] = String(v).trim();
-      else if (edit?.id) body[f.name] = null;
+      else if (edit?.id && f.type !== 'select') body[f.name] = null;
     }
     try {
       await api(edit?.id ? `${base}/${edit.id}` : base, { method: edit?.id ? 'PATCH' : 'POST', body });

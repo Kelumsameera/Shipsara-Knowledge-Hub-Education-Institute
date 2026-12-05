@@ -1,0 +1,195 @@
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
+import type { Prisma } from '@skh/database';
+import { paginationSchema, orderFrom } from '@skh/validation';
+import { PERMISSIONS } from '@skh/config';
+import { Auth, AuthContext, PrismaService, ZodPipe, Errors, RequirePermissions, audit, emit, randomToken, sha256, branchFilter } from '../../common/core';
+
+const STAFF_ROLES = ['INSTITUTE_ADMIN', 'BRANCH_MANAGER', 'ACADEMIC_COORDINATOR', 'ACCOUNTANT', 'RECEPTIONIST', 'ATTENDANCE_OFFICER', 'ASSISTANT_TEACHER'];
+const userQuery = paginationSchema.extend({ role: z.string().max(40).optional(), status: z.enum(['INVITED', 'ACTIVE', 'SUSPENDED', 'DISABLED']).optional() });
+const inviteSchema = z.object({
+  displayName: z.string().trim().min(2).max(120),
+  email: z.string().trim().toLowerCase().email().optional(),
+  phone: z.string().trim().regex(/^\+94\d{9}$/).optional(),
+  roleKey: z.string().max(60), branchId: z.string().uuid().nullable().optional(), position: z.string().max(80).optional(),
+}).strict().refine((v) => v.email || v.phone, { message: 'CONTACT_REQUIRED' });
+const roleSchema = z.object({ name: z.string().trim().min(2).max(60), description: z.string().max(300).optional(), permissions: z.array(z.enum(PERMISSIONS)).max(PERMISSIONS.length) }).strict();
+const auditQuery = paginationSchema.extend({ action: z.string().max(80).optional(), resource: z.string().max(60).optional(), actorId: z.string().uuid().optional(), from: z.coerce.date().optional(), to: z.coerce.date().optional() });
+
+/**
+ * Users, roles, audit log and guardians administration.
+ * Privilege rules: nobody can grant a role carrying a permission they do not hold themselves,
+ * only SUPER_ADMIN can grant SUPER_ADMIN, branch-scoped actors can only assign their own branches,
+ * and actors cannot suspend or re-role themselves.
+ */
+@ApiTags('admin')
+@Controller('admin')
+export class AccessAdminController {
+  constructor(private db: PrismaService) {}
+
+  private async assertCanGrant(a: AuthContext, roleId: string, branchId: string | null | undefined) {
+    const role = await this.db.role.findUnique({ where: { id: roleId }, include: { permissions: { include: { permission: true } } } });
+    if (!role) throw Errors.notFound();
+    if (['STUDENT', 'PARENT', 'TEACHER'].includes(role.key)) throw Errors.badRequest('ROLE_NOT_ASSIGNABLE');
+    if (role.key === 'SUPER_ADMIN' && a.role !== 'SUPER_ADMIN') throw Errors.forbidden('PRIVILEGE_ESCALATION');
+    if (role.permissions.some((p) => !a.permissions.includes(p.permission.key))) throw Errors.forbidden('PRIVILEGE_ESCALATION');
+    if (a.branchIds !== null && (!branchId || !a.branchIds.includes(branchId))) throw Errors.forbidden('BRANCH_SCOPE');
+    return role;
+  }
+  private userScope(a: AuthContext): Prisma.UserWhereInput {
+    return a.branchIds === null ? {} : { roles: { some: { branchId: { in: a.branchIds } } } };
+  }
+
+  @Get('users') @RequirePermissions('users.read')
+  async users(@Auth() a: AuthContext, @Query(new ZodPipe(userQuery)) q: z.infer<typeof userQuery>) {
+    const where: Prisma.UserWhereInput = {
+      deletedAt: null, ...this.userScope(a),
+      roles: { some: { role: { key: q.role ? q.role : { notIn: ['STUDENT', 'PARENT'] } }, ...(a.branchIds === null ? {} : { branchId: { in: a.branchIds } }) } },
+      ...(q.status ? { status: q.status } : {}),
+      ...(q.q ? { OR: [{ displayName: { contains: q.q, mode: 'insensitive' } }, { email: { contains: q.q.toLowerCase() } }, { phone: { contains: q.q } }] } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.db.user.findMany({
+        where, skip: (q.page - 1) * q.pageSize, take: q.pageSize, orderBy: orderFrom(q.sort, { name: 'displayName', status: 'status', lastLogin: 'lastLoginAt', created: 'createdAt' }, { createdAt: 'desc' }),
+        select: { id: true, displayName: true, email: true, phone: true, status: true, lastLoginAt: true, createdAt: true, mfaEnabled: true, roles: { select: { id: true, branchId: true, role: { select: { id: true, key: true, name: true } }, branch: { select: { name: true } } } } },
+      }),
+      this.db.user.count({ where }),
+    ]);
+    return { data: rows, meta: { page: q.page, pageSize: q.pageSize, total } };
+  }
+
+  @Post('users') @RequirePermissions('users.manage')
+  async invite(@Auth() a: AuthContext, @Body(new ZodPipe(inviteSchema)) b: z.infer<typeof inviteSchema>) {
+    const roleRow = await this.db.role.findUnique({ where: { key: b.roleKey } });
+    if (!roleRow) throw Errors.badRequest('ROLE_UNKNOWN');
+    await this.assertCanGrant(a, roleRow.id, b.branchId ?? null);
+    // Never attach to (or take over) an existing account by contact details.
+    const clash = await this.db.user.findFirst({ where: { OR: [b.email ? { email: b.email } : {}, b.phone ? { phone: b.phone } : {}].filter((x) => Object.keys(x).length) } });
+    if (clash) throw Errors.conflict('CONTACT_IN_USE');
+    const token = randomToken();
+    return { data: await this.db.$transaction(async (tx) => {
+      const user = await tx.user.create({ data: { displayName: b.displayName, email: b.email ?? null, phone: b.phone ?? null, status: 'INVITED', locale: 'si', roles: { create: { roleId: roleRow.id, branchId: b.branchId ?? null } } }, select: { id: true, displayName: true, status: true } });
+      await tx.staff.create({ data: { userId: user.id, fullName: b.displayName, position: b.position, branchId: b.branchId ?? null } });
+      await tx.verificationToken.create({ data: { userId: user.id, purpose: 'INVITATION', tokenHash: sha256(token), target: b.phone ?? b.email, expiresAt: new Date(Date.now() + 7 * 86_400_000) } });
+      await emit(tx, 'user.invited', { userId: user.id, token });
+      await audit(tx, a, 'user.invited', 'User', user.id, { roleKey: b.roleKey, branchId: b.branchId, email: b.email, phone: b.phone }, b.branchId ?? undefined);
+      return user;
+    }) };
+  }
+
+  @Post('users/:id/status') @HttpCode(204) @RequirePermissions('users.manage')
+  async setStatus(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ status: z.enum(['ACTIVE', 'SUSPENDED']), reason: z.string().max(300).optional() }).strict())) b: { status: 'ACTIVE' | 'SUSPENDED'; reason?: string }) {
+    if (id === a.userId) throw Errors.badRequest('CANNOT_CHANGE_SELF');
+    const u = await this.db.user.findFirst({ where: { id, deletedAt: null, ...this.userScope(a) }, include: { roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } } } });
+    if (!u) throw Errors.notFound();
+    // Cannot suspend someone more privileged than yourself.
+    if (u.roles.some((r) => r.role.key === 'SUPER_ADMIN' || r.role.permissions.some((p) => !a.permissions.includes(p.permission.key)))) throw Errors.forbidden('PRIVILEGE_ESCALATION');
+    if (u.status === 'INVITED' && b.status === 'ACTIVE') throw Errors.badRequest('NOT_ACCEPTED');
+    await this.db.$transaction(async (tx) => {
+      await tx.user.update({ where: { id }, data: { status: b.status } });
+      if (b.status === 'SUSPENDED') await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+      await audit(tx, a, b.status === 'SUSPENDED' ? 'user.suspended' : 'user.reactivated', 'User', id, { reason: b.reason });
+    });
+  }
+
+  @Put('users/:id/roles') @RequirePermissions('users.manage')
+  async setRoles(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ roles: z.array(z.object({ roleId: z.string().uuid(), branchId: z.string().uuid().nullable() })).min(1).max(10) }).strict())) b: { roles: { roleId: string; branchId: string | null }[] }) {
+    if (id === a.userId) throw Errors.badRequest('CANNOT_CHANGE_SELF');
+    const u = await this.db.user.findFirst({ where: { id, deletedAt: null, ...this.userScope(a) }, include: { roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } } } });
+    if (!u) throw Errors.notFound();
+    // Existing assignments the actor could not grant are preserved untouched; the actor may only change grantable ones.
+    const locked = u.roles.filter((r) => ['STUDENT', 'PARENT', 'TEACHER'].includes(r.role.key) || r.role.key === 'SUPER_ADMIN' && a.role !== 'SUPER_ADMIN' || r.role.permissions.some((p) => !a.permissions.includes(p.permission.key)) || (a.branchIds !== null && (!r.branchId || !a.branchIds.includes(r.branchId))));
+    for (const r of b.roles) await this.assertCanGrant(a, r.roleId, r.branchId);
+    await this.db.$transaction(async (tx) => {
+      await tx.userRole.deleteMany({ where: { userId: id, id: { notIn: locked.map((r) => r.id) } } });
+      for (const r of b.roles) {
+        if (locked.some((l) => l.roleId === r.roleId && l.branchId === r.branchId)) continue;
+        await tx.userRole.create({ data: { userId: id, roleId: r.roleId, branchId: r.branchId } });
+      }
+      // Force a fresh token so the new permissions apply immediately.
+      await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+      await audit(tx, a, 'user.roles.changed', 'User', id, { before: u.roles.map((r) => ({ role: r.role.key, branchId: r.branchId })), after: b.roles });
+    });
+    return { data: { ok: true } };
+  }
+
+  @Get('roles') @RequirePermissions('users.read')
+  async roles() {
+    const roles = await this.db.role.findMany({ orderBy: [{ isSystem: 'desc' }, { name: 'asc' }], include: { permissions: { include: { permission: { select: { key: true } } } }, _count: { select: { users: true } } } });
+    return { data: roles.map((r) => ({ id: r.id, key: r.key, name: r.name, description: r.description, isSystem: r.isSystem, users: r._count.users, permissions: r.permissions.map((p) => p.permission.key), assignable: !['STUDENT', 'PARENT', 'TEACHER'].includes(r.key) })), meta: { catalogue: PERMISSIONS, staffRoles: STAFF_ROLES } };
+  }
+
+  @Post('roles') @RequirePermissions('roles.manage')
+  async createRole(@Auth() a: AuthContext, @Body(new ZodPipe(roleSchema)) b: z.infer<typeof roleSchema>) {
+    if (b.permissions.some((p: string) => !a.permissions.includes(p))) throw Errors.forbidden('PRIVILEGE_ESCALATION');
+    return { data: await this.db.$transaction(async (tx) => {
+      const perms = await tx.permission.findMany({ where: { key: { in: b.permissions } } });
+      const role = await tx.role.create({ data: { key: `custom_${randomToken(6).toLowerCase().replace(/[^a-z0-9]/g, '')}`, name: b.name, description: b.description, isSystem: false, permissions: { create: perms.map((p) => ({ permissionId: p.id })) } } });
+      await audit(tx, a, 'role.created', 'Role', role.id, b);
+      return role;
+    }) };
+  }
+
+  @Put('roles/:id') @RequirePermissions('roles.manage')
+  async updateRole(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(roleSchema)) b: z.infer<typeof roleSchema>) {
+    const role = await this.db.role.findUnique({ where: { id }, include: { permissions: { include: { permission: true } } } });
+    if (!role) throw Errors.notFound();
+    if (role.isSystem) throw Errors.badRequest('SYSTEM_ROLE_LOCKED');
+    const before: string[] = role.permissions.map((p) => p.permission.key);
+    // Both adding and removing a permission requires holding it.
+    const changed = [...b.permissions.filter((p) => !before.includes(p)), ...before.filter((p) => !(b.permissions as string[]).includes(p))];
+    if (changed.some((p) => !a.permissions.includes(p))) throw Errors.forbidden('PRIVILEGE_ESCALATION');
+    await this.db.$transaction(async (tx) => {
+      const perms = await tx.permission.findMany({ where: { key: { in: b.permissions } } });
+      await tx.rolePermission.deleteMany({ where: { roleId: id } });
+      await tx.rolePermission.createMany({ data: perms.map((p) => ({ roleId: id, permissionId: p.id })) });
+      await tx.role.update({ where: { id }, data: { name: b.name, description: b.description } });
+      await tx.session.updateMany({ where: { revokedAt: null, user: { roles: { some: { roleId: id } } } }, data: { revokedAt: new Date() } });
+      await audit(tx, a, 'role.updated', 'Role', id, { before, after: b.permissions });
+    });
+    return { data: { ok: true } };
+  }
+
+  @Delete('roles/:id') @HttpCode(204) @RequirePermissions('roles.manage')
+  async deleteRole(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    const role = await this.db.role.findUnique({ where: { id }, include: { _count: { select: { users: true } } } });
+    if (!role) throw Errors.notFound();
+    if (role.isSystem) throw Errors.badRequest('SYSTEM_ROLE_LOCKED');
+    if (role._count.users) throw Errors.conflict('ROLE_IN_USE');
+    await this.db.$transaction(async (tx) => { await tx.role.delete({ where: { id } }); await audit(tx, a, 'role.deleted', 'Role', id, { name: role.name }); });
+  }
+
+  @Get('audit') @RequirePermissions('audit.read')
+  async audit(@Auth() a: AuthContext, @Query(new ZodPipe(auditQuery)) q: z.infer<typeof auditQuery>) {
+    const where: Prisma.AuditLogWhereInput = {
+      ...(a.branchIds === null ? {} : { branchId: { in: a.branchIds } }),
+      ...(q.action ? { action: { startsWith: q.action } } : {}), ...(q.resource ? { resource: q.resource } : {}), ...(q.actorId ? { actorId: q.actorId } : {}),
+      ...(q.from || q.to ? { createdAt: { ...(q.from ? { gte: q.from } : {}), ...(q.to ? { lte: q.to } : {}) } } : {}),
+      ...(q.q ? { OR: [{ action: { contains: q.q } }, { resourceId: q.q }, { actor: { displayName: { contains: q.q, mode: 'insensitive' } } }] } : {}),
+    };
+    const [rows, total, resources] = await Promise.all([
+      this.db.auditLog.findMany({ where, skip: (q.page - 1) * q.pageSize, take: q.pageSize, orderBy: { createdAt: q.sort === 'created' ? 'asc' : 'desc' }, include: { actor: { select: { displayName: true } } } }),
+      this.db.auditLog.count({ where }),
+      this.db.auditLog.findMany({ distinct: ['resource'], select: { resource: true }, orderBy: { resource: 'asc' } }),
+    ]);
+    return { data: rows, meta: { page: q.page, pageSize: q.pageSize, total, resources: resources.map((r) => r.resource) } };
+  }
+
+  @Get('guardians') @RequirePermissions('guardians.read')
+  async guardians(@Auth() a: AuthContext, @Query(new ZodPipe(paginationSchema)) q: z.infer<typeof paginationSchema>) {
+    const where: Prisma.GuardianWhereInput = {
+      ...(a.branchIds === null ? {} : { students: { some: { student: branchFilter(a) } } }),
+      ...(q.q ? { OR: [{ fullName: { contains: q.q, mode: 'insensitive' } }, { phone: { contains: q.q } }, { email: { contains: q.q.toLowerCase() } }] } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.db.guardian.findMany({
+        where, skip: (q.page - 1) * q.pageSize, take: q.pageSize, orderBy: orderFrom(q.sort, { name: 'fullName', created: 'createdAt' }, { createdAt: 'desc' }),
+        select: { id: true, fullName: true, phone: true, email: true, createdAt: true, user: { select: { status: true, lastLoginAt: true } },
+          students: { where: { student: branchFilter(a) }, select: { relation: true, isPrimary: true, verifiedAt: true, student: { select: { id: true, studentNo: true, fullNameEn: true, fullNameSi: true } } } } },
+      }),
+      this.db.guardian.count({ where }),
+    ]);
+    return { data: rows, meta: { page: q.page, pageSize: q.pageSize, total } };
+  }
+}

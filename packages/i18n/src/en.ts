@@ -149,6 +149,18 @@ export const en = {
     levels: { PRIMARY: 'Primary', JUNIOR: 'Junior secondary', OL: 'O/L', AL: 'A/L', LANGUAGE: 'Language', ICT: 'ICT', STEM: 'STEM', PROFESSIONAL: 'Professional', CERTIFICATE: 'Certificate', WORKSHOP: 'Workshop' },
     room: { AVAILABLE: 'Available', MAINTENANCE: 'Under maintenance', UNAVAILABLE: 'Not available' },
   },
+  adm: {
+    when: 'When', actor: 'By', system: 'System', action: 'Action', resource: 'Record type', changes: 'Details', auditHint: 'Every sensitive change is recorded here. Secrets are never stored in this log.',
+    children: 'Children', verified: 'Verified', unverified: 'Not verified', account: 'Account', noAccount: 'No login yet', contact: 'Email or phone', public: 'On website', publicHint: 'Show on the public website',
+    qualifications: 'Qualifications', qualHint: 'Only enter qualifications you can verify', bio: 'Short biography', payModel: 'Payment model',
+    pay: { FIXED_SALARY: 'Fixed salary', PER_CLASS: 'Per class', PER_STUDENT: 'Per student', COMMISSION: 'Commission', REVENUE_SHARE: 'Revenue share' },
+    us: { INVITED: 'Invitation sent', ACTIVE: 'Active', SUSPENDED: 'Suspended', DISABLED: 'Disabled' },
+    inviteHint: 'An invitation link is sent to this email or phone. The person sets their own password.', invite: 'Invite staff member', sendInvite: 'Send invitation', invited: 'Invitation sent',
+    role: 'Role', position: 'Position', branchHint: 'Leave as all branches for institute-wide access', lastLogin: 'Last sign-in', you: 'You', changeRole: 'Change role', suspend: 'Suspend', activate: 'Reactivate',
+    confirmSuspend: 'Suspend {{name}}? They are signed out on every device immediately.', confirmActivate: 'Reactivate {{name}}?', roleHint: 'The person is signed out so the new permissions take effect at their next sign-in.',
+    newRole: 'New custom role', systemRole: 'Built-in', systemLocked: 'Built-in roles cannot be changed. Create a custom role instead.', description: 'Description', permissions: 'Permissions',
+    cannotGrant: 'You do not hold this permission, so you cannot grant it', permCount: '{{n}} permissions', userCount: '{{n}} users', rolesHint: 'Roles decide what each person can see and do.',
+  },
   ui: {
     p: { name: 'Name', email: 'Email', phone: 'Mobile number', language: 'Language', role: 'Current role', roles: 'Your roles', notSet: 'Not set', contactOffice: 'To change your name, email or mobile number, please contact the institute office. These details are checked before they change.', mfa: 'Two-step verification', mfaOn: 'On', mfaOff: 'Off', current: 'Current password', newPw: 'New password', confirm: 'Confirm new password', mismatch: 'The two new passwords do not match', changed: 'Password changed. Other devices have been signed out.', change: 'Change password', sessions: 'Signed-in devices', sessionsHint: 'Sign out any device you do not recognise.', unknownDevice: 'Unknown device', lastUsed: 'Last used {{when}}', revoke: 'Sign out', revokeAll: 'Sign out all devices', revoked: 'Device signed out', confirmRevokeAll: 'Sign out every device, including this one?' },
     st: { APPLICANT: 'Waiting for approval', ACTIVE: 'Active', SUSPENDED: 'Suspended', WITHDRAWN: 'Left', ALUMNI: 'Former student', REJECTED: 'Not accepted' },

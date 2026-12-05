@@ -29,11 +29,11 @@ const STAFF: NavGroup[] = [
   { key: 'ui.g.students', items: [
     { href: '/admin/admissions', key: 'nav.admissions', icon: UserPlus, perm: 'students.approve' },
     { href: '/admin/students', key: 'nav.students', icon: GraduationCap, perm: 'students.read' },
-    { href: '/admin/parents', key: 'ui.n.parents', icon: Users, perm: 'guardians.read', soon: true },
+    { href: '/admin/parents', key: 'ui.n.parents', icon: Users, perm: 'guardians.read' },
     { href: '/admin/id-cards', key: 'ui.n.idCards', icon: IdCard, perm: 'students.read', soon: true },
   ] },
   { key: 'ui.g.academics', items: [
-    { href: '/admin/teachers', key: 'ui.n.teachers', icon: Presentation, perm: 'teachers.read', soon: true },
+    { href: '/admin/teachers', key: 'ui.n.teachers', icon: Presentation, perm: 'teachers.read' },
     { href: '/admin/subjects', key: 'ui.n.subjects', icon: BookOpen, perm: 'academics.read' },
     { href: '/admin/grades', key: 'ui.n.grades', icon: Layers, perm: 'academics.read' },
     { href: '/admin/classes', key: 'nav.classes', icon: School, perm: 'classes.read' },
@@ -83,10 +83,10 @@ const STAFF: NavGroup[] = [
     { href: '/admin/seo', key: 'ui.n.seo', icon: SearchIcon, perm: 'cms.manage', soon: true },
   ] },
   { key: 'ui.g.system', items: [
-    { href: '/admin/users', key: 'ui.n.users', icon: UserCog, perm: 'users.read', soon: true },
-    { href: '/admin/roles', key: 'ui.n.roles', icon: ShieldCheck, perm: 'roles.manage', soon: true },
+    { href: '/admin/users', key: 'ui.n.users', icon: UserCog, perm: 'users.read' },
+    { href: '/admin/roles', key: 'ui.n.roles', icon: ShieldCheck, perm: 'roles.manage' },
     { href: '/admin/branches', key: 'ui.n.branches', icon: Building2, perm: 'branches.manage' },
-    { href: '/admin/audit', key: 'ui.n.audit', icon: ScrollText, perm: 'audit.read', soon: true },
+    { href: '/admin/audit', key: 'ui.n.audit', icon: ScrollText, perm: 'audit.read' },
     { href: '/admin/integrations', key: 'ui.n.integrations', icon: Plug, perm: 'integrations.manage', soon: true },
     { href: '/settings', key: 'ui.n.settings', icon: Settings },
     { href: '/admin/backup', key: 'ui.n.backup', icon: DatabaseBackup, perm: 'settings.manage', soon: true },
