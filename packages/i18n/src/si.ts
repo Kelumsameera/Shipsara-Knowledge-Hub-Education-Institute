@@ -242,6 +242,7 @@ export const si: DeepString<typeof en> = {
     photoBad: '2 MB දක්වා PNG, JPEG හෝ WebP රූපයක් තෝරන්න.', photoSaved: 'ඡායාරූපය යාවත්කාලීන කළා', photoRemoved: 'ඡායාරූපය ඉවත් කළා',
   },
   ui: {
+    branch: 'ශාඛාව', allBranches: 'සියලු ශාඛා', myBranches: 'මගේ සියලු ශාඛා',
     p: { name: 'නම', email: 'ඊමේල්', phone: 'ජංගම දුරකථන අංකය', language: 'භාෂාව', role: 'වත්මන් භූමිකාව', roles: 'ඔබගේ භූමිකා', notSet: 'සකසා නැහැ', contactOffice: 'ඔබගේ නම, ඊමේල් හෝ ජංගම අංකය වෙනස් කිරීමට කරුණාකර ආයතන කාර්යාලය අමතන්න. වෙනස් කිරීමට පෙර මෙම තොරතුරු පරීක්ෂා කරනවා.', mfa: 'පියවර දෙකේ තහවුරු කිරීම', mfaOn: 'සක්‍රියයි', mfaOff: 'අක්‍රියයි', current: 'වත්මන් මුරපදය', newPw: 'නව මුරපදය', confirm: 'නව මුරපදය නැවත දෙන්න', mismatch: 'නව මුරපද දෙක සමාන නැහැ', changed: 'මුරපදය වෙනස් කළා. අනෙක් උපාංග වලින් ඉවත් කළා.', change: 'මුරපදය වෙනස් කරන්න', sessions: 'පිවිසී ඇති උපාංග', sessionsHint: 'ඔබ නොහඳුනන ඕනෑම උපාංගයකින් ඉවත් වන්න.', unknownDevice: 'නොදන්නා උපාංගය', lastUsed: 'අවසන් වරට {{when}}', revoke: 'ඉවත් කරන්න', revokeAll: 'සියලු උපාංග වලින් ඉවත් වන්න', revoked: 'උපාංගය ඉවත් කළා', confirmRevokeAll: 'මෙම උපාංගය ඇතුළුව සියලු උපාංග වලින් ඉවත් වන්නද?' },
     st: { APPLICANT: 'අනුමැතිය බලාපොරොත්තුවෙන්', ACTIVE: 'සක්‍රිය', SUSPENDED: 'අත්හිටුවා ඇත', WITHDRAWN: 'ඉවත් වී ඇත', ALUMNI: 'පැරණි සිසු', REJECTED: 'පිළිගත්තේ නැහැ' },
     g: { overview: 'දළ විශ්ලේෂණය', students: 'සිසුන්', academics: 'අධ්‍යයන', attendance: 'පැමිණීම', learning: 'ඉගෙනුම', exams: 'විභාග සහ ප්‍රතිඵල', finance: 'මූල්‍ය', comms: 'පණිවිඩ', website: 'වෙබ් අඩවිය', system: 'පද්ධතිය', account: 'මගේ ගිණුම' },

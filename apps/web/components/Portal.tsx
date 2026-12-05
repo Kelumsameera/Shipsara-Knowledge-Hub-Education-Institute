@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useLocale, useT, setLocale } from '@/lib/i18n';
 import { usePrefs } from '@/lib/theme';
-import { api } from '@/lib/api';
+import { api, BRANCH_KEY } from '@/lib/api';
 
 export interface Me { id: string; displayName: string; activeRole: string; permissions: string[]; studentId?: string; guardianId?: string; teacherId?: string; roles: { branchId: string | null; role: { key: string; name: string } }[] }
 const MeCtx = createContext<Me | null>(null);
@@ -351,6 +351,28 @@ function UserProfileMenu({ me }: { me: Me }) {
   );
 }
 
+/** Narrows lists and dashboards to one branch. Hidden when the user can see only one branch. */
+function BranchSelector({ me }: { me: any }) {
+  const t = useT(); const l = useLocale();
+  const branches: { id: string; name: string; nameSi?: string | null }[] = me.branches ?? [];
+  const [cur, setCur] = useState<string>('');
+  useEffect(() => {
+    const v = localStorage.getItem(BRANCH_KEY) ?? '';
+    if (v && !branches.some((b) => b.id === v)) { localStorage.removeItem(BRANCH_KEY); setCur(''); } else setCur(v);
+  }, [branches]);
+  if (branches.length < 2) return null;
+  function pick(v: string) { if (v) localStorage.setItem(BRANCH_KEY, v); else localStorage.removeItem(BRANCH_KEY); window.location.reload(); }
+  return (
+    <label className="branch-sel"><Building2 size={16} aria-hidden /><span className="sr-only">{t('ui.branch')}</span>
+      <select value={cur} onChange={(e) => pick(e.target.value)} aria-label={t('ui.branch')}>
+        {me.branchWide && <option value="">{t('ui.allBranches')}</option>}
+        {!me.branchWide && <option value="">{t('ui.myBranches')}</option>}
+        {branches.map((b) => <option key={b.id} value={b.id}>{l === 'si' ? b.nameSi || b.name : b.name}</option>)}
+      </select>
+    </label>
+  );
+}
+
 function ThemeToggle() {
   const t = useT(); const { prefs, update } = usePrefs();
   const dark = prefs.theme === 'dark' || prefs.theme === 'midnight';
@@ -413,6 +435,7 @@ export function PortalShell({ title, subtitle, actions, children, roles }: { tit
             <button type="button" className="search-trigger" onClick={() => setPalette(true)} aria-label={t('ui.search')} aria-keyshortcuts="Control+K Meta+K">
               <SearchIcon size={16} aria-hidden /><span className="st-label">{t('ui.search')}…</span><kbd>Ctrl K</kbd>
             </button>
+            <BranchSelector me={me} />
             <LanguageSwitcher />
             <ThemeToggle />
             <NotificationPopover />

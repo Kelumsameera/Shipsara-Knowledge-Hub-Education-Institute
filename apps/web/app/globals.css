@@ -517,3 +517,8 @@ a.kpi:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)
 .exam-opt { display: flex; gap: .6rem; align-items: flex-start; font-weight: 400; margin: 0; padding: .55rem .7rem; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
 .exam-opt:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); } .exam-opt input { width: auto; min-height: 0; margin-top: 3px; }
 .exam-bar .grow, .dt-bar .grow, .dt-pager .grow { flex: 1; }
+
+/* Branch selector (top bar) */
+.branch-sel { display: inline-flex; align-items: center; gap: .35rem; padding: 0 .5rem; height: 38px; border: 1px solid var(--line); border-radius: 10px; color: var(--text-2); }
+.branch-sel select { border: 0; background: transparent; min-height: 0; padding: 0; width: auto; max-width: 160px; color: var(--text); font: inherit; font-size: .88rem; }
+@media (max-width: 760px) { .branch-sel { display: none; } }

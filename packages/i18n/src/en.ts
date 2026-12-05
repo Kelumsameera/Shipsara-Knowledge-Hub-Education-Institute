@@ -237,6 +237,7 @@ export const en = {
     photoBad: 'Choose a PNG, JPEG or WebP image up to 2 MB.', photoSaved: 'Photo updated', photoRemoved: 'Photo removed',
   },
   ui: {
+    branch: 'Branch', allBranches: 'All branches', myBranches: 'All my branches',
     p: { name: 'Name', email: 'Email', phone: 'Mobile number', language: 'Language', role: 'Current role', roles: 'Your roles', notSet: 'Not set', contactOffice: 'To change your name, email or mobile number, please contact the institute office. These details are checked before they change.', mfa: 'Two-step verification', mfaOn: 'On', mfaOff: 'Off', current: 'Current password', newPw: 'New password', confirm: 'Confirm new password', mismatch: 'The two new passwords do not match', changed: 'Password changed. Other devices have been signed out.', change: 'Change password', sessions: 'Signed-in devices', sessionsHint: 'Sign out any device you do not recognise.', unknownDevice: 'Unknown device', lastUsed: 'Last used {{when}}', revoke: 'Sign out', revokeAll: 'Sign out all devices', revoked: 'Device signed out', confirmRevokeAll: 'Sign out every device, including this one?' },
     st: { APPLICANT: 'Waiting for approval', ACTIVE: 'Active', SUSPENDED: 'Suspended', WITHDRAWN: 'Left', ALUMNI: 'Former student', REJECTED: 'Not accepted' },
     g: { overview: 'Overview', students: 'Students', academics: 'Academics', attendance: 'Attendance', learning: 'Learning', exams: 'Exams and results', finance: 'Finance', comms: 'Messages', website: 'Website', system: 'System', account: 'My account' },

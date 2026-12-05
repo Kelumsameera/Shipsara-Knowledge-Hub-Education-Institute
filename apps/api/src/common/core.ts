@@ -110,6 +110,12 @@ export class AuthGuard implements CanActivate {
         if (!isPublic) throw Errors.unauthorized('TOKEN_INVALID');
       }
     }
+    // Optional working-branch view chosen in the UI. It can only NARROW the token's scope, never widen it.
+    const want = req.header('x-branch');
+    if (req.auth && want && want !== 'all') {
+      if (!/^[0-9a-f-]{36}$/i.test(want) || (req.auth.branchIds !== null && !req.auth.branchIds.includes(want))) throw Errors.forbidden('BRANCH_SCOPE');
+      req.auth.branchIds = [want];
+    }
     if (isPublic) return true;
     if (!req.auth) throw Errors.unauthorized();
     const needed = this.reflector.getAllAndOverride<string[]>(PERMS, [ctx.getHandler(), ctx.getClass()]) ?? [];

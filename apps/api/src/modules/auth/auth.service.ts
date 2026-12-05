@@ -143,7 +143,10 @@ export class AuthService {
       select: { id: true, displayName: true, email: true, phone: true, locale: true, mfaEnabled: true, roles: { select: { branchId: true, role: { select: { key: true, name: true } } } } },
     });
     const mfaRequired = PRIVILEGED_ROLES.includes(auth.role as SystemRole) && (await getSetting(this.db, 'settings.security')).requireAdminMfa && !u.mfaEnabled;
-    return { ...u, activeRole: auth.role, permissions: auth.permissions, studentId: auth.studentId, guardianId: auth.guardianId, teacherId: auth.teacherId, mfaRequired };
+    // Branches this user may switch between (from the signed token, not the narrowed request view).
+    const tokenScope = u.roles.filter((r) => r.role.key === auth.role).map((r) => r.branchId);
+    const branches = await this.db.branch.findMany({ where: tokenScope.includes(null) ? {} : { id: { in: tokenScope as string[] } }, select: { id: true, name: true, nameSi: true }, orderBy: { name: 'asc' } });
+    return { ...u, branches, branchWide: tokenScope.includes(null), activeRole: auth.role, permissions: auth.permissions, studentId: auth.studentId, guardianId: auth.guardianId, teacherId: auth.teacherId, mfaRequired };
   }
 
   async setLocale(auth: AuthContext, locale: 'si' | 'en') {
