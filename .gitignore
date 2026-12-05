@@ -9,3 +9,4 @@ coverage
 *.log
 .expo
 scripts/devdb/data
+*.tsbuildinfo
