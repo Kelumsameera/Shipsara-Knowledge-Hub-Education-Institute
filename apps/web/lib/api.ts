@@ -12,8 +12,8 @@ async function refresh() {
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown } = {}, retry = true): Promise<{ data: T; meta?: any }> {
   const r = await fetch(`/api/v1${path}`, {
     method: init.method ?? 'GET', credentials: 'include',
-    headers: init.body !== undefined ? { 'content-type': 'application/json' } : undefined,
-    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+    headers: init.body !== undefined && !(init.body instanceof FormData) ? { 'content-type': 'application/json' } : undefined,
+    body: init.body instanceof FormData ? init.body : init.body !== undefined ? JSON.stringify(init.body) : undefined,
   });
   if (r.status === 401 && retry && !path.startsWith('/auth/login') && (await refresh())) return api(path, init, false);
   if (r.status === 204) return { data: undefined as T };

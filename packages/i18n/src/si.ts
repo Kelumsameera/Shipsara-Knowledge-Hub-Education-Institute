@@ -121,4 +121,14 @@ export const si: DeepString<typeof en> = {
     methods: { CASH: 'මුදලින්', BANK_TRANSFER: 'බැංකු මාරුව', CARD: 'කාඩ්පත', ONLINE_GATEWAY: 'ඔන්ලයින් (PayHere)', OTHER: 'වෙනත්' },
     statuses: { DRAFT: 'කෙටුම්පත', ISSUED: 'නොගෙවූ', PARTIALLY_PAID: 'කොටසක් ගෙවූ', PAID: 'ගෙවූ', VOID: 'අවලංගු', REFUNDED: 'ආපසු ගෙවූ', PENDING: 'බලාපොරොත්තුවෙන්', PENDING_VERIFICATION: 'පරීක්ෂා කරමින්', COMPLETED: 'සම්පූර්ණයි', FAILED: 'අසාර්ථකයි', REVERSED: 'ආපසු ගෙවූ', ACTIVE: 'සක්‍රීයයි', GRACE_PERIOD: 'සහන කාලය', EXPIRED: 'කල් ඉකුත්', CANCELLED: 'අවලංගුයි', SUSPENDED: 'අත්හිටුවා ඇත', REQUESTED: 'ඉල්ලා ඇත', PROCESSED: 'සම්පූර්ණ කළා', REJECTED: 'ප්‍රතික්ෂේපිතයි', APPROVED: 'අනුමතයි' },
   },
+  lms: {
+    myCourses: 'මගේ පාඨමාලා', noCourses: 'ඔබට තවම පාඨමාලා නැහැ. පාඨමාලා පැකේජ ගැන කාර්යාලයෙන් විමසන්න.', lessons: 'පාඩම් {{total}}න් {{done}}ක් අවසන්',
+    continue: 'දිගටම කරන්න', start: 'අරඹන්න', locked: { NO_ACCESS: 'දායකත්වයක් අවශ්‍යයි', NOT_RELEASED: 'පසුව විවෘත වේ', SEQUENTIAL: 'පෙර පාඩම මුලින් අවසන් කරන්න' },
+    preview: 'නොමිලේ බලන්න', markDone: 'අවසන් ලෙස සලකුණු කරන්න', done: 'අවසන්', next: 'ඊළඟ පාඩම', back: 'පාඨමාලා සැලැස්ම', validUntil: '{{date}} දක්වා ප්‍රවේශය',
+    certificate: 'සහතිකය', certEarned: 'ඔබ මෙම පාඨමාලාව අවසන් කළා. සහතික අංකය {{number}}.', verifyLink: 'තහවුරු කිරීමේ සබැඳිය',
+    verifyTitle: 'සහතිකය තහවුරු කිරීම', verifyValid: 'මෙම සහතිකය වලංගුයි.', verifyRevoked: 'මෙම සහතිකය අවලංගු කර ඇත.', verifyNotFound: 'මෙම කේතයට ගැළපෙන සහතිකයක් නැහැ.',
+    issuedTo: 'නිකුත් කළේ', issuedOn: 'නිකුත් කළ දිනය', course: 'පාඨමාලාව', authoring: 'මා උගන්වන පාඨමාලා', newCourse: 'නව පාඨමාලාව', title: 'මාතෘකාව', slug: 'වෙබ් ලිපිනය',
+    published: 'ප්‍රකාශිතයි', sequential: 'පාඩම් පිළිවෙළින්', free: 'නොමිලේ පාඨමාලාව', addSection: 'කොටසක් එක් කරන්න', addLesson: 'පාඩමක් එක් කරන්න', uploadVideo: 'වීඩියෝව උඩුගත කරන්න', uploading: 'උඩුගත කරමින්…',
+    uploaded: 'වීඩියෝව උඩුගත වුණා', section: 'කොටස', save: 'සුරකින්න', noVideo: 'වීඩියෝවක් නැහැ', notesEn: 'සටහන් (ඉංග්‍රීසි)', notesSi: 'සටහන් (සිංහල)',
+  },
 };

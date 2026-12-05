@@ -11,4 +11,6 @@ export default {
     ] }];
   },
   poweredByHeader: false,
+  // Dev proxy only: production nginx sends /api straight to the API. Allows lesson video uploads.
+  experimental: { middlewareClientMaxBodySize: '2gb' },
 };

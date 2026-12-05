@@ -116,4 +116,14 @@ export const en = {
     methods: { CASH: 'Cash', BANK_TRANSFER: 'Bank transfer', CARD: 'Card', ONLINE_GATEWAY: 'Online (PayHere)', OTHER: 'Other' },
     statuses: { DRAFT: 'Draft', ISSUED: 'Unpaid', PARTIALLY_PAID: 'Part paid', PAID: 'Paid', VOID: 'Void', REFUNDED: 'Refunded', PENDING: 'Pending', PENDING_VERIFICATION: 'Being checked', COMPLETED: 'Completed', FAILED: 'Failed', REVERSED: 'Refunded', ACTIVE: 'Active', GRACE_PERIOD: 'Grace period', EXPIRED: 'Expired', CANCELLED: 'Cancelled', SUSPENDED: 'Suspended', REQUESTED: 'Requested', PROCESSED: 'Processed', REJECTED: 'Rejected', APPROVED: 'Approved' },
   },
+  lms: {
+    myCourses: 'My courses', noCourses: 'You have no courses yet. Ask the office about course packages.', lessons: '{{done}} of {{total}} lessons done',
+    continue: 'Continue', start: 'Start', locked: { NO_ACCESS: 'Needs a subscription', NOT_RELEASED: 'Opens later', SEQUENTIAL: 'Finish the previous lesson first' },
+    preview: 'Free preview', markDone: 'Mark as done', done: 'Done', next: 'Next lesson', back: 'Course outline', validUntil: 'Access until {{date}}',
+    certificate: 'Certificate', certEarned: 'You completed this course. Certificate {{number}}.', verifyLink: 'Verification link',
+    verifyTitle: 'Certificate verification', verifyValid: 'This certificate is valid.', verifyRevoked: 'This certificate has been revoked.', verifyNotFound: 'No certificate matches this code.',
+    issuedTo: 'Issued to', issuedOn: 'Issued on', course: 'Course', authoring: 'My courses (teaching)', newCourse: 'New course', title: 'Title', slug: 'Web address',
+    published: 'Published', sequential: 'Lessons in order', free: 'Free course', addSection: 'Add section', addLesson: 'Add lesson', uploadVideo: 'Upload video', uploading: 'Uploading…',
+    uploaded: 'Video uploaded', section: 'Section', save: 'Save', noVideo: 'No video', notesEn: 'Notes (English)', notesSi: 'Notes (Sinhala)',
+  },
 } as const;

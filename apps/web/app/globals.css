@@ -169,3 +169,9 @@ th { color: var(--text-2); font-weight: 650; font-size: var(--fs-1); }
   .no-print, .site-header, .site-footer { display: none !important; }
   .receipt { box-shadow: none; border: 0; }
 }
+
+/* Course player */
+.learn-grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .learn-grid { grid-template-columns: 300px 1fr; align-items: start; } }
+.linklike { background: none; border: 0; padding: 0; color: var(--purple, #512DA8); cursor: pointer; text-align: left; font: inherit; }
+.linklike:hover { text-decoration: underline; }

@@ -16,7 +16,7 @@ type Item = { href: string; key: string; icon: string; soon?: boolean; perm?: st
 const NAV: Record<string, Item[]> = {
   STUDENT: [
     { href: '/student', key: 'nav.home', icon: '🏠' }, { href: '/student/timetable', key: 'nav.myClasses', icon: '📅' },
-    { href: '/student/online', key: 'nav.onlineClasses', icon: '💻', soon: true }, { href: '/student/courses', key: 'nav.recordedCourses', icon: '▶️', soon: true },
+    { href: '/student/online', key: 'nav.onlineClasses', icon: '💻', soon: true }, { href: '/student/courses', key: 'nav.recordedCourses', icon: '▶️' },
     { href: '/student/assignments', key: 'nav.assignments', icon: '📝', soon: true }, { href: '/student/results', key: 'nav.results', icon: '📊', soon: true },
     { href: '/student/attendance', key: 'nav.attendance', icon: '✅' }, { href: '/student/payments', key: 'nav.payments', icon: '💳' },
     { href: '/notifications', key: 'nav.notifications', icon: '🔔' },
@@ -27,7 +27,7 @@ const NAV: Record<string, Item[]> = {
     { href: '/parent/payments', key: 'nav.payments', icon: '💳' }, { href: '/notifications', key: 'nav.notifications', icon: '🔔' },
   ],
   TEACHER: [
-    { href: '/teacher', key: 'web.myTeaching', icon: '📅' }, { href: '/scan', key: 'nav.scan', icon: '📷' }, { href: '/admin/attendance', key: 'nav.attendance', icon: '✅' },
+    { href: '/teacher', key: 'web.myTeaching', icon: '📅' }, { href: '/teacher/courses', key: 'lms.authoring', icon: '▶️' }, { href: '/scan', key: 'nav.scan', icon: '📷' }, { href: '/admin/attendance', key: 'nav.attendance', icon: '✅' },
     { href: '/notifications', key: 'nav.notifications', icon: '🔔' },
   ],
   STAFF: [
@@ -35,7 +35,7 @@ const NAV: Record<string, Item[]> = {
     { href: '/admin/students', key: 'nav.students', icon: '🎓', perm: 'students.read' }, { href: '/admin/classes', key: 'nav.classes', icon: '🏫', perm: 'classes.read' },
     { href: '/admin/attendance', key: 'nav.attendance', icon: '✅', perm: 'attendance.read' }, { href: '/scan', key: 'nav.scan', icon: '📷', perm: 'attendance.scan' },
     { href: '/admin/finance', key: 'nav.finance', icon: '💳', perm: 'finance.collect' }, { href: '/admin/notifications', key: 'web.deliveryLog', icon: '📨', perm: 'notifications.send' },
-    { href: '/admin/pages', key: 'web.pagesAdmin', icon: '🌐', perm: 'cms.manage' }, { href: '/notifications', key: 'nav.notifications', icon: '🔔' },
+    { href: '/teacher/courses', key: 'nav.recordedCourses', icon: '▶️', perm: 'courses.manage' }, { href: '/admin/pages', key: 'web.pagesAdmin', icon: '🌐', perm: 'cms.manage' }, { href: '/notifications', key: 'nav.notifications', icon: '🔔' },
   ],
 };
 export const navFor = (role: string) => NAV[role === 'ASSISTANT_TEACHER' ? 'TEACHER' : role] ?? NAV.STAFF;
