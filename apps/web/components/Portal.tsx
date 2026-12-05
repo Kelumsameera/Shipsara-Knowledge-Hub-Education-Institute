@@ -55,10 +55,10 @@ const STAFF: NavGroup[] = [
     { href: '/admin/subscriptions', key: 'ui.n.subscriptions', icon: Repeat, perm: 'subscriptions.read', soon: true },
   ] },
   { key: 'ui.g.exams', items: [
-    { href: '/admin/question-bank', key: 'ui.n.questionBank', icon: FileQuestion, perm: 'exams.manage', soon: true },
-    { href: '/admin/exams', key: 'nav.exams', icon: FileText, perm: 'exams.read', soon: true },
-    { href: '/admin/assignments', key: 'nav.assignments', icon: ClipboardList, perm: 'assignments.manage', soon: true },
-    { href: '/admin/results', key: 'ui.n.results', icon: Award, perm: 'results.publish', soon: true },
+    { href: '/admin/question-bank', key: 'ui.n.questionBank', icon: FileQuestion, perm: 'exams.manage' },
+    { href: '/admin/exams', key: 'nav.exams', icon: FileText, perm: 'exams.read' },
+    { href: '/admin/assignments', key: 'nav.assignments', icon: ClipboardList, perm: 'assignments.manage' },
+    { href: '/admin/exams?status=PUBLISHED', key: 'ui.n.results', icon: Award, perm: 'results.publish' },
     { href: '/admin/certificates', key: 'ui.n.certificates', icon: BadgeCheck, perm: 'certificates.issue', soon: true },
   ] },
   { key: 'ui.g.finance', items: [
@@ -99,20 +99,22 @@ const SIMPLE: Record<string, NavGroup[]> = {
   STUDENT: [{ key: '', items: [
     { href: '/student', key: 'nav.home', icon: LayoutDashboard }, { href: '/student/timetable', key: 'nav.myClasses', icon: CalendarDays },
     { href: '/student/online', key: 'nav.onlineClasses', icon: MonitorPlay }, { href: '/student/courses', key: 'nav.recordedCourses', icon: PlaySquare },
-    { href: '/student/assignments', key: 'nav.assignments', icon: ClipboardList, soon: true }, { href: '/student/results', key: 'nav.results', icon: Award, soon: true },
+    { href: '/student/exams', key: 'nav.exams', icon: FileText }, { href: '/student/assignments', key: 'nav.assignments', icon: ClipboardList }, { href: '/student/results', key: 'nav.results', icon: Award },
     { href: '/student/attendance', key: 'nav.attendance', icon: ClipboardCheck }, { href: '/student/payments', key: 'nav.payments', icon: Wallet },
     { href: '/notifications', key: 'nav.notifications', icon: Bell },
   ] }, ACCOUNT],
   PARENT: [{ key: '', items: [
     { href: '/parent', key: 'nav.home', icon: LayoutDashboard }, { href: '/parent/attendance', key: 'nav.attendance', icon: ClipboardCheck },
     { href: '/parent/timetable', key: 'nav.schedule', icon: CalendarDays }, { href: '/parent/online', key: 'nav.onlineClasses', icon: MonitorPlay },
-    { href: '/parent/results', key: 'nav.results', icon: Award, soon: true }, { href: '/parent/payments', key: 'nav.payments', icon: Wallet },
+    { href: '/parent/results', key: 'nav.results', icon: Award }, { href: '/parent/payments', key: 'nav.payments', icon: Wallet },
     { href: '/notifications', key: 'nav.notifications', icon: Bell },
   ] }, ACCOUNT],
   TEACHER: [{ key: '', items: [
     { href: '/teacher', key: 'web.myTeaching', icon: CalendarDays }, { href: '/teacher/courses', key: 'lms.authoring', icon: PlaySquare },
     { href: '/teacher/online', key: 'nav.onlineClasses', icon: MonitorPlay }, { href: '/scan', key: 'nav.scan', icon: ScanLine },
-    { href: '/admin/attendance', key: 'nav.attendance', icon: ClipboardCheck }, { href: '/notifications', key: 'nav.notifications', icon: Bell },
+    { href: '/admin/attendance', key: 'nav.attendance', icon: ClipboardCheck }, { href: '/admin/exams', key: 'nav.exams', icon: FileText, perm: 'exams.read' },
+    { href: '/admin/question-bank', key: 'ui.n.questionBank', icon: FileQuestion, perm: 'exams.manage' }, { href: '/admin/assignments', key: 'nav.assignments', icon: ClipboardList, perm: 'assignments.manage' },
+    { href: '/admin/announcements', key: 'ui.n.announcements', icon: Megaphone, perm: 'announcements.manage' }, { href: '/notifications', key: 'nav.notifications', icon: Bell },
   ] }, ACCOUNT],
 };
 
