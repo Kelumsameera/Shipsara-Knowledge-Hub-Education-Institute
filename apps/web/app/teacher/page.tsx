@@ -1,4 +1,5 @@
 'use client';
+import { AnnouncementFeed } from '@/components/Views';
 import { useState } from 'react';
 import { useLocale, useT, pick } from '@/lib/i18n';
 import { PortalShell } from '@/components/Portal';
@@ -31,4 +32,4 @@ function Teaching() {
     </div>
   );
 }
-export default function Page() { const t = useT(); return <PortalShell title={t('web.myTeaching')} roles={['TEACHER', 'ASSISTANT_TEACHER']}><Teaching /></PortalShell>; }
+export default function Page() { const t = useT(); return <PortalShell title={t('web.myTeaching')} roles={['TEACHER', 'ASSISTANT_TEACHER']}><AnnouncementFeed /><Teaching /></PortalShell>; }

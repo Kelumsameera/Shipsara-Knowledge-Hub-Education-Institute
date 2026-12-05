@@ -79,6 +79,8 @@ export const en = {
     outstanding: 'Amount to pay', selectChild: 'Select child',
   },
   notifications: {
+    ANNOUNCEMENT: '{{title}}: {{body}} – Sipsara Knowledge Hub',
+    ANNOUNCEMENT_URGENT: 'URGENT: {{title}}: {{body}} – Sipsara Knowledge Hub',
     ATTENDANCE_CHECK_IN: '{{studentName}} checked in to {{className}} class at {{time}} today. – Sipsara Knowledge Hub',
     ATTENDANCE_CHECK_OUT: '{{studentName}} checked out from {{className}} class at {{time}} today. – Sipsara Knowledge Hub',
     ATTENDANCE_DELAYED_NOTE: '(Recorded offline; sent late.)',
@@ -97,6 +99,7 @@ export const en = {
     PASSWORD_RESET: 'Sipsara Knowledge Hub: reset your password here (valid 30 minutes): {{link}}. If you did not ask for this, ignore this message.',
   },
   notificationTitles: {
+    ANNOUNCEMENT: 'Announcement', ANNOUNCEMENT_URGENT: 'Urgent announcement', 
     ATTENDANCE_CHECK_IN: 'Arrived at class', ATTENDANCE_CHECK_OUT: 'Left class', ATTENDANCE_ABSENT: 'Absent today',
     ENROLLMENT_CONFIRMED: 'Enrolment confirmed', CLASS_REMINDER: 'Class starting soon', CLASS_CANCELLED: 'Class cancelled',
     CLASS_RESCHEDULED: 'Class rescheduled', REGISTRATION_APPROVED: 'Registration approved', PAYMENT_RECEIVED: 'Payment received',
@@ -165,6 +168,15 @@ export const en = {
     confirmSuspend: 'Suspend {{name}}? They are signed out on every device immediately.', confirmActivate: 'Reactivate {{name}}?', roleHint: 'The person is signed out so the new permissions take effect at their next sign-in.',
     newRole: 'New custom role', systemRole: 'Built-in', systemLocked: 'Built-in roles cannot be changed. Create a custom role instead.', description: 'Description', permissions: 'Permissions',
     cannotGrant: 'You do not hold this permission, so you cannot grant it', permCount: '{{n}} permissions', userCount: '{{n}} users', rolesHint: 'Roles decide what each person can see and do.',
+  },
+  com: {
+    new: 'New announcement', publish: 'Publish', published: 'Announcement published', title: 'Title', titleEn: 'Title (English)', titleSi: 'Title (Sinhala)', bodyEn: 'Message (English)', bodySi: 'Message (Sinhala)',
+    audience: 'Who should see it', publishAt: 'Publish time', publishHint: 'Leave empty to publish now. Scheduled announcements do not send a notification.', scheduled: 'Scheduled',
+    emergency: 'Urgent', emergencyHint: 'Urgent: also send by SMS, even during quiet hours', confirmEmergency: 'Urgent announcements are sent by SMS to every recipient immediately. Continue?',
+    aud: { PUBLIC: 'Public website', STUDENTS: 'All students', PARENTS: 'All parents', TEACHERS: 'All teachers', STAFF: 'Office staff', CLASS: 'One class (students and parents)' },
+    smsHistory: 'SMS history', emailHistory: 'Email history', devNote: '"Logged (not sent)" means no provider is configured: the message was written to the worker log only.',
+    event: 'Message', to: 'To', provider: 'Provider', attempts: 'Attempts', segments: 'SMS parts', error: 'Last error', feed: 'Announcements', none: 'No announcements right now.',
+    ds: { QUEUED: 'Waiting', PROCESSING: 'Sending', SENT: 'Sent', DELIVERED: 'Delivered', FAILED: 'Failed', DEV_LOGGED: 'Logged (not sent)', SKIPPED: 'Skipped' },
   },
   ui: {
     p: { name: 'Name', email: 'Email', phone: 'Mobile number', language: 'Language', role: 'Current role', roles: 'Your roles', notSet: 'Not set', contactOffice: 'To change your name, email or mobile number, please contact the institute office. These details are checked before they change.', mfa: 'Two-step verification', mfaOn: 'On', mfaOff: 'Off', current: 'Current password', newPw: 'New password', confirm: 'Confirm new password', mismatch: 'The two new passwords do not match', changed: 'Password changed. Other devices have been signed out.', change: 'Change password', sessions: 'Signed-in devices', sessionsHint: 'Sign out any device you do not recognise.', unknownDevice: 'Unknown device', lastUsed: 'Last used {{when}}', revoke: 'Sign out', revokeAll: 'Sign out all devices', revoked: 'Device signed out', confirmRevokeAll: 'Sign out every device, including this one?' },

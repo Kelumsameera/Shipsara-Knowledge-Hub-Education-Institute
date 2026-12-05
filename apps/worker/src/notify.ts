@@ -20,6 +20,8 @@ export const CATEGORY: Record<string, { category: string; urgent: boolean }> = {
   RESULTS_PUBLISHED: { category: 'ACADEMIC', urgent: false },
   ASSIGNMENT_NEW: { category: 'ACADEMIC', urgent: false },
   ASSIGNMENT_MARKED: { category: 'ACADEMIC', urgent: false },
+  ANNOUNCEMENT: { category: 'GENERAL', urgent: false },
+  ANNOUNCEMENT_URGENT: { category: 'ACCOUNT', urgent: true },
 };
 /** Account/security messages cannot be switched off by preferences. */
 const MANDATORY = new Set(['ACCOUNT']);

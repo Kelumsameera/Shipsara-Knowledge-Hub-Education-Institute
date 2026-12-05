@@ -127,6 +127,29 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
     }
   },
 
+  /** Fan an announcement out to its audience: in-app + push, plus SMS when marked as an emergency. */
+  'announcement.published': async (tx, p) => {
+    const ann = await tx.announcement.findUnique({ where: { id: String(p.announcementId) } });
+    if (!ann) return;
+    const branch = ann.branchId ? { branchId: ann.branchId } : {};
+    const users = new Map<string, { id: string; locale: string; phone: string | null }>();
+    const add = (u: { id: string; locale: string; phone: string | null; status: string } | null | undefined, phone?: string | null) => { if (u && u.status === 'ACTIVE') users.set(u.id, { ...u, phone: u.phone ?? phone ?? null }); };
+    const sel = { id: true, locale: true, phone: true, status: true } as const;
+    const studentWhere = ann.audience === 'CLASS' ? { enrollments: { some: { classId: ann.classId!, status: 'ACTIVE' as const } } } : { status: 'ACTIVE' as const, ...branch };
+    if (['STUDENTS', 'CLASS'].includes(ann.audience)) for (const s of await tx.student.findMany({ where: studentWhere, select: { phone: true, user: { select: sel } } })) add(s.user, s.phone);
+    if (['PARENTS', 'CLASS'].includes(ann.audience)) for (const g of await tx.studentGuardian.findMany({ where: { verifiedAt: { not: null }, student: studentWhere }, select: { guardian: { select: { phone: true, user: { select: sel } } } } })) add(g.guardian.user, g.guardian.phone);
+    if (ann.audience === 'TEACHERS') for (const t of await tx.teacher.findMany({ select: { user: { select: sel } } })) add(t.user);
+    if (ann.audience === 'STAFF') for (const u of await tx.user.findMany({ where: { status: 'ACTIVE', roles: { some: { role: { key: { notIn: ['STUDENT', 'PARENT', 'TEACHER'] } }, ...(ann.branchId ? { OR: [{ branchId: ann.branchId }, { branchId: null }] } : {}) } } }, select: sel })) add(u);
+    for (const u of users.values()) {
+      const si = u.locale === 'si';
+      await notify(tx, {
+        userId: u.id, event: ann.isEmergency ? 'ANNOUNCEMENT_URGENT' : 'ANNOUNCEMENT', dedupeKey: `announcement:${ann.id}:${u.id}`, data: { announcementId: ann.id },
+        vars: { title: si ? ann.titleSi ?? ann.titleEn : ann.titleEn, body: (si ? ann.bodySi ?? ann.bodyEn : ann.bodyEn).slice(0, 300) },
+        channels: [...await pushTargets(tx, u.id), ...(ann.isEmergency ? [{ channel: 'SMS' as const, target: u.phone }] : [])],
+      });
+    }
+  },
+
   /** Marks published: notify the student and guardians allowed to see results. */
   'assignment.marked': async (tx, p) => {
     const student = await tx.student.findUniqueOrThrow({ where: { id: String(p.studentId) } });

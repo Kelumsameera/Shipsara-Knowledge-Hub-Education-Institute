@@ -84,6 +84,8 @@ export const si: DeepString<typeof en> = {
     outstanding: 'ගෙවිය යුතු මුදල', selectChild: 'දරුවා තෝරන්න',
   },
   notifications: {
+    ANNOUNCEMENT: '{{title}}: {{body}} – Sipsara Knowledge Hub',
+    ANNOUNCEMENT_URGENT: 'හදිසි: {{title}}: {{body}} – Sipsara Knowledge Hub',
     ATTENDANCE_CHECK_IN: 'ඔබගේ දරුවා {{studentName}} අද {{time}} ට {{className}} පන්තියට පැමිණ ඇත. – Sipsara Knowledge Hub',
     ATTENDANCE_CHECK_OUT: 'ඔබගේ දරුවා {{studentName}} අද {{time}} ට {{className}} පන්තියෙන් පිටවීම සටහන් කර ඇත. – Sipsara Knowledge Hub',
     ATTENDANCE_DELAYED_NOTE: '(අන්තර්ජාලය නොමැතිව සටහන් කළ බැවින් ප්‍රමාද වී යවන ලදී.)',
@@ -102,6 +104,7 @@ export const si: DeepString<typeof en> = {
     PASSWORD_RESET: 'Sipsara Knowledge Hub: මුරපදය මෙතැනින් වෙනස් කරන්න (මිනිත්තු 30ක් වලංගුයි): {{link}}. ඔබ මෙය ඉල්ලුවේ නැත්නම් නොසලකා හරින්න.',
   },
   notificationTitles: {
+    ANNOUNCEMENT: 'නිවේදනය', ANNOUNCEMENT_URGENT: 'හදිසි නිවේදනය', 
     ATTENDANCE_CHECK_IN: 'පන්තියට පැමිණියා', ATTENDANCE_CHECK_OUT: 'පන්තියෙන් පිටවුණා', ATTENDANCE_ABSENT: 'අද නොපැමිණියා',
     ENROLLMENT_CONFIRMED: 'ලියාපදිංචිය තහවුරුයි', CLASS_REMINDER: 'පන්තිය ඉක්මනින් ආරම්භ වේ', CLASS_CANCELLED: 'පන්තිය අවලංගුයි',
     CLASS_RESCHEDULED: 'පන්තියේ වේලාව වෙනස් විය', REGISTRATION_APPROVED: 'ලියාපදිංචිය අනුමතයි', PAYMENT_RECEIVED: 'ගෙවීම ලැබුණි',
@@ -170,6 +173,15 @@ export const si: DeepString<typeof en> = {
     confirmSuspend: '{{name}} අත්හිටුවන්නද? සියලු උපාංගවලින් වහාම ඉවත් කෙරේ.', confirmActivate: '{{name}} නැවත සක්‍රිය කරන්නද?', roleHint: 'නව අවසර ක්‍රියාත්මක වීමට ඔවුන් ඉවත් කෙරෙන අතර ඊළඟ පිවිසීමේදී අදාළ වේ.',
     newRole: 'නව අභිරුචි භූමිකාව', systemRole: 'පද්ධති', systemLocked: 'පද්ධති භූමිකා වෙනස් කළ නොහැක. ඒ වෙනුවට අභිරුචි භූමිකාවක් සාදන්න.', description: 'විස්තරය', permissions: 'අවසර',
     cannotGrant: 'ඔබට මෙම අවසරය නොමැති බැවින් එය ලබා දිය නොහැක', permCount: 'අවසර {{n}}', userCount: 'පරිශීලකයින් {{n}}', rolesHint: 'එක් එක් පුද්ගලයාට දැකිය හැකි හා කළ හැකි දේ භූමිකා මගින් තීරණය වේ.',
+  },
+  com: {
+    new: 'නව නිවේදනයක්', publish: 'පළ කරන්න', published: 'නිවේදනය පළ කරන ලදී', title: 'මාතෘකාව', titleEn: 'මාතෘකාව (ඉංග්‍රීසි)', titleSi: 'මාතෘකාව (සිංහල)', bodyEn: 'පණිවිඩය (ඉංග්‍රීසි)', bodySi: 'පණිවිඩය (සිංහල)',
+    audience: 'කාටද පෙන්විය යුත්තේ', publishAt: 'පළ කරන වේලාව', publishHint: 'දැන්ම පළ කිරීමට හිස්ව තබන්න. කාලසටහන්ගත නිවේදන සඳහා දැනුම්දීමක් නොයැවේ.', scheduled: 'කාලසටහන්ගත',
+    emergency: 'හදිසි', emergencyHint: 'හදිසි: නිහඬ වේලාවන්හි වුවද SMS මගින්ද යවන්න', confirmEmergency: 'හදිසි නිවේදන සියලු ලබන්නන්ට වහාම SMS මගින් යවනු ලැබේ. ඉදිරියට යන්නද?',
+    aud: { PUBLIC: 'පොදු වෙබ් අඩවිය', STUDENTS: 'සියලු සිසුන්', PARENTS: 'සියලු දෙමාපියන්', TEACHERS: 'සියලු ගුරුවරුන්', STAFF: 'කාර්යාල කාර්ය මණ්ඩලය', CLASS: 'එක් පන්තියක් (සිසුන් සහ දෙමාපියන්)' },
+    smsHistory: 'SMS ඉතිහාසය', emailHistory: 'ඊමේල් ඉතිහාසය', devNote: '"සටහන් විය (යවා නැත)" යනු සේවා සපයන්නෙකු සකසා නොමැති බවයි: පණිවිඩය worker ලොගයේ පමණක් ලියවිණි.',
+    event: 'පණිවිඩය', to: 'වෙත', provider: 'සේවා සපයන්නා', attempts: 'උත්සාහයන්', segments: 'SMS කොටස්', error: 'අවසන් දෝෂය', feed: 'නිවේදන', none: 'දැනට නිවේදන නැත.',
+    ds: { QUEUED: 'රැඳී ඇත', PROCESSING: 'යවමින්', SENT: 'යවන ලදී', DELIVERED: 'ලැබුණි', FAILED: 'අසාර්ථකයි', DEV_LOGGED: 'සටහන් විය (යවා නැත)', SKIPPED: 'මඟ හැරිණි' },
   },
   ui: {
     p: { name: 'නම', email: 'ඊමේල්', phone: 'ජංගම දුරකථන අංකය', language: 'භාෂාව', role: 'වත්මන් භූමිකාව', roles: 'ඔබගේ භූමිකා', notSet: 'සකසා නැහැ', contactOffice: 'ඔබගේ නම, ඊමේල් හෝ ජංගම අංකය වෙනස් කිරීමට කරුණාකර ආයතන කාර්යාලය අමතන්න. වෙනස් කිරීමට පෙර මෙම තොරතුරු පරීක්ෂා කරනවා.', mfa: 'පියවර දෙකේ තහවුරු කිරීම', mfaOn: 'සක්‍රියයි', mfaOff: 'අක්‍රියයි', current: 'වත්මන් මුරපදය', newPw: 'නව මුරපදය', confirm: 'නව මුරපදය නැවත දෙන්න', mismatch: 'නව මුරපද දෙක සමාන නැහැ', changed: 'මුරපදය වෙනස් කළා. අනෙක් උපාංග වලින් ඉවත් කළා.', change: 'මුරපදය වෙනස් කරන්න', sessions: 'පිවිසී ඇති උපාංග', sessionsHint: 'ඔබ නොහඳුනන ඕනෑම උපාංගයකින් ඉවත් වන්න.', unknownDevice: 'නොදන්නා උපාංගය', lastUsed: 'අවසන් වරට {{when}}', revoke: 'ඉවත් කරන්න', revokeAll: 'සියලු උපාංග වලින් ඉවත් වන්න', revoked: 'උපාංගය ඉවත් කළා', confirmRevokeAll: 'මෙම උපාංගය ඇතුළුව සියලු උපාංග වලින් ඉවත් වන්නද?' },

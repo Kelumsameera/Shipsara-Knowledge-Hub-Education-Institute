@@ -70,11 +70,11 @@ const STAFF: NavGroup[] = [
     { href: '/admin/finance-reports', key: 'ui.n.finReports', icon: LineChart, perm: 'reports.read' },
   ] },
   { key: 'ui.g.comms', items: [
-    { href: '/admin/announcements', key: 'ui.n.announcements', icon: Megaphone, perm: 'announcements.manage', soon: true },
+    { href: '/admin/announcements', key: 'ui.n.announcements', icon: Megaphone, perm: 'announcements.manage' },
     { href: '/notifications', key: 'nav.notifications', icon: Bell },
     { href: '/admin/notifications', key: 'ui.n.delivery', icon: Send, perm: 'notifications.send' },
-    { href: '/admin/sms', key: 'ui.n.smsHistory', icon: MessageSquare, perm: 'notifications.send', soon: true },
-    { href: '/admin/email', key: 'ui.n.emailHistory', icon: Mail, perm: 'notifications.send', soon: true },
+    { href: '/admin/sms', key: 'ui.n.smsHistory', icon: MessageSquare, perm: 'notifications.send' },
+    { href: '/admin/email', key: 'ui.n.emailHistory', icon: Mail, perm: 'notifications.send' },
   ] },
   { key: 'ui.g.website', items: [
     { href: '/admin/pages', key: 'ui.n.pages', icon: Globe, perm: 'cms.manage' },

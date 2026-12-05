@@ -138,3 +138,23 @@ export function StudentHome({ studentId, showQr }: { studentId: string; showQr?:
     </State>
   );
 }
+
+/** Announcements addressed to the signed-in user (role, branch and classes resolved by the API). */
+export function AnnouncementFeed() {
+  const t = useT(); const l = useLocale();
+  const { data, loading, error } = useLoad<any[]>('/me/announcements');
+  if (!loading && !error && !data?.length) return null;
+  return (
+    <section className="panel" aria-labelledby="ann-h">
+      <h2 id="ann-h">{t('com.feed')}</h2>
+      <State loading={loading} error={error} empty={!data?.length} emptyText={t('com.none')}>
+        <ul className="list">{data?.map((a) => (
+          <li key={a.id} className={a.isEmergency ? 'alert alert-bad' : undefined}>
+            <strong>{a.isEmergency && `${t('com.emergency')}: `}{l === 'si' ? a.titleSi || a.titleEn : a.titleEn}</strong>
+            <div className="muted" style={{ fontSize: '.8rem' }}>{fmtDate(a.publishAt, l)}</div>
+            <p style={{ margin: '.25rem 0 0', whiteSpace: 'pre-line' }}>{l === 'si' ? a.bodySi || a.bodyEn : a.bodyEn}</p>
+          </li>))}</ul>
+      </State>
+    </section>
+  );
+}
