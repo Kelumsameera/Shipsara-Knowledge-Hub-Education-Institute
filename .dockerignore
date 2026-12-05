@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/.next
+**/.next-prod
+**/.turbo
+**/.env
+**/.env.*
+!.env.example
+scripts/devdb/data
+storage
+.git
+.vscode
+**/*.log

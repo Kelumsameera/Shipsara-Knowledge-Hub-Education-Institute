@@ -1,11 +1,17 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, Noto_Sans_Sinhala } from 'next/font/google';
+import localFont from 'next/font/local';
 import { getLocale } from '@/lib/server';
 import { LocaleProvider } from '@/lib/i18n';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
-const sinhala = Noto_Sans_Sinhala({ subsets: ['sinhala'], weight: ['400', '600', '700', '800'], variable: '--font-sinhala', display: 'swap' });
+// Self-hosted (OFL) so builds never depend on reaching Google Fonts.
+const inter = localFont({ src: './fonts/inter-latin-wght-normal.woff2', weight: '100 900', variable: '--font-inter', display: 'swap' });
+const sinhala = localFont({ src: [
+    { path: './fonts/noto-sans-sinhala-sinhala-400-normal.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/noto-sans-sinhala-sinhala-600-normal.woff2', weight: '600', style: 'normal' },
+    { path: './fonts/noto-sans-sinhala-sinhala-700-normal.woff2', weight: '700', style: 'normal' },
+    { path: './fonts/noto-sans-sinhala-sinhala-800-normal.woff2', weight: '800', style: 'normal' },
+  ], variable: '--font-sinhala', display: 'swap' });
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.PUBLIC_WEB_URL ?? 'http://localhost:3000'),

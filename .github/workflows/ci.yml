@@ -1,0 +1,69 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+
+concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: skh, POSTGRES_PASSWORD: skh_ci, POSTGRES_DB: skh_ci, POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8" }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U skh" --health-interval 5s --health-retries 20
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://skh:skh_ci@localhost:5432/skh_ci
+      PORT: 4000
+      WEB_ORIGIN: http://localhost:3000
+      # CI-only throwaway values; never reuse outside CI.
+      JWT_SECRET: ci-only-jwt-secret-ci-only-jwt-secret-ci-only
+      APP_ENCRYPTION_KEY: Q0ktT05MWS1rZXktMzItYnl0ZXMtZm9yLXRlc3RzISE=
+      QR_SIGNING_SECRET: ci-only-qr-signing-secret-000000000000
+      LATE_GRACE_MINUTES: 10
+      PAYHERE_MERCHANT_ID: TEST-LOCAL-0000
+      PAYHERE_MERCHANT_SECRET: local-test-secret-not-real
+      PAYHERE_SANDBOX: "true"
+      STORAGE_DIR: ${{ runner.temp }}/storage
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Build shared packages
+        run: |
+          pnpm --filter @skh/database generate
+          for p in config validation types i18n database; do pnpm --filter "@skh/$p" exec tsc -p tsconfig.json; done
+      - name: Typecheck
+        run: |
+          pnpm --filter @skh/api typecheck
+          pnpm --filter @skh/worker typecheck
+          pnpm --filter @skh/web typecheck
+      - name: Unit tests
+        run: pnpm -r test
+      - name: Migrate and seed
+        run: pnpm db:deploy && pnpm db:seed
+      - name: Build
+        run: pnpm --filter @skh/api build && pnpm --filter @skh/worker build && pnpm --filter @skh/web build
+      - name: Start API and worker
+        run: |
+          (cd apps/api && node dist/main.js > ../../api.log 2>&1 &)
+          (cd apps/worker && node dist/main.js > ../../worker.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf localhost:4000/api/v1/health/ready && break; sleep 1; done
+      - name: E2E
+        env: { WORKER_LOG: worker.log }
+        run: |
+          node tests/e2e/smoke.mjs
+          node tests/e2e/academics.mjs
+          node tests/e2e/notifications.mjs
+          node tests/e2e/finance.mjs
+          node tests/e2e/lms.mjs
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: logs, path: "*.log" }

@@ -11,6 +11,8 @@ export default {
     ] }];
   },
   poweredByHeader: false,
+  distDir: process.env.NEXT_DIST_DIR ?? '.next',
+  output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   // Dev proxy only: production nginx sends /api straight to the API. Allows lesson video uploads.
   experimental: { middlewareClientMaxBodySize: '2gb' },
 };

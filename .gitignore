@@ -11,3 +11,4 @@ coverage
 scripts/devdb/data
 *.tsbuildinfo
 storage/
+.next-prod/
