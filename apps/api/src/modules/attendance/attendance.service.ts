@@ -197,6 +197,57 @@ export class AttendanceService {
   }
 
   /** Live monitor: today's sessions in the actor's scope with current counts. Classroom check-out ≠ leaving the institute. */
+  /** Branch scope plus, for teachers, only their own classes. */
+  private classScope(auth: AuthContext) {
+    return {
+      ...(auth.branchIds ? { branchId: { in: auth.branchIds } } : {}),
+      ...(auth.role === 'TEACHER' || auth.role === 'ASSISTANT_TEACHER' ? { teachers: { some: { teacherId: auth.teacherId } } } : {}),
+    };
+  }
+
+  /** Attendance records across sessions, newest first, filterable; scoped server-side. */
+  async records(auth: AuthContext, q: { page: number; pageSize: number; q?: string; status?: string; classId?: string; from?: Date; to?: Date }) {
+    const where: any = {
+      session: { class: this.classScope(auth), ...(q.classId ? { classId: q.classId } : {}), ...(q.from || q.to ? { startsAt: { ...(q.from ? { gte: q.from } : {}), ...(q.to ? { lt: new Date(q.to.getTime() + 86_400_000) } : {}) } } : {}) },
+      ...(q.status ? { status: q.status } : {}),
+      ...(q.q ? { student: { OR: [{ fullNameEn: { contains: q.q, mode: 'insensitive' } }, { fullNameSi: { contains: q.q } }, { studentNo: { contains: q.q, mode: 'insensitive' } }] } } : {}),
+    };
+    const [data, total] = await Promise.all([
+      this.db.attendanceSummary.findMany({ where, skip: (q.page - 1) * q.pageSize, take: q.pageSize, orderBy: [{ session: { startsAt: 'desc' } }, { student: { fullNameEn: 'asc' } }],
+        select: { sessionId: true, studentId: true, status: true, checkInAt: true, checkOutAt: true, updatedAt: true,
+          student: { select: { studentNo: true, fullNameEn: true, fullNameSi: true } },
+          session: { select: { startsAt: true, class: { select: { id: true, code: true, nameEn: true, nameSi: true } } } } } }),
+      this.db.attendanceSummary.count({ where }),
+    ]);
+    return { data, meta: { page: q.page, pageSize: q.pageSize, total } };
+  }
+
+  /** The correction trail (append-only CORRECTION events) with who made each change and why. */
+  async corrections(auth: AuthContext, q: { page: number; pageSize: number; q?: string; from?: Date; to?: Date }) {
+    const where: any = {
+      type: 'CORRECTION', session: { class: this.classScope(auth) },
+      ...(q.from || q.to ? { serverReceivedAt: { ...(q.from ? { gte: q.from } : {}), ...(q.to ? { lt: new Date(q.to.getTime() + 86_400_000) } : {}) } } : {}),
+      ...(q.q ? { student: { OR: [{ fullNameEn: { contains: q.q, mode: 'insensitive' } }, { studentNo: { contains: q.q, mode: 'insensitive' } }] } } : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.db.attendanceEvent.findMany({ where, skip: (q.page - 1) * q.pageSize, take: q.pageSize, orderBy: { serverReceivedAt: 'desc' },
+        select: { id: true, serverReceivedAt: true, reason: true, sessionId: true, studentId: true, recordedById: true,
+          student: { select: { studentNo: true, fullNameEn: true, fullNameSi: true } },
+          session: { select: { startsAt: true, class: { select: { code: true, nameEn: true, nameSi: true } } } } } }),
+      this.db.attendanceEvent.count({ where }),
+    ]);
+    // Before/after status lives in the audit record written in the same transaction.
+    const audits = await this.db.auditLog.findMany({ where: { action: 'attendance.corrected', resourceId: { in: rows.map((r) => `${r.sessionId}:${r.studentId}`) } }, select: { resourceId: true, changes: true, createdAt: true } });
+    const users = await this.db.user.findMany({ where: { id: { in: rows.map((r) => r.recordedById).filter(Boolean) as string[] } }, select: { id: true, displayName: true } });
+    const names = new Map(users.map((u) => [u.id, u.displayName]));
+    const data = rows.map((r) => {
+      const a = audits.filter((x) => x.resourceId === `${r.sessionId}:${r.studentId}`).sort((x, y) => Math.abs(x.createdAt.getTime() - r.serverReceivedAt.getTime()) - Math.abs(y.createdAt.getTime() - r.serverReceivedAt.getTime()))[0];
+      const ch = (a?.changes ?? {}) as { from?: string; to?: string };
+      return { ...r, recordedBy: r.recordedById ? names.get(r.recordedById) ?? null : null, from: ch.from ?? null, to: ch.to ?? null };
+    });
+    return { data, meta: { page: q.page, pageSize: q.pageSize, total } };
+  }
+
   async live(auth: AuthContext) {
     const { from, to } = colomboDay(new Date());
     const sessions = await this.db.classSession.findMany({

@@ -44,8 +44,8 @@ const STAFF: NavGroup[] = [
   { key: 'ui.g.attendance', items: [
     { href: '/admin/attendance', key: 'ui.n.liveMonitor', icon: Activity, perm: 'attendance.read' },
     { href: '/scan', key: 'nav.scan', icon: ScanLine, perm: 'attendance.scan' },
-    { href: '/admin/attendance/history', key: 'ui.n.history', icon: History, perm: 'attendance.read', soon: true },
-    { href: '/admin/attendance/corrections', key: 'ui.n.corrections', icon: PencilLine, perm: 'attendance.correct', soon: true },
+    { href: '/admin/attendance/history', key: 'ui.n.history', icon: History, perm: 'attendance.read' },
+    { href: '/admin/attendance/corrections', key: 'ui.n.corrections', icon: PencilLine, perm: 'attendance.correct' },
   ] },
   { key: 'ui.g.learning', items: [
     { href: '/admin/online', key: 'ui.n.zoom', icon: Video, perm: 'zoom.manage' },
@@ -87,7 +87,7 @@ const STAFF: NavGroup[] = [
     { href: '/admin/roles', key: 'ui.n.roles', icon: ShieldCheck, perm: 'roles.manage' },
     { href: '/admin/branches', key: 'ui.n.branches', icon: Building2, perm: 'branches.manage' },
     { href: '/admin/audit', key: 'ui.n.audit', icon: ScrollText, perm: 'audit.read' },
-    { href: '/admin/integrations', key: 'ui.n.integrations', icon: Plug, perm: 'integrations.manage', soon: true },
+    { href: '/settings/integrations', key: 'ui.n.integrations', icon: Plug, perm: 'integrations.manage' },
     { href: '/settings', key: 'ui.n.settings', icon: Settings },
     { href: '/admin/backup', key: 'ui.n.backup', icon: DatabaseBackup, perm: 'settings.manage', soon: true },
   ] },

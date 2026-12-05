@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
-import { scanSchema, ScanInput } from '@skh/validation';
+import { scanSchema, ScanInput, paginationSchema } from '@skh/validation';
 import { Auth, AuthContext, RequirePermissions, ZodPipe } from '../../common/core';
 import { AttendanceService } from './attendance.service';
 
@@ -56,6 +56,16 @@ export class AttendanceController {
   @Get('students/:id')
   async history(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Query(new ZodPipe(z.object({ from: z.coerce.date().optional(), to: z.coerce.date().optional() }))) q: { from?: Date; to?: Date }) {
     return { data: await this.svc.studentHistory(a, id, q.from, q.to) };
+  }
+
+  @Get('records') @RequirePermissions('attendance.read')
+  records(@Auth() a: AuthContext, @Query(new ZodPipe(paginationSchema.extend({ q: z.string().max(80).optional(), status: z.enum(['PRESENT', 'LATE', 'ABSENT', 'EXCUSED', 'CHECKED_IN', 'CHECKED_OUT', 'EARLY_DEPARTURE', 'MISSING_CHECKOUT', 'CORRECTED', 'PENDING_VERIFICATION']).optional(), classId: z.string().uuid().optional(), from: z.coerce.date().optional(), to: z.coerce.date().optional() }))) q: any) {
+    return this.svc.records(a, q);
+  }
+
+  @Get('corrections') @RequirePermissions('attendance.read')
+  corrections(@Auth() a: AuthContext, @Query(new ZodPipe(paginationSchema.extend({ q: z.string().max(80).optional(), from: z.coerce.date().optional(), to: z.coerce.date().optional() }))) q: any) {
+    return this.svc.corrections(a, q);
   }
 
   @Get('live') @RequirePermissions('attendance.read')

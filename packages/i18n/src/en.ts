@@ -236,6 +236,13 @@ export const en = {
     codeInvalid: 'The code is wrong or has expired. Request a new code.', unchanged: 'This is already your current address.', badValue: 'Check the address and try again.',
     photoBad: 'Choose a PNG, JPEG or WebP image up to 2 MB.', photoSaved: 'Photo updated', photoRemoved: 'Photo removed',
   },
+  ath: {
+    historyHint: 'Every attendance record in your scope. Corrections are added to the history; the original scans are kept.',
+    correctionsHint: 'Each correction, who made it and why. Corrections cannot be edited or deleted.',
+    session: 'Session', checkIn: 'In', checkOut: 'Out', correct: 'Correct', correctTitle: 'Correct attendance', newStatus: 'New status',
+    reason: 'Reason', reasonHint: 'Required. Say why (for example, a medical note or a scanner fault).', corrected: 'Attendance corrected',
+    change: 'Change', by: 'By', when: 'When',
+  },
   ui: {
     branch: 'Branch', allBranches: 'All branches', myBranches: 'All my branches',
     p: { name: 'Name', email: 'Email', phone: 'Mobile number', language: 'Language', role: 'Current role', roles: 'Your roles', notSet: 'Not set', contactOffice: 'To change your name, email or mobile number, please contact the institute office. These details are checked before they change.', mfa: 'Two-step verification', mfaOn: 'On', mfaOff: 'Off', current: 'Current password', newPw: 'New password', confirm: 'Confirm new password', mismatch: 'The two new passwords do not match', changed: 'Password changed. Other devices have been signed out.', change: 'Change password', sessions: 'Signed-in devices', sessionsHint: 'Sign out any device you do not recognise.', unknownDevice: 'Unknown device', lastUsed: 'Last used {{when}}', revoke: 'Sign out', revokeAll: 'Sign out all devices', revoked: 'Device signed out', confirmRevokeAll: 'Sign out every device, including this one?' },
