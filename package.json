@@ -12,7 +12,8 @@
     "db:migrate": "pnpm --filter @skh/database migrate:dev",
     "db:deploy": "pnpm --filter @skh/database migrate:deploy",
     "db:seed": "pnpm --filter @skh/database seed",
-    "admin:create": "pnpm --filter @skh/api admin:create"
+    "admin:create": "pnpm --filter @skh/api admin:create",
+    "dev:all": "node scripts/dev.mjs"
   },
   "devDependencies": {
     "turbo": "^2.5.0",

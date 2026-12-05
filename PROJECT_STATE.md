@@ -3,35 +3,28 @@
 _Last updated: 2026-12-05_
 
 ## Last verified build status
-- Prisma schema valid; initial migration `20261205131922_init` applied on local PostgreSQL 17 (UTF-8).
-- `apps/api` typecheck clean. Unit tests: api 18/18, validation 10/10, i18n 2/2.
-- E2E smoke (`tests/e2e/smoke.mjs`) against live API + DB: 24/24 pass (auth, RBAC, IDOR checks, Workflow A, Workflow B check-in path).
+- Migrations `20261205131922_init`, `20261205133917_notification_delivery` applied on local PostgreSQL (UTF-8 `skh_dev`, port 5433).
+- Typecheck clean: api, worker, web. Unit tests: api 25, worker 6, validation 10, i18n 2 — all pass.
+- E2E against live API + DB + worker: smoke 24/24, notifications 20/20, academics 31/31.
+- Web: all public and portal routes return 200 in `next dev`; home page reviewed by screenshot.
 
 ## Implemented
-- Monorepo foundation, shared packages (config/RBAC catalogue, validation, i18n si/en, types).
-- Full data model for all domains (schema.prisma) — only some have services yet.
-- API: auth (login by email/phone/student ID, argon2id, lockout, refresh rotation with reuse detection,
-  role switching, session list/revoke, logout-all, password reset/change, TOTP MFA), RBAC guard,
-  object-level AccessService, audit log, transactional outbox, document sequences, health endpoints, admin CLI.
-- Students: public application, staff registration, duplicate detection, approval (student number, verified
-  guardian, student/parent logins + invitation tokens), rejection, status changes, enrolment with capacity/waitlist.
-- Attendance: signed short-lived digital QR + opaque card QR, session open/close, scan with idempotency,
-  advisory-lock serialisation, late/early rules, offline batch sync with delayed/review flags, corrections,
-  finalisation (absent / missing check-out), roster, student history.
+- Foundation: monorepo, RBAC catalogue, validation, i18n si/en (parity test), full Prisma data model.
+- Auth: login by email/phone/student ID, argon2id, lockout, refresh rotation, role switching, MFA, reset, invitations (single-use, 7-day, re-invite revokes).
+- Students: applications, approval, guardians, enrolment with capacity/waitlist.
+- Attendance: signed QR, scan, offline sync, corrections, finalisation, live board, class report.
+- Worker (`apps/worker`): Postgres-backed outbox queue (no Redis needed), SMS (Notify.lk) / SMTP / Expo push adapters with labelled DEV adapters, locale templates, quiet hours, preferences, retries, class reminders, session generation.
+- Academics: reference CRUD, classes, teachers, schedules with clash detection, session generation, cancel/reschedule/substitute, timetables.
+- Web (`apps/web`, Next.js 15): Sipsara branding, public site + CMS pages, 4-step registration, login/reset/invite, student, parent, teacher portals, scanner (camera + encrypted offline queue), admin dashboard/admissions/students/classes/attendance/notifications/pages.
+- `node scripts/dev.mjs` (or `pnpm dev:all`): starts DB (if :5433 free), migrates, runs API, worker and web.
 
-## Current task / next recommended
-1. `apps/worker`: outbox processor → notifications (in-app/SMS/email/push adapters with sandbox mode), invitation & reset messages.
-2. Academics/classes/schedules API + session generation from recurring schedules, conflict detection.
-3. `apps/web` Next.js: public site, login, student/parent/teacher/admin portals with next-intl.
-4. Finance (invoices, payments, PayHere adapter + webhook verification, receipts), subscriptions & entitlements.
-5. Courses/LMS + signed video URLs; exams; assignments; certificates; Zoom; reports; CMS; settings.
-6. Mobile (Expo) incl. staff scanner with encrypted offline queue.
-7. Docker/compose, nginx, CI workflows, deployment docs.
+## Next recommended
+1. Finance: packages/subscriptions, invoices, payments, PayHere sandbox adapter + webhook signature check, receipts, refunds.
+2. LMS (courses, signed video URLs, progress, quizzes, certificates); Zoom adapter.
+3. Exams/results/assignments/progress reports.
+4. Admin: settings, roles, users, audit log screens.
+5. Expo mobile app; Docker/compose, nginx, GitHub Actions, deployment docs.
 
 ## Known issues / notes
-- No Docker on the dev machine; `scripts/devdb` runs embedded PostgreSQL. It MUST create UTF-8 DBs (Windows default WIN1252 breaks Sinhala).
-- Redis/BullMQ not yet wired; outbox events accumulate until the worker exists.
-- Invitation/reset tokens are placed in outbox payloads for the worker to deliver; worker must not log them.
-
-## Required environment
-See `.env.example`. Production requires fresh JWT_SECRET, APP_ENCRYPTION_KEY (32-byte base64), QR_SIGNING_SECRET.
+- No Docker on dev machine; never delete the embedded Postgres data dir or force-kill shared Postgres.
+- Without SMS/email credentials, deliveries are recorded as DEV_LOGGED — nothing is sent externally.
