@@ -17,7 +17,7 @@ async function bootstrap() {
   app.enableCors({ origin: env.WEB_ORIGIN.split(','), credentials: true });
   (app.getHttpAdapter().getInstance() as { set: (k: string, v: unknown) => void }).set('trust proxy', 1);
   if (env.NODE_ENV !== 'production') {
-    const doc = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Shipsara Knowledge Hub API').setVersion('1').addBearerAuth().build());
+    const doc = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Sipsara Knowledge Hub API').setVersion('1').addBearerAuth().build());
     SwaggerModule.setup('api/docs', app, doc);
   }
   app.enableShutdownHooks();

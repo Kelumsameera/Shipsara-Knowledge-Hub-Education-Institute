@@ -1,10 +1,10 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Req, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { loginSchema, password } from '@skh/validation';
-import { Auth, AuthContext, Public, ZodPipe, Errors } from '../../common/core';
+import { Auth, AuthContext, Public, ZodPipe, Errors, RequirePermissions } from '../../common/core';
 import { AuthService, ACCESS_TTL_SECONDS } from './auth.service';
 
 const secure = () => process.env.NODE_ENV === 'production';
@@ -92,4 +92,16 @@ export class AuthController {
   @Post('mfa/setup') async mfaSetup(@Auth() a: AuthContext) { return { data: await this.auth.mfaSetup(a) }; }
   @Post('mfa/enable') @HttpCode(204)
   mfaEnable(@Auth() a: AuthContext, @Body(new ZodPipe(z.object({ code: z.string().regex(/^\d{6}$/) }))) b: { code: string }) { return this.auth.mfaEnable(a, b.code); }
+
+  @Public() @Get('invitation/:token') @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async invitation(@Param('token') token: string) { return { data: await this.auth.inspectInvitation(token) }; }
+
+  @Public() @Post('invitation/accept') @HttpCode(200) @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async accept(@Body(new ZodPipe(z.object({ token: z.string().min(20).max(200), password }))) b: { token: string; password: string },
+    @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return this.respond(req, res, await this.auth.acceptInvitation(b.token, b.password, { ip: req.ip, userAgent: req.header('user-agent') }));
+  }
+
+  @Post('users/:id/reinvite') @HttpCode(204) @RequirePermissions('students.manage')
+  reinvite(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.auth.reinvite(a, id); }
 }

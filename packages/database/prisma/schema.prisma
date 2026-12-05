@@ -1200,6 +1200,8 @@ enum DeliveryStatus {
   SENT
   DELIVERED
   FAILED
+  DEV_LOGGED // development adapter only: NOT delivered externally
+  SKIPPED    // suppressed by preference or missing target
 }
 
 model NotificationTemplate {
@@ -1243,12 +1245,16 @@ model NotificationDelivery {
   lastError      String?
   segments       Int?
   costMinor      Int?
+  subject        String?
+  body           String
+  nextAttemptAt  DateTime            @default(now())
   sentAt         DateTime?
   deliveredAt    DateTime?
   createdAt      DateTime            @default(now())
   notification   Notification        @relation(fields: [notificationId], references: [id], onDelete: Cascade)
 
-  @@index([status])
+  @@index([status, nextAttemptAt])
+  @@index([providerMsgId])
 }
 
 model NotificationPreference {

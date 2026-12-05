@@ -1,5 +1,5 @@
 export const en = {
-  app: { name: 'Shipsara Knowledge Hub', tagline: 'Learn well. Grow strong.' },
+  app: { name: 'Sipsara Knowledge Hub', tagline: 'Just bring your dreams', nameSi: 'සිප්සර' },
   nav: {
     home: 'Home', about: 'About Us', teachers: 'Our Teachers', physicalClasses: 'Physical Classes',
     onlineClasses: 'Online Classes', recordedCourses: 'Recorded Courses', packages: 'Course Packages',
@@ -46,12 +46,25 @@ export const en = {
     outstanding: 'Amount to pay', selectChild: 'Select child',
   },
   notifications: {
-    ATTENDANCE_CHECK_IN: '{{studentName}} checked in to {{className}} class at {{time}} today. – Shipsara Knowledge Hub',
-    ATTENDANCE_CHECK_OUT: '{{studentName}} checked out from {{className}} class at {{time}} today. – Shipsara Knowledge Hub',
+    ATTENDANCE_CHECK_IN: '{{studentName}} checked in to {{className}} class at {{time}} today. – Sipsara Knowledge Hub',
+    ATTENDANCE_CHECK_OUT: '{{studentName}} checked out from {{className}} class at {{time}} today. – Sipsara Knowledge Hub',
     ATTENDANCE_DELAYED_NOTE: '(Recorded offline; sent late.)',
     REGISTRATION_APPROVED: 'Welcome! {{studentName}} is now registered. Student ID: {{studentNo}}.',
     PAYMENT_RECEIVED: 'Payment of {{amount}} received for {{studentName}}. Receipt: {{receiptNo}}.',
     CLASS_CANCELLED: '{{className}} class on {{date}} has been cancelled.',
     RESULTS_PUBLISHED: 'Results for {{examName}} are now available.',
+    ATTENDANCE_ABSENT: '{{studentName}} was marked absent from {{className}} class today ({{date}}). Please contact the institute if this is wrong. – Sipsara Knowledge Hub',
+    ENROLLMENT_CONFIRMED: '{{studentName}} is now enrolled in {{className}}. – Sipsara Knowledge Hub',
+    CLASS_REMINDER: 'Reminder: {{className}} starts at {{time}} today. – Sipsara Knowledge Hub',
+    CLASS_RESCHEDULED: '{{className}} class on {{date}} has been moved to {{newDate}} at {{time}}. – Sipsara Knowledge Hub',
+    INVITE_STUDENT: 'Welcome to Sipsara Knowledge Hub! Student ID: {{studentNo}}. Set your password here (valid 7 days): {{link}}',
+    INVITE_PARENT: 'Sipsara Knowledge Hub: {{studentName}} is registered (ID {{studentNo}}). Create your parent account here (valid 7 days): {{link}}',
+    PASSWORD_RESET: 'Sipsara Knowledge Hub: reset your password here (valid 30 minutes): {{link}}. If you did not ask for this, ignore this message.',
   },
-} as const;
+  notificationTitles: {
+    ATTENDANCE_CHECK_IN: 'Arrived at class', ATTENDANCE_CHECK_OUT: 'Left class', ATTENDANCE_ABSENT: 'Absent today',
+    ENROLLMENT_CONFIRMED: 'Enrolment confirmed', CLASS_REMINDER: 'Class starting soon', CLASS_CANCELLED: 'Class cancelled',
+    CLASS_RESCHEDULED: 'Class rescheduled', REGISTRATION_APPROVED: 'Registration approved', PAYMENT_RECEIVED: 'Payment received',
+    RESULTS_PUBLISHED: 'Results published', INVITE_STUDENT: 'Set up your account', INVITE_PARENT: 'Set up your parent account',
+    PASSWORD_RESET: 'Password reset',
+  },} as const;

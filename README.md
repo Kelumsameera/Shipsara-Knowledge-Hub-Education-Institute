@@ -1,4 +1,4 @@
-# Shipsara Knowledge Hub Education Institute
+# Sipsara Knowledge Hub Education Institute
 
 Learning and institute management platform (physical, online and recorded classes; attendance; finance; exams) with Sinhala and English interfaces.
 

@@ -1,0 +1,25 @@
+{
+  "name": "@skh/worker",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "node --env-file=.env -r ts-node/register/transpile-only src/main.ts",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@skh/database": "workspace:*",
+    "@skh/i18n": "workspace:*",
+    "@skh/validation": "workspace:*",
+    "nodemailer": "^10.6.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/nodemailer": "^8.0.2",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

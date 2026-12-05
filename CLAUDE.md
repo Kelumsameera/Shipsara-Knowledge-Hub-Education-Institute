@@ -1,4 +1,4 @@
-# Shipsara Knowledge Hub — Agent Rules
+# Sipsara Knowledge Hub — Agent Rules
 
 Full product specification: `Agent.md`. Current progress: `PROJECT_STATE.md` (read it first, then inspect the repo).
 

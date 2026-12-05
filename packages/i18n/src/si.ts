@@ -3,7 +3,7 @@ import type { en } from './en';
 type DeepString<T> = { [K in keyof T]: T[K] extends string ? string : DeepString<T[K]> };
 
 export const si: DeepString<typeof en> = {
-  app: { name: 'Shipsara Knowledge Hub', tagline: 'හොඳින් ඉගෙන ගන්න. ශක්තිමත්ව වැඩෙන්න.' },
+  app: { name: 'Sipsara Knowledge Hub', tagline: 'හීන විතරක් අරන් එන්න', nameSi: 'සිප්සර' },
   nav: {
     home: 'මුල් පිටුව', about: 'අප ගැන', teachers: 'අපගේ ගුරුවරු', physicalClasses: 'භෞතික පන්ති',
     onlineClasses: 'ඔන්ලයින් පන්ති', recordedCourses: 'පටිගත කළ පාඨමාලා', packages: 'පාඨමාලා පැකේජ',
@@ -51,12 +51,25 @@ export const si: DeepString<typeof en> = {
     outstanding: 'ගෙවිය යුතු මුදල', selectChild: 'දරුවා තෝරන්න',
   },
   notifications: {
-    ATTENDANCE_CHECK_IN: 'ඔබගේ දරුවා {{studentName}} අද {{time}} ට {{className}} පන්තියට පැමිණ ඇත. – Shipsara Knowledge Hub',
-    ATTENDANCE_CHECK_OUT: 'ඔබගේ දරුවා {{studentName}} අද {{time}} ට {{className}} පන්තියෙන් පිටවීම සටහන් කර ඇත. – Shipsara Knowledge Hub',
+    ATTENDANCE_CHECK_IN: 'ඔබගේ දරුවා {{studentName}} අද {{time}} ට {{className}} පන්තියට පැමිණ ඇත. – Sipsara Knowledge Hub',
+    ATTENDANCE_CHECK_OUT: 'ඔබගේ දරුවා {{studentName}} අද {{time}} ට {{className}} පන්තියෙන් පිටවීම සටහන් කර ඇත. – Sipsara Knowledge Hub',
     ATTENDANCE_DELAYED_NOTE: '(අන්තර්ජාලය නොමැතිව සටහන් කළ බැවින් ප්‍රමාද වී යවන ලදී.)',
     REGISTRATION_APPROVED: 'සාදරයෙන් පිළිගනිමු! {{studentName}} ලියාපදිංචි විය. සිසු අංකය: {{studentNo}}.',
     PAYMENT_RECEIVED: '{{studentName}} සඳහා {{amount}} ක ගෙවීම ලැබුණි. රිසිට්පත: {{receiptNo}}.',
     CLASS_CANCELLED: '{{date}} දින {{className}} පන්තිය අවලංගු කර ඇත.',
     RESULTS_PUBLISHED: '{{examName}} ප්‍රතිඵල දැන් බලන්න පුළුවන්.',
+    ATTENDANCE_ABSENT: 'ඔබගේ දරුවා {{studentName}} අද ({{date}}) {{className}} පන්තියට නොපැමිණි බව සටහන් වී ඇත. මෙය වැරදි නම් කරුණාකර ආයතනය අමතන්න. – Sipsara Knowledge Hub',
+    ENROLLMENT_CONFIRMED: '{{studentName}} දැන් {{className}} පන්තියට ලියාපදිංචියි. – Sipsara Knowledge Hub',
+    CLASS_REMINDER: 'මතක් කිරීම: {{className}} පන්තිය අද {{time}} ට ආරම්භ වේ. – Sipsara Knowledge Hub',
+    CLASS_RESCHEDULED: '{{date}} දින {{className}} පන්තිය {{newDate}} දින {{time}} ට වෙනස් කර ඇත. – Sipsara Knowledge Hub',
+    INVITE_STUDENT: 'Sipsara Knowledge Hub වෙත සාදරයෙන් පිළිගනිමු! සිසු අංකය: {{studentNo}}. ඔබගේ මුරපදය මෙතැනින් සකසන්න (දින 7ක් වලංගුයි): {{link}}',
+    INVITE_PARENT: 'Sipsara Knowledge Hub: {{studentName}} ලියාපදිංචි විය (අංකය {{studentNo}}). දෙමාපිය ගිණුම මෙතැනින් සාදන්න (දින 7ක් වලංගුයි): {{link}}',
+    PASSWORD_RESET: 'Sipsara Knowledge Hub: මුරපදය මෙතැනින් වෙනස් කරන්න (මිනිත්තු 30ක් වලංගුයි): {{link}}. ඔබ මෙය ඉල්ලුවේ නැත්නම් නොසලකා හරින්න.',
   },
-};
+  notificationTitles: {
+    ATTENDANCE_CHECK_IN: 'පන්තියට පැමිණියා', ATTENDANCE_CHECK_OUT: 'පන්තියෙන් පිටවුණා', ATTENDANCE_ABSENT: 'අද නොපැමිණියා',
+    ENROLLMENT_CONFIRMED: 'ලියාපදිංචිය තහවුරුයි', CLASS_REMINDER: 'පන්තිය ඉක්මනින් ආරම්භ වේ', CLASS_CANCELLED: 'පන්තිය අවලංගුයි',
+    CLASS_RESCHEDULED: 'පන්තියේ වේලාව වෙනස් විය', REGISTRATION_APPROVED: 'ලියාපදිංචිය අනුමතයි', PAYMENT_RECEIVED: 'ගෙවීම ලැබුණි',
+    RESULTS_PUBLISHED: 'ප්‍රතිඵල නිකුත් විය', INVITE_STUDENT: 'ඔබගේ ගිණුම සකසන්න', INVITE_PARENT: 'දෙමාපිය ගිණුම සකසන්න',
+    PASSWORD_RESET: 'මුරපදය වෙනස් කිරීම',
+  },};

@@ -186,12 +186,57 @@ export class AuthService {
   async mfaSetup(auth: AuthContext) {
     const secret = newTotpSecret();
     await this.db.user.update({ where: { id: auth.userId }, data: { mfaSecret: encrypt(secret), mfaEnabled: false } });
-    return { secret, otpauth: `otpauth://totp/Shipsara:${auth.userId}?secret=${secret}&issuer=Shipsara` };
+    return { secret, otpauth: `otpauth://totp/Sipsara:${auth.userId}?secret=${secret}&issuer=Sipsara` };
   }
   async mfaEnable(auth: AuthContext, code: string) {
     const u = await this.db.user.findUniqueOrThrow({ where: { id: auth.userId } });
     if (!u.mfaSecret || !verifyTotp(decrypt(u.mfaSecret), code)) throw Errors.badRequest('MFA_INVALID');
     await this.db.user.update({ where: { id: u.id }, data: { mfaEnabled: true } });
     await audit(this.db, auth, 'auth.mfa_enabled', 'User', u.id);
+  }
+
+  // ── Invitations ──
+  private async validInvitation(token: string) {
+    const t = await this.db.verificationToken.findUnique({ where: { tokenHash: sha256(token) }, include: { user: { select: { id: true, displayName: true, status: true, username: true, phone: true, email: true } } } });
+    if (!t || t.purpose !== 'INVITATION' || t.usedAt || t.expiresAt < new Date() || !t.user) throw Errors.badRequest('INVITATION_INVALID');
+    if (t.user.status === 'SUSPENDED' || t.user.status === 'DISABLED') throw Errors.forbidden('auth.suspended');
+    return t;
+  }
+
+  async inspectInvitation(token: string) {
+    const t = await this.validInvitation(token);
+    // Tell the user what they will log in with; never reveal anything else.
+    return { displayName: t.user!.displayName, loginId: t.user!.username ?? t.user!.email ?? t.user!.phone, expiresAt: t.expiresAt };
+  }
+
+  async acceptInvitation(token: string, newPassword: string, meta: { ip?: string; userAgent?: string }) {
+    const t = await this.validInvitation(token);
+    const hash = await hashPassword(newPassword);
+    await this.db.$transaction(async (tx) => {
+      const used = await tx.verificationToken.updateMany({ where: { id: t.id, usedAt: null }, data: { usedAt: new Date() } });
+      if (!used.count) throw Errors.badRequest('INVITATION_INVALID'); // raced a parallel accept
+      // Revoke every other outstanding invitation for this user.
+      await tx.verificationToken.updateMany({ where: { userId: t.userId!, purpose: 'INVITATION', usedAt: null }, data: { usedAt: new Date() } });
+      await tx.user.update({
+        where: { id: t.userId! },
+        data: { passwordHash: hash, status: 'ACTIVE', ...(t.target && t.target === t.user!.phone ? { phoneVerifiedAt: new Date() } : {}) },
+      });
+      await audit(tx, { userId: t.userId!, ip: meta.ip }, 'auth.invitation_accepted', 'User', t.userId!);
+    });
+    return this.createSession(t.userId!, meta);
+  }
+
+  /** Staff re-sends an invitation; older unused links stop working. */
+  async reinvite(auth: AuthContext, userId: string) {
+    const user = await this.db.user.findUnique({ where: { id: userId } });
+    if (!user) throw Errors.notFound();
+    if (user.status !== 'INVITED') throw Errors.conflict('ALREADY_ACTIVE');
+    const token = randomToken();
+    await this.db.$transaction(async (tx) => {
+      await tx.verificationToken.updateMany({ where: { userId, purpose: 'INVITATION', usedAt: null }, data: { usedAt: new Date() } });
+      await tx.verificationToken.create({ data: { userId, purpose: 'INVITATION', tokenHash: sha256(token), target: user.phone ?? user.email, expiresAt: new Date(Date.now() + 7 * 86_400_000) } });
+      await emit(tx, 'user.invited', { userId, token });
+      await audit(tx, auth, 'auth.reinvited', 'User', userId);
+    });
   }
 }

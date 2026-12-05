@@ -6,6 +6,13 @@ import { PrismaService, AuthContext, Errors, audit, emit, Tx } from '../../commo
 import { AccessService } from '../../common/access.service';
 import { decide, finalize, parseQr, signDigitalQr } from './attendance.logic';
 
+/** [start, end) of the Asia/Colombo calendar day containing `d` (UTC+05:30, no DST). */
+export function colomboDay(d: Date) {
+  const [y, m, day] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(d).split('-').map(Number);
+  const from = new Date(Date.UTC(y, m - 1, day) - 330 * 60_000);
+  return { from, to: new Date(from.getTime() + 86_400_000) };
+}
+
 const qrKey = () => {
   const k = process.env.QR_SIGNING_SECRET;
   if (!k || k.length < 32) throw new Error('QR_SIGNING_SECRET must be at least 32 chars');
@@ -186,5 +193,50 @@ export class AttendanceService {
       include: { session: { select: { startsAt: true, endsAt: true, class: { select: { nameEn: true, nameSi: true, code: true } } } } },
       orderBy: { session: { startsAt: 'desc' } },
     });
+  }
+
+  /** Live monitor: today's sessions in the actor's scope with current counts. Classroom check-out ≠ leaving the institute. */
+  async live(auth: AuthContext) {
+    const { from, to } = colomboDay(new Date());
+    const sessions = await this.db.classSession.findMany({
+      where: {
+        startsAt: { gte: from, lt: to },
+        class: {
+          ...(auth.branchIds ? { branchId: { in: auth.branchIds } } : {}),
+          ...(auth.role === 'TEACHER' || auth.role === 'ASSISTANT_TEACHER' ? { teachers: { some: { teacherId: auth.teacherId } } } : {}),
+        },
+      },
+      include: { class: { select: { id: true, code: true, nameEn: true, nameSi: true, _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } } } }, classroom: { select: { name: true } } },
+      orderBy: { startsAt: 'asc' },
+    });
+    const counts = await this.db.attendanceSummary.groupBy({ by: ['sessionId', 'status'], where: { sessionId: { in: sessions.map((s) => s.id) } }, _count: true });
+    return sessions.map((s) => {
+      const c = Object.fromEntries(counts.filter((x) => x.sessionId === s.id).map((x) => [x.status, x._count]));
+      const inRoom = (c.CHECKED_IN ?? 0) + (c.LATE ?? 0);
+      return {
+        id: s.id, startsAt: s.startsAt, endsAt: s.endsAt, status: s.status, attendanceOpen: s.attendanceOpen, classroom: s.classroom?.name ?? null,
+        class: { id: s.class.id, code: s.class.code, nameEn: s.class.nameEn, nameSi: s.class.nameSi }, expected: s.class._count.enrollments,
+        counts: { inClass: inRoom, late: c.LATE ?? 0, checkedOut: (c.CHECKED_OUT ?? 0) + (c.EARLY_DEPARTURE ?? 0), earlyDeparture: c.EARLY_DEPARTURE ?? 0,
+          absent: c.ABSENT ?? 0, missingCheckout: c.MISSING_CHECKOUT ?? 0, pendingReview: c.PENDING_VERIFICATION ?? 0, present: c.PRESENT ?? 0 },
+      };
+    });
+  }
+
+  /** Per-student attendance report for a class over a date range. */
+  async classReport(auth: AuthContext, classId: string, from: Date, to: Date) {
+    await this.access.assertClass(auth, classId, 'attendance.read');
+    const sessions = await this.db.classSession.findMany({ where: { classId, startsAt: { gte: from, lte: to }, status: { notIn: ['CANCELLED', 'RESCHEDULED'] } }, select: { id: true, startsAt: true }, orderBy: { startsAt: 'asc' } });
+    const rows = await this.db.attendanceSummary.findMany({ where: { sessionId: { in: sessions.map((s) => s.id) } }, select: { sessionId: true, studentId: true, status: true } });
+    const students = await this.db.enrollment.findMany({ where: { classId, status: { in: ['ACTIVE', 'COMPLETED'] } }, select: { student: { select: { id: true, studentNo: true, fullNameEn: true, fullNameSi: true } } } });
+    const attended = new Set(['PRESENT', 'LATE', 'CHECKED_IN', 'CHECKED_OUT', 'EARLY_DEPARTURE', 'MISSING_CHECKOUT']);
+    return {
+      sessions,
+      students: students.map(({ student }) => {
+        const mine = rows.filter((r) => r.studentId === student.id);
+        const present = mine.filter((r) => attended.has(r.status)).length;
+        return { ...student, statuses: Object.fromEntries(mine.map((r) => [r.sessionId, r.status])), present, late: mine.filter((r) => r.status === 'LATE').length,
+          absent: mine.filter((r) => r.status === 'ABSENT').length, percentage: sessions.length ? Math.round((present / sessions.length) * 100) : null };
+      }),
+    };
   }
 }

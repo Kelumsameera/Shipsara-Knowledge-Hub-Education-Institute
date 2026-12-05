@@ -5,6 +5,7 @@ let pass = 0, fail = 0;
 const check = (name, cond, extra = '') => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name} ${cond ? '' : extra}`); };
 async function call(method, path, token, body) {
   const r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', 'x-client': 'mobile', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 429 && !path.includes('wrong')) { await new Promise((res) => setTimeout(res, 15000)); return call(method, path, token, body); }
   const text = await r.text(); return { status: r.status, body: text ? JSON.parse(text) : null };
 }
 const login = async (identifier) => (await call('POST', '/auth/login', null, { identifier, password: PW })).body?.data?.accessToken;
@@ -23,7 +24,7 @@ check('logins (scanner/student/parent/teacher/admin)', [scanner, student, parent
 
 check('unauthenticated blocked', (await call('GET', '/students')).status === 401);
 check('student cannot list students', (await call('GET', '/students', student)).status === 403);
-const list = await call('GET', '/students', admin);
+const list = await call('GET', '/students?q=SKH-2026-000001', admin);
 const sid = list.body.data[0]?.id;
 check('admin lists students', list.status === 200 && !!sid);
 check('parent sees own child', (await call('GET', `/students/${sid}`, parent)).status === 200);
@@ -49,6 +50,7 @@ const sessionId = sessions.body?.data?.[0]?.id;
 check('scanner sees active session', !!sessionId, JSON.stringify(sessions.body));
 const qr = (await call('GET', '/attendance/my-qr', student)).body?.data?.qr;
 check('student gets signed QR', /^D1\./.test(qr ?? ''));
+await call('POST', `/attendance/sessions/${sessionId}/close`, scanner);
 check('scan refused while session closed', (await call('POST', '/attendance/scan', scanner, { sessionId, qr, direction: 'IN', idempotencyKey: uuid(), deviceTime: new Date() })).status === 409);
 check('open session', (await call('POST', `/attendance/sessions/${sessionId}/open`, scanner)).status === 204);
 const key = uuid();

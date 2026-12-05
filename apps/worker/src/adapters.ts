@@ -1,0 +1,96 @@
+import nodemailer from 'nodemailer';
+
+export interface SendResult {
+  /** SENT = accepted by provider; DELIVERED only when the provider confirms handset/inbox delivery; DEV_LOGGED = not sent externally. */
+  status: 'SENT' | 'DELIVERED' | 'DEV_LOGGED';
+  provider: string;
+  providerMsgId?: string;
+  segments?: number;
+}
+export class PermanentError extends Error {}
+
+export interface Adapter { send(target: string, subject: string | null, body: string): Promise<SendResult> }
+
+/** GSM-7 messages: 160 chars / 153 per part. Unicode (Sinhala): 70 / 67 per part. */
+export function smsSegments(text: string): number {
+  const unicode = /[^\x00-\x7F]/.test(text);
+  const [single, multi] = unicode ? [70, 67] : [160, 153];
+  const len = [...text].length;
+  return len <= single ? 1 : Math.ceil(len / multi);
+}
+
+class DevAdapter implements Adapter {
+  constructor(private channel: string) {}
+  async send(target: string, subject: string | null, body: string): Promise<SendResult> {
+    // Never print secrets-bearing links in full in shared logs; show enough to test locally.
+    console.log(`[DEV ${this.channel} — NOT DELIVERED] to=${target}${subject ? ` subject="${subject}"` : ''}\n  ${body}`);
+    return { status: 'DEV_LOGGED', provider: `dev-${this.channel.toLowerCase()}`, segments: this.channel === 'SMS' ? smsSegments(body) : undefined };
+  }
+}
+
+/**
+ * Notify.lk HTTP API (https://developer.notify.lk). Response "success" means the message was accepted,
+ * which we record as SENT — not DELIVERED. PENDING LIVE VERIFICATION with real credentials.
+ */
+class NotifyLkAdapter implements Adapter {
+  constructor(private userId: string, private apiKey: string, private senderId: string) {}
+  async send(target: string, _s: string | null, body: string): Promise<SendResult> {
+    const to = target.replace(/^\+/, '');
+    const qs = new URLSearchParams({ user_id: this.userId, api_key: this.apiKey, sender_id: this.senderId, to, message: body });
+    if (/[^\x00-\x7F]/.test(body)) qs.set('type', 'unicode');
+    const r = await fetch(`https://app.notify.lk/api/v1/send?${qs}`, { method: 'GET', signal: AbortSignal.timeout(15_000) });
+    const json = (await r.json().catch(() => ({}))) as { status?: string; data?: unknown; message?: string };
+    if (r.status >= 400 && r.status < 500) throw new PermanentError(`notify.lk ${r.status}: ${json.message ?? ''}`);
+    if (!r.ok || json.status !== 'success') throw new Error(`notify.lk error: ${r.status} ${json.message ?? json.status ?? ''}`);
+    return { status: 'SENT', provider: 'notify.lk', segments: smsSegments(body) };
+  }
+}
+
+class SmtpAdapter implements Adapter {
+  private tx = nodemailer.createTransport({
+    host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT ?? 587), secure: process.env.SMTP_SECURE === 'true',
+    auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
+  });
+  async send(target: string, subject: string | null, body: string): Promise<SendResult> {
+    const from = `"${process.env.SMTP_FROM_NAME ?? 'Sipsara Knowledge Hub'}" <${process.env.SMTP_FROM}>`;
+    const info = await this.tx.sendMail({ from, to: target, replyTo: process.env.SMTP_REPLY_TO, subject: subject ?? 'Sipsara Knowledge Hub', text: body, html: emailHtml(subject ?? '', body) });
+    return { status: 'SENT', provider: 'smtp', providerMsgId: info.messageId };
+  }
+}
+
+/** Expo Push API. A ticket "ok" means accepted by Expo, recorded as SENT. */
+class ExpoPushAdapter implements Adapter {
+  async send(target: string, subject: string | null, body: string): Promise<SendResult> {
+    const r = await fetch('https://exp.host/--/api/v2/push/send', {
+      method: 'POST', headers: { 'content-type': 'application/json', ...(process.env.EXPO_ACCESS_TOKEN ? { authorization: `Bearer ${process.env.EXPO_ACCESS_TOKEN}` } : {}) },
+      body: JSON.stringify({ to: target, title: subject ?? undefined, body, sound: 'default' }), signal: AbortSignal.timeout(15_000),
+    });
+    const json = (await r.json()) as { data?: { status: string; id?: string; message?: string; details?: { error?: string } } };
+    if (json.data?.status !== 'ok') {
+      if (json.data?.details?.error === 'DeviceNotRegistered') throw new PermanentError('DeviceNotRegistered');
+      throw new Error(`expo push: ${json.data?.message ?? r.status}`);
+    }
+    return { status: 'SENT', provider: 'expo', providerMsgId: json.data.id };
+  }
+}
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+export function emailHtml(subject: string, body: string) {
+  const linked = esc(body).replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" style="color:#512DA8">$1</a>');
+  return `<!doctype html><html><body style="margin:0;background:#F5F0FF;font-family:'Noto Sans Sinhala',Inter,Arial,sans-serif;color:#211831">
+<div style="max-width:560px;margin:24px auto;background:#fff;border-radius:16px;overflow:hidden">
+<div style="background:#310D70;color:#FFC107;padding:16px 24px;font-weight:700">Sipsara Knowledge Hub · සිප්සර</div>
+<div style="padding:24px"><h2 style="margin:0 0 12px;color:#512DA8;font-size:20px">${esc(subject)}</h2><p style="font-size:16px;line-height:1.6">${linked}</p></div>
+<div style="padding:12px 24px;color:#655C73;font-size:13px;border-top:1px solid #eee">හීන විතරක් අරන් එන්න</div></div></body></html>`;
+}
+
+export function buildAdapters(): Record<'EMAIL' | 'SMS' | 'PUSH', Adapter> {
+  const sms = process.env.SMS_PROVIDER === 'notifylk' && process.env.NOTIFYLK_USER_ID && process.env.NOTIFYLK_API_KEY && process.env.NOTIFYLK_SENDER_ID
+    ? new NotifyLkAdapter(process.env.NOTIFYLK_USER_ID, process.env.NOTIFYLK_API_KEY, process.env.NOTIFYLK_SENDER_ID) : new DevAdapter('SMS');
+  const email = process.env.SMTP_HOST && process.env.SMTP_FROM ? new SmtpAdapter() : new DevAdapter('EMAIL');
+  const push = process.env.PUSH_PROVIDER === 'expo' ? new ExpoPushAdapter() : new DevAdapter('PUSH');
+  if (process.env.NODE_ENV === 'production') {
+    for (const [k, a] of Object.entries({ sms, email, push })) if (a instanceof DevAdapter) console.warn(`WARNING: ${k} has no provider configured — messages will be DEV_LOGGED, not delivered.`);
+  }
+  return { SMS: sms, EMAIL: email, PUSH: push };
+}

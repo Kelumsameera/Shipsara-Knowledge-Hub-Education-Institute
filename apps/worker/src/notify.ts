@@ -1,0 +1,93 @@
+import { Prisma, PrismaClient } from '@skh/database';
+import { t, formatLocalTime, Locale } from '@skh/i18n';
+
+type Tx = Prisma.TransactionClient;
+export type Channel = 'IN_APP' | 'EMAIL' | 'SMS' | 'PUSH';
+
+export const CATEGORY: Record<string, { category: string; urgent: boolean }> = {
+  ATTENDANCE_CHECK_IN: { category: 'ATTENDANCE', urgent: true },
+  ATTENDANCE_CHECK_OUT: { category: 'ATTENDANCE', urgent: true },
+  ATTENDANCE_ABSENT: { category: 'ATTENDANCE', urgent: true },
+  ENROLLMENT_CONFIRMED: { category: 'ACADEMIC', urgent: false },
+  CLASS_REMINDER: { category: 'SCHEDULE', urgent: false },
+  CLASS_CANCELLED: { category: 'SCHEDULE', urgent: true },
+  CLASS_RESCHEDULED: { category: 'SCHEDULE', urgent: true },
+  REGISTRATION_APPROVED: { category: 'ACCOUNT', urgent: true },
+  INVITE_STUDENT: { category: 'ACCOUNT', urgent: true },
+  INVITE_PARENT: { category: 'ACCOUNT', urgent: true },
+  PASSWORD_RESET: { category: 'ACCOUNT', urgent: true },
+  PAYMENT_RECEIVED: { category: 'FINANCE', urgent: false },
+  RESULTS_PUBLISHED: { category: 'ACADEMIC', urgent: false },
+};
+/** Account/security messages cannot be switched off by preferences. */
+const MANDATORY = new Set(['ACCOUNT']);
+
+/** Render using an active DB template override if present, else the bundled i18n message. */
+export async function render(db: Tx | PrismaClient, event: string, channel: Channel, locale: Locale, vars: Record<string, string>) {
+  const tpl = await db.notificationTemplate.findUnique({ where: { event_channel_locale: { event, channel, locale } } });
+  const fill = (s: string) => s.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => vars[k] ?? '');
+  if (tpl?.isActive) return { subject: tpl.subject ? fill(tpl.subject) : null, body: fill(tpl.body) };
+  return { subject: t(locale, `notificationTitles.${event}`), body: t(locale, `notifications.${event}`, vars) };
+}
+
+/** Next 07:00 Asia/Colombo if `now` falls in quiet hours (21:00–07:00), else now. */
+export function afterQuietHours(now: Date): Date {
+  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Colombo', hour: '2-digit', hour12: false }).format(now));
+  if (h >= 7 && h < 21) return now;
+  const d = new Date(now);
+  // Colombo is UTC+05:30 with no DST: 07:00 local = 01:30 UTC.
+  d.setUTCHours(1, 30, 0, 0);
+  if (d <= now) d.setUTCDate(d.getUTCDate() + 1);
+  return d;
+}
+
+export interface NotifyInput {
+  userId: string;
+  event: string;
+  vars: Record<string, string>;
+  dedupeKey: string;
+  channels: { channel: Exclude<Channel, 'IN_APP'>; target: string | null | undefined }[];
+  inApp?: boolean;
+  data?: Record<string, unknown>;
+}
+
+/** Creates one Notification (deduplicated) and its per-channel deliveries in the recipient's language. */
+export async function notify(tx: Tx, n: NotifyInput) {
+  const exists = await tx.notification.findUnique({ where: { dedupeKey: n.dedupeKey } });
+  if (exists) return exists; // idempotent re-processing
+  const user = await tx.user.findUnique({ where: { id: n.userId }, select: { locale: true, status: true } });
+  if (!user || user.status === 'DISABLED') return null;
+  const locale = user.locale as Locale;
+  const meta = CATEGORY[n.event] ?? { category: 'GENERAL', urgent: false };
+  const prefs = await tx.notificationPreference.findMany({ where: { userId: n.userId, category: meta.category } });
+  const allowed = (c: Channel) => MANDATORY.has(meta.category) || prefs.find((p) => p.channel === c)?.enabled !== false;
+  const inApp = await render(tx, n.event, 'IN_APP', locale, n.vars);
+  const when = meta.urgent ? new Date() : afterQuietHours(new Date());
+
+  const notification = await tx.notification.create({
+    data: {
+      userId: n.userId, event: n.event, category: meta.category, title: inApp.subject ?? n.event, body: inApp.body,
+      data: (n.data ?? {}) as Prisma.InputJsonValue, dedupeKey: n.dedupeKey,
+      // In-app inbox is pre-read for invite-only users who cannot log in yet.
+      readAt: n.inApp === false ? new Date() : null,
+    },
+  });
+  if (n.inApp !== false) {
+    await tx.notificationDelivery.create({ data: { notificationId: notification.id, channel: 'IN_APP', target: n.userId, status: 'DELIVERED', provider: 'in-app', body: inApp.body, deliveredAt: new Date() } });
+  }
+  for (const c of n.channels) {
+    const r = await render(tx, n.event, c.channel, locale, n.vars);
+    const skip = !c.target ? 'NO_TARGET' : !allowed(c.channel) ? 'PREFERENCE_OFF' : null;
+    await tx.notificationDelivery.create({
+      data: {
+        notificationId: notification.id, channel: c.channel, target: c.target ?? '-', subject: r.subject, body: r.body,
+        status: skip ? 'SKIPPED' : 'QUEUED', lastError: skip, nextAttemptAt: when,
+      },
+    });
+  }
+  return notification;
+}
+
+export const timeFor = (iso: string, locale: Locale) => formatLocalTime(new Date(iso), locale);
+export const dateFor = (d: Date, locale: Locale) =>
+  new Intl.DateTimeFormat(locale === 'si' ? 'si-LK' : 'en-LK', { timeZone: 'Asia/Colombo', day: 'numeric', month: 'short' }).format(d);

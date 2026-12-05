@@ -57,4 +57,12 @@ export class AttendanceController {
   async history(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Query(new ZodPipe(z.object({ from: z.coerce.date().optional(), to: z.coerce.date().optional() }))) q: { from?: Date; to?: Date }) {
     return { data: await this.svc.studentHistory(a, id, q.from, q.to) };
   }
+
+  @Get('live') @RequirePermissions('attendance.read')
+  async live(@Auth() a: AuthContext) { return { data: await this.svc.live(a) }; }
+
+  @Get('reports/classes/:id') @RequirePermissions('attendance.read')
+  async report(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Query(new ZodPipe(z.object({ from: z.coerce.date(), to: z.coerce.date() }))) q: { from: Date; to: Date }) {
+    return { data: await this.svc.classReport(a, id, q.from, q.to) };
+  }
 }

@@ -136,7 +136,7 @@ export class StudentsService {
         ? await tx.enrollment.update({ where: { id: existing.id }, data: { status, enrolledAt: new Date(), endedAt: null } })
         : await tx.enrollment.create({ data: { studentId, classId, status } });
       await audit(tx, auth, 'enrollment.created', 'Enrollment', e.id, { classId, status }, cls.branchId);
-      if (status === 'ACTIVE') await emit(tx, 'enrollment.confirmed', { studentId, classId }, `enrollment.confirmed:${e.id}:${e.enrolledAt.getTime()}`);
+      if (status === 'ACTIVE') await emit(tx, 'enrollment.confirmed', { studentId, classId, enrollmentId: e.id }, `enrollment.confirmed:${e.id}:${e.enrolledAt.getTime()}`);
       return e;
     });
   }
