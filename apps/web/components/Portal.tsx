@@ -16,24 +16,24 @@ type Item = { href: string; key: string; icon: string; soon?: boolean; perm?: st
 const NAV: Record<string, Item[]> = {
   STUDENT: [
     { href: '/student', key: 'nav.home', icon: '🏠' }, { href: '/student/timetable', key: 'nav.myClasses', icon: '📅' },
-    { href: '/student/online', key: 'nav.onlineClasses', icon: '💻', soon: true }, { href: '/student/courses', key: 'nav.recordedCourses', icon: '▶️' },
+    { href: '/student/online', key: 'nav.onlineClasses', icon: '💻' }, { href: '/student/courses', key: 'nav.recordedCourses', icon: '▶️' },
     { href: '/student/assignments', key: 'nav.assignments', icon: '📝', soon: true }, { href: '/student/results', key: 'nav.results', icon: '📊', soon: true },
     { href: '/student/attendance', key: 'nav.attendance', icon: '✅' }, { href: '/student/payments', key: 'nav.payments', icon: '💳' },
     { href: '/notifications', key: 'nav.notifications', icon: '🔔' },
   ],
   PARENT: [
     { href: '/parent', key: 'nav.home', icon: '🏠' }, { href: '/parent/attendance', key: 'nav.attendance', icon: '✅' },
-    { href: '/parent/timetable', key: 'nav.schedule', icon: '📅' }, { href: '/parent/results', key: 'nav.results', icon: '📊', soon: true },
+    { href: '/parent/timetable', key: 'nav.schedule', icon: '📅' }, { href: '/parent/online', key: 'nav.onlineClasses', icon: '💻' }, { href: '/parent/results', key: 'nav.results', icon: '📊', soon: true },
     { href: '/parent/payments', key: 'nav.payments', icon: '💳' }, { href: '/notifications', key: 'nav.notifications', icon: '🔔' },
   ],
   TEACHER: [
-    { href: '/teacher', key: 'web.myTeaching', icon: '📅' }, { href: '/teacher/courses', key: 'lms.authoring', icon: '▶️' }, { href: '/scan', key: 'nav.scan', icon: '📷' }, { href: '/admin/attendance', key: 'nav.attendance', icon: '✅' },
+    { href: '/teacher', key: 'web.myTeaching', icon: '📅' }, { href: '/teacher/courses', key: 'lms.authoring', icon: '▶️' }, { href: '/teacher/online', key: 'nav.onlineClasses', icon: '💻' }, { href: '/scan', key: 'nav.scan', icon: '📷' }, { href: '/admin/attendance', key: 'nav.attendance', icon: '✅' },
     { href: '/notifications', key: 'nav.notifications', icon: '🔔' },
   ],
   STAFF: [
     { href: '/admin', key: 'nav.dashboard', icon: '🏠' }, { href: '/admin/admissions', key: 'nav.admissions', icon: '📥', perm: 'students.approve' },
     { href: '/admin/students', key: 'nav.students', icon: '🎓', perm: 'students.read' }, { href: '/admin/classes', key: 'nav.classes', icon: '🏫', perm: 'classes.read' },
-    { href: '/admin/attendance', key: 'nav.attendance', icon: '✅', perm: 'attendance.read' }, { href: '/scan', key: 'nav.scan', icon: '📷', perm: 'attendance.scan' },
+    { href: '/admin/attendance', key: 'nav.attendance', icon: '✅', perm: 'attendance.read' }, { href: '/scan', key: 'nav.scan', icon: '📷', perm: 'attendance.scan' }, { href: '/admin/online', key: 'nav.onlineClasses', icon: '💻', perm: 'zoom.manage' },
     { href: '/admin/finance', key: 'nav.finance', icon: '💳', perm: 'finance.collect' }, { href: '/admin/notifications', key: 'web.deliveryLog', icon: '📨', perm: 'notifications.send' },
     { href: '/teacher/courses', key: 'nav.recordedCourses', icon: '▶️', perm: 'courses.manage' }, { href: '/admin/pages', key: 'web.pagesAdmin', icon: '🌐', perm: 'cms.manage' }, { href: '/notifications', key: 'nav.notifications', icon: '🔔' },
   ],

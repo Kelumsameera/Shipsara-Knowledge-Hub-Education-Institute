@@ -131,4 +131,12 @@ export const si: DeepString<typeof en> = {
     published: 'ප්‍රකාශිතයි', sequential: 'පාඩම් පිළිවෙළින්', free: 'නොමිලේ පාඨමාලාව', addSection: 'කොටසක් එක් කරන්න', addLesson: 'පාඩමක් එක් කරන්න', uploadVideo: 'වීඩියෝව උඩුගත කරන්න', uploading: 'උඩුගත කරමින්…',
     uploaded: 'වීඩියෝව උඩුගත වුණා', section: 'කොටස', save: 'සුරකින්න', noVideo: 'වීඩියෝවක් නැහැ', notesEn: 'සටහන් (ඉංග්‍රීසි)', notesSi: 'සටහන් (සිංහල)',
   },
+  online: {
+    title: 'ඔන්ලයින් පන්ති', today: 'අද', upcoming: 'ඉදිරි පන්ති', missed: 'මගහැරුණු පන්ති', none: 'ඔන්ලයින් පන්ති නැහැ.', join: 'පන්තියට එක්වන්න', joining: 'විවෘත කරමින්…',
+    teacher: 'ගුරුවරයා', subject: 'විෂය', status: 'තත්ත්වය', live: 'දැන් සජීවීයි', devNotice: 'පරීක්ෂණ ප්‍රකාරය: මෙය සැබෑ Zoom රැස්වීමක් නොවේ.',
+    blocked: { TOO_EARLY: 'පන්තියට විනාඩි 15කට පෙර විවෘත වේ', ENDED: 'පන්තිය අවසන්', CANCELLED: 'අවලංගුයි', NOT_ENROLLED: 'ලියාපදිංචි වී නැහැ', FEES_OVERDUE: 'කල් ඉකුත් පන්ති ගාස්තු ගෙවන්න', NO_MEETING: 'සබැඳිය තවම සූදානම් නැහැ' },
+    recording: 'පටිගත කිරීම', passcode: 'මුරකේතය', meetings: 'ඔන්ලයින් පන්ති රැස්වීම්', health: 'Zoom සම්බන්ධතාවය', modeDev: 'සංවර්ධන ප්‍රකාරය (Zoom අක්තපත්‍ර නැහැ)', modeLive: 'Zoom සමඟ සම්බන්ධයි',
+    syncNow: 'රැස්වීම් දැන් සාදන්න / යාවත්කාලීන කරන්න', synced: 'අලුතින් {{created}}, අවලංගු {{cancelled}}, යාවත්කාලීන {{updated}}', startClass: 'පන්තිය අරඹන්න (සත්කාරක)', manualLink: 'සබැඳියක් අතින් දාන්න',
+    manualPrompt: 'රැස්වීම් සබැඳිය (https://…)', participants: 'එක්වූවන්', noMeeting: 'තවම රැස්වීමක් නැහැ', manual: 'අතින් දැමූ සබැඳිය',
+  },
 };

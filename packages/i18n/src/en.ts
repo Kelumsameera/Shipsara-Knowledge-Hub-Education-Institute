@@ -126,4 +126,12 @@ export const en = {
     published: 'Published', sequential: 'Lessons in order', free: 'Free course', addSection: 'Add section', addLesson: 'Add lesson', uploadVideo: 'Upload video', uploading: 'Uploading…',
     uploaded: 'Video uploaded', section: 'Section', save: 'Save', noVideo: 'No video', notesEn: 'Notes (English)', notesSi: 'Notes (Sinhala)',
   },
+  online: {
+    title: 'Online classes', today: 'Today', upcoming: 'Upcoming', missed: 'Missed classes', none: 'No online classes.', join: 'Join class', joining: 'Opening…',
+    teacher: 'Teacher', subject: 'Subject', status: 'Status', live: 'Live now', devNotice: 'Test mode: this is not a real Zoom meeting.',
+    blocked: { TOO_EARLY: 'Opens 15 minutes before class', ENDED: 'Class has ended', CANCELLED: 'Cancelled', NOT_ENROLLED: 'Not enrolled', FEES_OVERDUE: 'Please settle overdue class fees', NO_MEETING: 'Link not ready yet' },
+    recording: 'Recording', passcode: 'Passcode', meetings: 'Online class meetings', health: 'Zoom connection', modeDev: 'Development mode (no Zoom credentials)', modeLive: 'Connected to Zoom',
+    syncNow: 'Create / update meetings now', synced: '{{created}} created, {{cancelled}} cancelled, {{updated}} updated', startClass: 'Start class (host)', manualLink: 'Set manual link',
+    manualPrompt: 'Meeting link (https://…)', participants: 'Joined', noMeeting: 'No meeting yet', manual: 'Manual link',
+  },
 } as const;

@@ -9,7 +9,7 @@ import { requestIdMiddleware } from './common/core';
 async function bootstrap() {
   const env = loadEnv();
   const { AppModule } = await import('./app.module');
-  const app = await NestFactory.create(AppModule, { bufferLogs: false });
+  const app = await NestFactory.create(AppModule, { bufferLogs: false, rawBody: true });
   app.setGlobalPrefix('api/v1');
   app.use(requestIdMiddleware);
   app.use(helmet());

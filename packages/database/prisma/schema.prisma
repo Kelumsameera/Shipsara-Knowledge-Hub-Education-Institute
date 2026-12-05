@@ -315,6 +315,7 @@ model Teacher {
   isPublic      Boolean        @default(false)
   paymentModel  TeacherPaymentModel @default(PER_CLASS)
   paymentRate   Int? // minor units or basis points depending on model
+  zoomUserEmail String? // Zoom host user for this teacher's meetings
   user          User           @relation(fields: [userId], references: [id])
   classTeachers ClassTeacher[]
   courses       Course[]
@@ -627,6 +628,13 @@ model ZoomMeeting {
   isManualLink  Boolean      @default(false)
   status        String       @default("SCHEDULED")
   lastSyncedAt  DateTime?
+  isDev         Boolean      @default(false) // labelled development adapter, not a real Zoom meeting
+  scheduledFor  DateTime?
+  durationMin   Int?
+  hostUser      String?
+  recordingUrl  String?
+  recordingPasscode String?
+  createdAt     DateTime     @default(now())
   session       ClassSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   attendance    OnlineAttendance[]
 }
@@ -639,6 +647,8 @@ model OnlineAttendance {
   joinedAt   DateTime
   leftAt     DateTime?
   durationSec Int?
+  externalKey String?    @unique // participant uuid + join time, makes webhook replays idempotent
+  source     String      @default("ZOOM") // ZOOM | JOIN_LINK
   meeting    ZoomMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
 }
 
@@ -1004,6 +1014,8 @@ model QuestionBank {
   modelAnswer String?
   marks       Int          @default(1)
   imageKey    String?
+  isActive    Boolean      @default(true)
+  modelAnswerSi String?
   createdById String
   createdAt   DateTime     @default(now())
   subject     Subject      @relation(fields: [subjectId], references: [id])
@@ -1034,12 +1046,22 @@ model Examination {
   randomize    Boolean    @default(false)
   totalMarks   Int        @default(0)
   gradingSchemeId String?
+  type         String     @default("QUIZ") // PHYSICAL | ONLINE | QUIZ | MOCK | TERM_TEST | COURSE_ASSESSMENT | PRACTICAL
+  instructionsEn String?
+  instructionsSi String?
+  passMarks    Int?
+  resultsAt    DateTime? // earliest publication time
+  termId       String?
+  courseId     String?
+  approvedById String?
+  approvedAt   DateTime?
   createdById  String
   publishedAt  DateTime?
   publishedById String?
   createdAt    DateTime   @default(now())
   class        Class?     @relation(fields: [classId], references: [id])
   gradingScheme GradingScheme? @relation(fields: [gradingSchemeId], references: [id])
+  accommodations ExamAccommodation[]
   questions    ExamQuestion[]
   attempts     ExamAttempt[]
   results      ExamResult[]
@@ -1100,6 +1122,8 @@ model ExamResult {
   grade         String?
   teacherComment String?
   isPublished   Boolean     @default(false)
+  enteredById   String?
+  publishedAt   DateTime?
   updatedAt     DateTime    @updatedAt
   examination   Examination @relation(fields: [examinationId], references: [id])
   student       Student     @relation(fields: [studentId], references: [id])
@@ -1136,6 +1160,8 @@ model Assignment {
   allowResubmit Boolean    @default(false)
   attachmentKey String?
   resultsPublished Boolean @default(false)
+  studentIds  String[]     @default([]) // empty = whole class
+  attachmentName String?
   createdById String
   createdAt   DateTime     @default(now())
   class       Class        @relation(fields: [classId], references: [id])
@@ -1160,6 +1186,10 @@ model Submission {
   marks        Int?
   feedback     String?
   markedById   String?
+  fileName     String?
+  version      Int              @default(0)
+  history      Json? // [{version, submittedAt, fileKey, fileName}]
+  markedAt     DateTime?
   updatedAt    DateTime         @updatedAt
   assignment   Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   student      Student          @relation(fields: [studentId], references: [id])
@@ -1390,4 +1420,39 @@ model CmsPage {
   bodySi    String?
   isPublished Boolean @default(false)
   updatedAt DateTime @updatedAt
+}
+
+model ExamAccommodation {
+  id            String      @id @default(uuid())
+  examinationId String
+  studentId     String
+  extraMinutes  Int
+  reason        String?
+  examination   Examination @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+
+  @@unique([examinationId, studentId])
+}
+
+model Achievement {
+  id          String   @id @default(uuid())
+  studentId   String
+  titleEn     String
+  titleSi     String?
+  description String?
+  awardedAt   DateTime @default(now())
+  awardedById String
+
+  @@index([studentId])
+}
+
+model ProgressComment {
+  id        String   @id @default(uuid())
+  studentId String
+  termId    String?
+  classId   String?
+  authorId  String
+  comment   String
+  createdAt DateTime @default(now())
+
+  @@index([studentId, termId])
 }
