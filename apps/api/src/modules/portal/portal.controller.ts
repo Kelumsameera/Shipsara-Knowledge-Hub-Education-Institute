@@ -150,12 +150,4 @@ export class AdminController {
     return { data: p };
   }
 
-  @Put('settings/:key') @RequirePermissions('settings.manage')
-  async saveSetting(@Auth() a: AuthContext, @Param('key') key: string, @Body(new ZodPipe(z.object({ value: z.record(z.any()) }))) b: { value: Record<string, unknown> }) {
-    const allowed = ['institute.contact', 'institute.branding'];
-    if (!allowed.includes(key)) throw Errors.badRequest('UNKNOWN_SETTING');
-    await this.db.systemSetting.upsert({ where: { key }, create: { key, value: b.value as never }, update: { value: b.value as never } });
-    await audit(this.db, a, 'settings.updated', 'SystemSetting', key, b.value);
-    return { data: { key, value: b.value } };
-  }
 }

@@ -35,14 +35,24 @@ export async function render(db: Tx | PrismaClient, event: string, channel: Chan
 }
 
 /** Next 07:00 Asia/Colombo if `now` falls in quiet hours (21:00–07:00), else now. */
-export function afterQuietHours(now: Date): Date {
-  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Colombo', hour: '2-digit', hour12: false }).format(now));
-  if (h >= 7 && h < 21) return now;
+export function afterQuietHours(now: Date, start = 21, end = 7): Date {
+  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Colombo', hour: '2-digit', hour12: false }).format(now)) % 24;
+  const quiet = start === end ? false : start > end ? h >= start || h < end : h >= start && h < end;
+  if (!quiet) return now;
   const d = new Date(now);
-  // Colombo is UTC+05:30 with no DST: 07:00 local = 01:30 UTC.
-  d.setUTCHours(1, 30, 0, 0);
+  // Colombo is UTC+05:30 with no DST: end:00 local = (end - 5.5) UTC.
+  const utcMin = ((end * 60 - 330) % 1440 + 1440) % 1440;
+  d.setUTCHours(Math.floor(utcMin / 60), utcMin % 60, 0, 0);
   if (d <= now) d.setUTCDate(d.getUTCDate() + 1);
   return d;
+}
+
+/** Quiet hours from institute settings (default 21:00–07:00 Colombo). */
+async function quietHours(tx: Tx): Promise<{ start: number; end: number }> {
+  const row = await tx.systemSetting.findUnique({ where: { key: 'settings.notifications' } });
+  const v = (row?.value ?? {}) as { quietStartHour?: number; quietEndHour?: number };
+  const ok = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 23;
+  return { start: ok(v.quietStartHour) ? v.quietStartHour! : 21, end: ok(v.quietEndHour) ? v.quietEndHour! : 7 };
 }
 
 export interface NotifyInput {
@@ -66,7 +76,8 @@ export async function notify(tx: Tx, n: NotifyInput) {
   const prefs = await tx.notificationPreference.findMany({ where: { userId: n.userId, category: meta.category } });
   const allowed = (c: Channel) => MANDATORY.has(meta.category) || prefs.find((p) => p.channel === c)?.enabled !== false;
   const inApp = await render(tx, n.event, 'IN_APP', locale, n.vars);
-  const when = meta.urgent ? new Date() : afterQuietHours(new Date());
+  const qh = await quietHours(tx);
+  const when = meta.urgent ? new Date() : afterQuietHours(new Date(), qh.start, qh.end);
 
   const notification = await tx.notification.create({
     data: {

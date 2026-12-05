@@ -1,3 +1,4 @@
+import { getSetting } from '../../common/settings';
 import { Injectable } from '@nestjs/common';
 import { DEFAULTS } from '@skh/config';
 import type { ScanInput } from '@skh/validation';
@@ -101,7 +102,7 @@ export class AttendanceService {
       if (at < new Date(session.startsAt.getTime() - 2 * 3600_000) || at > new Date(session.endsAt.getTime() + 2 * 3600_000)) needsReview = true;
     }
     const isDelayed = input.offline && now.getTime() - input.deviceTime.getTime() > 60_000;
-    const grace = Number(process.env.LATE_GRACE_MINUTES ?? DEFAULTS.lateGraceMinutes);
+    const grace = (await getSetting(this.db, 'settings.attendance')).lateGraceMinutes;
 
     return this.db.$transaction(async (tx) => {
       // Serialise concurrent scans of the same student in the same session.

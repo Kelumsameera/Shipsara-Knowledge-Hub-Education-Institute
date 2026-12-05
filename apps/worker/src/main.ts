@@ -8,11 +8,14 @@
  */
 import { PrismaClient, Prisma } from '@skh/database';
 import { handlers, SECRET_FIELDS } from './handlers';
-import { buildAdapters, PermanentError } from './adapters';
+import { buildAdapters, loadAdapters, PermanentError } from './adapters';
 import { occurrences, colomboDate } from '@skh/config';
 
 const db = new PrismaClient();
-const adapters = buildAdapters();
+let adapters = buildAdapters();
+let adaptersAt = 0;
+/** Integration settings can change at runtime; refresh adapters at most once a minute. */
+async function freshAdapters() { if (Date.now() - adaptersAt > 60_000) { adapters = await loadAdapters(db); adaptersAt = Date.now(); } return adapters; }
 const MAX_OUTBOX_ATTEMPTS = 10;
 const MAX_DELIVERY_ATTEMPTS = 5;
 export const backoffMs = (attempt: number) => Math.min(30_000 * 2 ** (attempt - 1), 3600_000);
@@ -54,7 +57,7 @@ async function processDeliveries(): Promise<number> {
     RETURNING id`;
   for (const { id } of claimed) {
     const d = await db.notificationDelivery.findUniqueOrThrow({ where: { id }, include: { notification: { select: { category: true } } } });
-    const adapter = adapters[d.channel as 'EMAIL' | 'SMS' | 'PUSH'];
+    const adapter = (await freshAdapters())[d.channel as 'EMAIL' | 'SMS' | 'PUSH'];
     try {
       const r = await adapter.send(d.target, d.subject, d.body);
       await db.notificationDelivery.update({

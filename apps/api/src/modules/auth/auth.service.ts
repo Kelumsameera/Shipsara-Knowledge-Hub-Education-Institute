@@ -1,3 +1,4 @@
+import { getSetting } from '../../common/settings';
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
@@ -141,7 +142,7 @@ export class AuthService {
       where: { id: auth.userId },
       select: { id: true, displayName: true, email: true, phone: true, locale: true, mfaEnabled: true, roles: { select: { branchId: true, role: { select: { key: true, name: true } } } } },
     });
-    const mfaRequired = PRIVILEGED_ROLES.includes(auth.role as SystemRole) && process.env.REQUIRE_ADMIN_MFA === 'true' && !u.mfaEnabled;
+    const mfaRequired = PRIVILEGED_ROLES.includes(auth.role as SystemRole) && (await getSetting(this.db, 'settings.security')).requireAdminMfa && !u.mfaEnabled;
     return { ...u, activeRole: auth.role, permissions: auth.permissions, studentId: auth.studentId, guardianId: auth.guardianId, teacherId: auth.teacherId, mfaRequired };
   }
 

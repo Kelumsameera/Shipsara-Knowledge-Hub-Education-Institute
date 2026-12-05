@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { UserRound, ShieldCheck, Palette, Building2, Brush, BookOpen, ClipboardCheck, Bell, Plug, Wallet, UserCog, DatabaseBackup, type LucideIcon } from 'lucide-react';
+import { UserRound, ShieldCheck, Palette, Building2, Brush, BookOpen, ClipboardCheck, Bell, Plug, UserCog, DatabaseBackup, type LucideIcon } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { PortalShell, useMe } from './Portal';
 
@@ -12,15 +12,15 @@ const SECTIONS: Sec[] = [
   { href: '/settings/profile', key: 'ui.s.profile', icon: UserRound, ready: true },
   { href: '/settings/security', key: 'ui.s.security', icon: ShieldCheck, ready: true },
   { href: '/settings/appearance', key: 'ui.n.appearance', icon: Palette, ready: true },
-  { href: '/settings/general', key: 'ui.s.general', icon: Building2, perm: 'settings.manage' },
-  { href: '/settings/branding', key: 'ui.s.branding', icon: Brush, perm: 'settings.manage' },
-  { href: '/settings/academic', key: 'ui.s.academic', icon: BookOpen, perm: 'academics.manage' },
-  { href: '/settings/attendance', key: 'ui.s.attendance', icon: ClipboardCheck, perm: 'settings.manage' },
-  { href: '/settings/notifications', key: 'ui.s.notifications', icon: Bell, perm: 'settings.manage' },
-  { href: '/settings/integrations', key: 'ui.s.integrations', icon: Plug, perm: 'integrations.manage' },
-  { href: '/settings/finance', key: 'ui.s.financial', icon: Wallet, perm: 'settings.manage' },
-  { href: '/settings/users', key: 'ui.s.users', icon: UserCog, perm: 'users.manage' },
-  { href: '/settings/backup', key: 'ui.s.backup', icon: DatabaseBackup, perm: 'settings.manage' },
+  { href: '/settings/general', key: 'ui.s.general', icon: Building2, perm: 'settings.manage', ready: true },
+  { href: '/settings/branding', key: 'ui.s.branding', icon: Brush, perm: 'settings.manage', ready: true },
+  { href: '/settings/academic', key: 'ui.s.academic', icon: BookOpen, perm: 'settings.manage', ready: true },
+  { href: '/settings/attendance', key: 'ui.s.attendance', icon: ClipboardCheck, perm: 'settings.manage', ready: true },
+  { href: '/settings/notifications', key: 'ui.s.notifications', icon: Bell, perm: 'settings.manage', ready: true },
+  { href: '/settings/security-policy', key: 'st.securityPolicy', icon: ShieldCheck, perm: 'settings.manage', ready: true },
+  { href: '/settings/integrations', key: 'ui.s.integrations', icon: Plug, perm: 'integrations.manage', ready: true },
+  { href: '/admin/users', key: 'ui.s.users', icon: UserCog, perm: 'users.read', ready: true },
+  { href: '/admin/backup', key: 'ui.s.backup', icon: DatabaseBackup, perm: 'settings.manage', ready: true },
 ];
 export function useSections() { const me = useMe(); return SECTIONS.filter((s) => !s.perm || me.permissions.includes(s.perm)); }
 

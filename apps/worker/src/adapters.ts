@@ -1,3 +1,5 @@
+import { createDecipheriv } from 'node:crypto';
+import type { PrismaClient } from '@skh/database';
 import nodemailer from 'nodemailer';
 
 export interface SendResult {
@@ -46,14 +48,16 @@ class NotifyLkAdapter implements Adapter {
   }
 }
 
+type SmtpCfg = { host: string; port: number; secure: boolean; user?: string; pass?: string; from: string; fromName?: string; replyTo?: string };
+const envSmtp = (): SmtpCfg => ({ host: process.env.SMTP_HOST!, port: Number(process.env.SMTP_PORT ?? 587), secure: process.env.SMTP_SECURE === 'true', user: process.env.SMTP_USER, pass: process.env.SMTP_PASS, from: process.env.SMTP_FROM!, fromName: process.env.SMTP_FROM_NAME, replyTo: process.env.SMTP_REPLY_TO });
 class SmtpAdapter implements Adapter {
-  private tx = nodemailer.createTransport({
-    host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT ?? 587), secure: process.env.SMTP_SECURE === 'true',
-    auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
-  });
+  private tx: ReturnType<typeof nodemailer.createTransport>;
+  constructor(private c: SmtpCfg = envSmtp()) {
+    this.tx = nodemailer.createTransport({ host: c.host, port: c.port, secure: c.secure, auth: c.user ? { user: c.user, pass: c.pass } : undefined });
+  }
   async send(target: string, subject: string | null, body: string): Promise<SendResult> {
-    const from = `"${process.env.SMTP_FROM_NAME ?? 'Sipsara Knowledge Hub'}" <${process.env.SMTP_FROM}>`;
-    const info = await this.tx.sendMail({ from, to: target, replyTo: process.env.SMTP_REPLY_TO, subject: subject ?? 'Sipsara Knowledge Hub', text: body, html: emailHtml(subject ?? '', body) });
+    const from = `"${this.c.fromName ?? 'Sipsara Knowledge Hub'}" <${this.c.from}>`;
+    const info = await this.tx.sendMail({ from, to: target, replyTo: this.c.replyTo, subject: subject ?? 'Sipsara Knowledge Hub', text: body, html: emailHtml(subject ?? '', body) });
     return { status: 'SENT', provider: 'smtp', providerMsgId: info.messageId };
   }
 }
@@ -82,6 +86,31 @@ export function emailHtml(subject: string, body: string) {
 <div style="background:#310D70;color:#FFC107;padding:16px 24px;font-weight:700">Sipsara Knowledge Hub · සිප්සර</div>
 <div style="padding:24px"><h2 style="margin:0 0 12px;color:#512DA8;font-size:20px">${esc(subject)}</h2><p style="font-size:16px;line-height:1.6">${linked}</p></div>
 <div style="padding:12px 24px;color:#655C73;font-size:13px;border-top:1px solid #eee">හීන විතරක් අරන් එන්න</div></div></body></html>`;
+}
+
+function decrypt(blob: string): string {
+  const k = Buffer.from(process.env.APP_ENCRYPTION_KEY ?? '', 'base64');
+  if (k.length !== 32) throw new Error('APP_ENCRYPTION_KEY must be 32 bytes base64');
+  const [iv, tag, data] = blob.split('.').map((x) => Buffer.from(x, 'base64'));
+  const d = createDecipheriv('aes-256-gcm', k, iv); d.setAuthTag(tag);
+  return Buffer.concat([d.update(data), d.final()]).toString('utf8');
+}
+
+/**
+ * Adapters from enabled integration settings saved by an administrator (encrypted), falling back to environment
+ * variables, then to clearly labelled development adapters. Re-read periodically so changes apply without a restart.
+ */
+export async function loadAdapters(db: PrismaClient): Promise<Record<'EMAIL' | 'SMS' | 'PUSH', Adapter>> {
+  const base = buildAdapters();
+  try {
+    const rows = await db.integrationConfig.findMany({ where: { kind: { in: ['SMS', 'SMTP'] }, isEnabled: true, secretsEnc: { not: null } } });
+    for (const r of rows) {
+      const sec = JSON.parse(decrypt(r.secretsEnc!)) as Record<string, string>; const pub = (r.publicConfig ?? {}) as Record<string, string>;
+      if (r.kind === 'SMS' && r.provider === 'notifylk' && pub.userId && sec.apiKey && pub.senderId) base.SMS = new NotifyLkAdapter(pub.userId, sec.apiKey, pub.senderId);
+      if (r.kind === 'SMTP' && pub.host && pub.from) base.EMAIL = new SmtpAdapter({ host: pub.host, port: Number(pub.port ?? 587), secure: String(pub.secure) === 'true', user: pub.user, pass: sec.pass, from: pub.from, fromName: pub.fromName, replyTo: pub.replyTo });
+    }
+  } catch (e) { console.error('integration settings could not be loaded; using environment adapters:', (e as Error).message); }
+  return base;
 }
 
 export function buildAdapters(): Record<'EMAIL' | 'SMS' | 'PUSH', Adapter> {

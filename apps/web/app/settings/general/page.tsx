@@ -1,0 +1,11 @@
+'use client';
+import { useT } from '@/lib/i18n';
+import { SettingsShell } from '@/components/Settings';
+import { SettingForm } from '@/components/SettingForm';
+export default function Page() {
+  const t = useT();
+  return <SettingsShell title={t('ui.s.general')}><SettingForm settingKey="institute.contact" title={t('st.contact')} desc={t('st.contactDesc')} fields={[
+    { name: 'phone', label: t('ui.p.phone'), type: 'tel', placeholder: '+947XXXXXXXX' }, { name: 'whatsapp', label: 'WhatsApp', type: 'tel', placeholder: '+947XXXXXXXX' },
+    { name: 'email', label: t('ui.p.email'), type: 'email' }, { name: 'hours', label: t('st.hours') }, { name: 'hoursSi', label: t('st.hoursSi') },
+    { name: 'address', label: t('ref.address'), type: 'textarea' }, { name: 'addressSi', label: t('st.addressSi'), type: 'textarea' }]} /></SettingsShell>;
+}

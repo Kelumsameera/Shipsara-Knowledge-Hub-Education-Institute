@@ -1,3 +1,4 @@
+import { getSetting } from '../../common/settings';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@skh/database';
 import { DEFAULTS } from '@skh/config';
@@ -65,7 +66,7 @@ export class StudentsService {
     return this.db.$transaction(async (tx) => {
       const student = await tx.student.findUniqueOrThrow({ where: { id }, include: { guardians: { include: { guardian: true } }, enrollments: true } });
       if (student.status !== 'APPLICANT') throw Errors.conflict('NOT_PENDING');
-      const studentNo = await nextDocumentNumber(tx, 'STUDENT', process.env.STUDENT_ID_FORMAT ?? DEFAULTS.studentIdFormat);
+      const studentNo = await nextDocumentNumber(tx, 'STUDENT', (await getSetting(tx, 'settings.academic')).studentIdFormat);
 
       const studentRole = await tx.role.findUniqueOrThrow({ where: { key: 'STUDENT' } });
       const parentRole = await tx.role.findUniqueOrThrow({ where: { key: 'PARENT' } });
