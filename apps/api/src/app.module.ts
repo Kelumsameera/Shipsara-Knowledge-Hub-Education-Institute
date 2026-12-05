@@ -20,6 +20,8 @@ import { FinanceService } from './modules/finance/finance.service';
 import { LmsController } from './modules/lms/lms.controller';
 import { ZoomController } from './modules/zoom/zoom.controller';
 import { ZoomService } from './modules/zoom/zoom.service';
+import { ExamsController } from './modules/exams/exams.controller';
+import { ExamsService } from './modules/exams/exams.service';
 import { HealthController } from './modules/health/health.controller';
 
 @Module({
@@ -27,9 +29,9 @@ import { HealthController } from './modules/health/health.controller';
     JwtModule.register({ global: true, secret: process.env.JWT_SECRET, signOptions: { issuer: 'skh-api', audience: 'skh' }, verifyOptions: { issuer: 'skh-api', audience: 'skh' } }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
   ],
-  controllers: [HealthController, AuthController, StudentsController, AttendanceController, NotificationsController, ReferenceController, ClassesController, PublicController, MeController, AdminController, FinanceController, LmsController, ZoomController],
+  controllers: [HealthController, AuthController, StudentsController, AttendanceController, NotificationsController, ReferenceController, ClassesController, PublicController, MeController, AdminController, FinanceController, LmsController, ZoomController, ExamsController],
   providers: [
-    PrismaService, AccessService, AuthService, StudentsService, AttendanceService, ClassesService, FinanceService, ZoomService,
+    PrismaService, AccessService, AuthService, StudentsService, AttendanceService, ClassesService, FinanceService, ZoomService, ExamsService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

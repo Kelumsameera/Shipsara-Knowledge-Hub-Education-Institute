@@ -21,7 +21,7 @@ export const Errors = {
   unauthorized: (code = 'UNAUTHORIZED') => new AppError(401, code),
   forbidden: (code = 'FORBIDDEN') => new AppError(403, code),
   notFound: (code = 'NOT_FOUND') => new AppError(404, code),
-  conflict: (code = 'CONFLICT') => new AppError(409, code),
+  conflict: (code = 'CONFLICT', d?: unknown) => new AppError(409, code, undefined, d),
 };
 
 @Catch()

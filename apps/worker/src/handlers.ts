@@ -104,6 +104,15 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
     }
   },
 
+  'results.published': async (tx, p) => {
+    const student = await tx.student.findUniqueOrThrow({ where: { id: p.studentId } });
+    const recipients = (await guardiansOf(tx, p.studentId)).filter((g) => g.canViewResults && !g.restricted).map((g) => ({ id: g.guardian.user!.id, locale: g.guardian.user!.locale as Locale }));
+    if (student.userId) { const su = await tx.user.findUnique({ where: { id: student.userId } }); if (su) recipients.push({ id: su.id, locale: su.locale as Locale }); }
+    for (const r of recipients) {
+      await notify(tx, { userId: r.id, event: 'RESULTS_PUBLISHED', dedupeKey: `results:${p.examinationId}:${p.studentId}:${r.id}`, vars: { examName: r.locale === 'si' ? String(p.examNameSi) : String(p.examName), studentName: studentName(student, r.locale) }, channels: await pushTargets(tx, r.id) });
+    }
+  },
+
   /** Invitation delivery for newly approved students and their guardians. */
   'student.approved': async (tx, p) => {
     const student = await tx.student.findUniqueOrThrow({ where: { id: p.studentId }, include: { guardians: { include: { guardian: true } } } });
