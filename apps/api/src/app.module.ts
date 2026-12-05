@@ -1,0 +1,28 @@
+import { Module } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { JwtModule } from '@nestjs/jwt';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AllExceptionsFilter, AuthGuard, PrismaService } from './common/core';
+import { AccessService } from './common/access.service';
+import { AuthController } from './modules/auth/auth.controller';
+import { AuthService } from './modules/auth/auth.service';
+import { StudentsController } from './modules/students/students.controller';
+import { StudentsService } from './modules/students/students.service';
+import { AttendanceController } from './modules/attendance/attendance.controller';
+import { AttendanceService } from './modules/attendance/attendance.service';
+import { HealthController } from './modules/health/health.controller';
+
+@Module({
+  imports: [
+    JwtModule.register({ global: true, secret: process.env.JWT_SECRET, signOptions: { issuer: 'skh-api', audience: 'skh' }, verifyOptions: { issuer: 'skh-api', audience: 'skh' } }),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
+  ],
+  controllers: [HealthController, AuthController, StudentsController, AttendanceController],
+  providers: [
+    PrismaService, AccessService, AuthService, StudentsService, AttendanceService,
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+  ],
+})
+export class AppModule {}

@@ -1,0 +1,1385 @@
+// Shipsara Knowledge Hub — core data model.
+// Money is stored as integer minor units (cents) in LKR. Timestamps are UTC.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────── Identity & access ─────────────────────────
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  DISABLED
+}
+
+enum Locale {
+  si
+  en
+}
+
+model User {
+  id             String     @id @default(uuid())
+  email          String?    @unique
+  phone          String?    @unique
+  username       String?    @unique // e.g. student ID login
+  passwordHash   String?
+  displayName    String
+  locale         Locale     @default(si)
+  status         UserStatus @default(ACTIVE)
+  emailVerifiedAt DateTime?
+  phoneVerifiedAt DateTime?
+  mfaSecret      String?    // encrypted TOTP secret
+  mfaEnabled     Boolean    @default(false)
+  failedLogins   Int        @default(0)
+  lockedUntil    DateTime?
+  lastLoginAt    DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  deletedAt      DateTime?
+
+  roles          UserRole[]
+  sessions       Session[]
+  devices        Device[]
+  student        Student?
+  guardian       Guardian?
+  teacher        Teacher?
+  staff          Staff?
+  notifications  Notification[]
+  auditLogs      AuditLog[]     @relation("AuditActor")
+  tokens         VerificationToken[]
+}
+
+model Role {
+  id          String           @id @default(uuid())
+  key         String           @unique // SUPER_ADMIN, TEACHER, custom_xxx
+  name        String
+  description String?
+  isSystem    Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  permissions RolePermission[]
+  users       UserRole[]
+}
+
+model Permission {
+  id    String           @id @default(uuid())
+  key   String           @unique // e.g. students.read
+  description String?
+  roles RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model UserRole {
+  id       String  @id @default(uuid())
+  userId   String
+  roleId   String
+  branchId String? // null = institute-wide scope
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role     Role    @relation(fields: [roleId], references: [id])
+  branch   Branch? @relation(fields: [branchId], references: [id])
+
+  @@unique([userId, roleId, branchId])
+  @@index([userId])
+}
+
+model Session {
+  id               String    @id @default(uuid())
+  userId           String
+  refreshTokenHash String    @unique
+  deviceId         String?
+  userAgent        String?
+  ip               String?
+  activeRoleId     String?
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  lastUsedAt       DateTime  @default(now())
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device           Device?   @relation(fields: [deviceId], references: [id])
+
+  @@index([userId, revokedAt])
+}
+
+model Device {
+  id          String    @id @default(uuid())
+  userId      String
+  name        String?
+  platform    String? // ios | android | web
+  pushToken   String?
+  trusted     Boolean   @default(false)
+  lastSeenAt  DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions    Session[]
+
+  @@index([userId])
+}
+
+enum TokenPurpose {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+  PHONE_OTP
+  INVITATION
+  GUARDIAN_LINK
+}
+
+model VerificationToken {
+  id        String       @id @default(uuid())
+  userId    String?
+  purpose   TokenPurpose
+  tokenHash String       @unique
+  target    String? // email/phone
+  payload   Json?
+  attempts  Int          @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime     @default(now())
+  user      User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([target, purpose])
+}
+
+// ───────────────────────── Organisation ─────────────────────────
+
+model Branch {
+  id         String      @id @default(uuid())
+  code       String      @unique
+  name       String
+  nameSi     String?
+  address    String?
+  phone      String?
+  email      String?
+  managerId  String?
+  isActive   Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  classrooms Classroom[]
+  students   Student[]
+  classes    Class[]
+  userRoles  UserRole[]
+  invoices   Invoice[]
+  attendanceDevices AttendanceDevice[]
+}
+
+enum ClassroomStatus {
+  AVAILABLE
+  MAINTENANCE
+  UNAVAILABLE
+}
+
+model Classroom {
+  id         String          @id @default(uuid())
+  branchId   String
+  name       String
+  capacity   Int
+  facilities String[]
+  status     ClassroomStatus @default(AVAILABLE)
+  branch     Branch          @relation(fields: [branchId], references: [id])
+  schedules  Schedule[]
+  sessions   ClassSession[]
+
+  @@unique([branchId, name])
+}
+
+// ───────────────────────── People ─────────────────────────
+
+enum StudentStatus {
+  APPLICANT
+  ACTIVE
+  SUSPENDED
+  WITHDRAWN
+  ALUMNI
+  REJECTED
+}
+
+enum Medium {
+  SINHALA
+  ENGLISH
+  TAMIL
+}
+
+model Student {
+  id               String        @id @default(uuid())
+  studentNo        String?       @unique // SKH-2026-000001, assigned on approval, never reused
+  userId           String?       @unique
+  branchId         String
+  fullNameEn       String
+  fullNameSi       String?
+  preferredName    String?
+  dateOfBirth      DateTime      @db.Date
+  photoKey         String?
+  school           String?
+  gradeId          String?
+  medium           Medium        @default(SINHALA)
+  address          String?
+  phone            String?
+  email            String?
+  emergencyName    String?
+  emergencyPhone   String?
+  status           StudentStatus @default(APPLICANT)
+  qrSecret         String        @unique @default(uuid()) // opaque id printed on card; rotatable
+  registeredAt     DateTime      @default(now())
+  approvedAt       DateTime?
+  approvedById     String?
+  rejectionReason  String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  deletedAt        DateTime?
+
+  user             User?         @relation(fields: [userId], references: [id])
+  branch           Branch        @relation(fields: [branchId], references: [id])
+  grade            Grade?        @relation(fields: [gradeId], references: [id])
+  guardians        StudentGuardian[]
+  enrollments      Enrollment[]
+  attendanceEvents AttendanceEvent[]
+  attendanceSummaries AttendanceSummary[]
+  invoices         Invoice[]
+  subscriptions    Subscription[]
+  examAttempts     ExamAttempt[]
+  examResults      ExamResult[]
+  submissions      Submission[]
+  lessonProgress   LessonProgress[]
+  certificates     Certificate[]
+  consents         ConsentRecord[]
+  absenceRequests  AbsenceRequest[]
+
+  @@index([branchId, status])
+  @@index([fullNameEn])
+}
+
+model Guardian {
+  id           String            @id @default(uuid())
+  userId       String?           @unique
+  fullName     String
+  phone        String
+  email        String?
+  nic          String?
+  address      String?
+  createdAt    DateTime          @default(now())
+  user         User?             @relation(fields: [userId], references: [id])
+  students     StudentGuardian[]
+
+  @@index([phone])
+}
+
+enum GuardianRelation {
+  MOTHER
+  FATHER
+  GUARDIAN
+  OTHER
+}
+
+model StudentGuardian {
+  id               String           @id @default(uuid())
+  studentId        String
+  guardianId       String
+  relation         GuardianRelation
+  isPrimary        Boolean          @default(false)
+  verifiedAt       DateTime? // null = not verified, no portal access
+  verifiedById     String?
+  canViewResults   Boolean          @default(true)
+  canViewFees      Boolean          @default(true)
+  canPay           Boolean          @default(true)
+  receiveAttendance Boolean         @default(true)
+  restricted       Boolean          @default(false)
+  student          Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  guardian         Guardian         @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, guardianId])
+}
+
+model Teacher {
+  id            String         @id @default(uuid())
+  userId        String         @unique
+  fullName      String
+  fullNameSi    String?
+  bio           String?
+  bioSi         String?
+  photoKey      String?
+  qualifications String? // entered by institute, never invented
+  isPublic      Boolean        @default(false)
+  paymentModel  TeacherPaymentModel @default(PER_CLASS)
+  paymentRate   Int? // minor units or basis points depending on model
+  user          User           @relation(fields: [userId], references: [id])
+  classTeachers ClassTeacher[]
+  courses       Course[]
+  createdAt     DateTime       @default(now())
+}
+
+enum TeacherPaymentModel {
+  FIXED_SALARY
+  PER_CLASS
+  PER_STUDENT
+  COMMISSION
+  REVENUE_SHARE
+}
+
+model Staff {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  fullName  String
+  position  String?
+  branchId  String?
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+// ───────────────────────── Academic structure ─────────────────────────
+
+model AcademicYear {
+  id        String   @id @default(uuid())
+  name      String   @unique // "2026"
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+  isCurrent Boolean  @default(false)
+  terms     Term[]
+  classes   Class[]
+}
+
+model Term {
+  id             String       @id @default(uuid())
+  academicYearId String
+  name           String
+  startDate      DateTime     @db.Date
+  endDate        DateTime     @db.Date
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id])
+}
+
+model Grade {
+  id        String    @id @default(uuid())
+  code      String    @unique // G10, OL, AL
+  nameEn    String
+  nameSi    String
+  level     String // PRIMARY, JUNIOR, OL, AL, PROFESSIONAL
+  sortOrder Int       @default(0)
+  students  Student[]
+  classes   Class[]
+  courses   Course[]
+}
+
+model Subject {
+  id       String   @id @default(uuid())
+  code     String   @unique
+  nameEn   String
+  nameSi   String
+  classes  Class[]
+  courses  Course[]
+  questions QuestionBank[]
+}
+
+enum ClassMode {
+  PHYSICAL
+  ONLINE
+  HYBRID
+}
+
+model Class {
+  id             String        @id @default(uuid())
+  code           String        @unique
+  nameEn         String
+  nameSi         String?
+  branchId       String
+  subjectId      String
+  gradeId        String?
+  academicYearId String?
+  mode           ClassMode     @default(PHYSICAL)
+  capacity       Int
+  monthlyFee     Int           @default(0) // LKR minor units
+  medium         Medium        @default(SINHALA)
+  isActive       Boolean       @default(true)
+  isPublic       Boolean       @default(true)
+  descriptionEn  String?
+  descriptionSi  String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  branch         Branch        @relation(fields: [branchId], references: [id])
+  subject        Subject       @relation(fields: [subjectId], references: [id])
+  grade          Grade?        @relation(fields: [gradeId], references: [id])
+  academicYear   AcademicYear? @relation(fields: [academicYearId], references: [id])
+  teachers       ClassTeacher[]
+  enrollments    Enrollment[]
+  schedules      Schedule[]
+  sessions       ClassSession[]
+  assignments    Assignment[]
+  examinations   Examination[]
+
+  @@index([branchId, isActive])
+}
+
+model ClassTeacher {
+  classId   String
+  teacherId String
+  isPrimary Boolean @default(true)
+  class     Class   @relation(fields: [classId], references: [id], onDelete: Cascade)
+  teacher   Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@id([classId, teacherId])
+  @@index([teacherId])
+}
+
+enum EnrollmentStatus {
+  WAITLISTED
+  ACTIVE
+  TRANSFERRED
+  WITHDRAWN
+  COMPLETED
+}
+
+model Enrollment {
+  id         String           @id @default(uuid())
+  studentId  String
+  classId    String
+  status     EnrollmentStatus @default(ACTIVE)
+  enrolledAt DateTime         @default(now())
+  endedAt    DateTime?
+  student    Student          @relation(fields: [studentId], references: [id])
+  class      Class            @relation(fields: [classId], references: [id])
+
+  @@unique([studentId, classId]) // no duplicate enrollments
+  @@index([classId, status])
+}
+
+// Recurring timetable rule; sessions are generated from it.
+model Schedule {
+  id          String    @id @default(uuid())
+  classId     String
+  classroomId String?
+  dayOfWeek   Int // 0=Sun … 6=Sat, Asia/Colombo
+  startTime   String // "15:30" local
+  endTime     String
+  validFrom   DateTime  @db.Date
+  validUntil  DateTime? @db.Date
+  class       Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  classroom   Classroom? @relation(fields: [classroomId], references: [id])
+  sessions    ClassSession[]
+}
+
+enum SessionStatus {
+  SCHEDULED
+  READY
+  LIVE
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+}
+
+enum SessionKind {
+  REGULAR
+  SPECIAL
+  REVISION
+  TRIAL
+}
+
+model ClassSession {
+  id            String        @id @default(uuid())
+  classId       String
+  scheduleId    String?
+  classroomId   String?
+  substituteTeacherId String?
+  kind          SessionKind   @default(REGULAR)
+  startsAt      DateTime
+  endsAt        DateTime
+  status        SessionStatus @default(SCHEDULED)
+  attendanceOpen Boolean      @default(false)
+  cancelReason  String?
+  rescheduledToId String?
+  createdAt     DateTime      @default(now())
+  class         Class         @relation(fields: [classId], references: [id])
+  schedule      Schedule?     @relation(fields: [scheduleId], references: [id])
+  classroom     Classroom?    @relation(fields: [classroomId], references: [id])
+  attendanceEvents AttendanceEvent[]
+  attendanceSummaries AttendanceSummary[]
+  zoomMeeting   ZoomMeeting?
+
+  @@unique([scheduleId, startsAt]) // idempotent generation
+  @@index([classId, startsAt])
+  @@index([classroomId, startsAt])
+}
+
+model Holiday {
+  id     String   @id @default(uuid())
+  date   DateTime @db.Date
+  name   String
+  branchId String?
+
+  @@unique([date, branchId])
+}
+
+// ───────────────────────── Attendance ─────────────────────────
+
+enum AttendanceEventType {
+  CHECK_IN
+  CHECK_OUT
+  MANUAL_CHECK_IN
+  MANUAL_CHECK_OUT
+  CORRECTION
+  MARK_ABSENT
+  MARK_EXCUSED
+}
+
+enum AttendanceSource {
+  QR_DIGITAL
+  QR_CARD
+  MANUAL_ID
+  TERMINAL
+  CORRECTION
+  OFFLINE_SYNC
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+  EXCUSED
+  CHECKED_IN
+  CHECKED_OUT
+  EARLY_DEPARTURE
+  MISSING_CHECKOUT
+  PENDING_VERIFICATION
+  CORRECTED
+}
+
+// Immutable event log — never updated or deleted.
+model AttendanceEvent {
+  id              String              @id @default(uuid())
+  idempotencyKey  String              @unique
+  sessionId       String
+  studentId       String
+  type            AttendanceEventType
+  source          AttendanceSource
+  recordedById    String
+  deviceId        String?
+  deviceTime      DateTime
+  serverReceivedAt DateTime           @default(now())
+  isDelayed       Boolean             @default(false)
+  needsReview     Boolean             @default(false)
+  reason          String?
+  supersedesId    String?
+  session         ClassSession        @relation(fields: [sessionId], references: [id])
+  student         Student             @relation(fields: [studentId], references: [id])
+
+  @@index([sessionId, studentId])
+  @@index([studentId, deviceTime])
+}
+
+model AttendanceSummary {
+  id          String           @id @default(uuid())
+  sessionId   String
+  studentId   String
+  status      AttendanceStatus
+  checkInAt   DateTime?
+  checkOutAt  DateTime?
+  updatedAt   DateTime         @updatedAt
+  session     ClassSession     @relation(fields: [sessionId], references: [id])
+  student     Student          @relation(fields: [studentId], references: [id])
+
+  @@unique([sessionId, studentId])
+  @@index([studentId])
+}
+
+model AttendanceDevice {
+  id        String   @id @default(uuid())
+  branchId  String
+  name      String
+  secretHash String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  branch    Branch   @relation(fields: [branchId], references: [id])
+}
+
+model AbsenceRequest {
+  id          String   @id @default(uuid())
+  studentId   String
+  requestedById String
+  fromDate    DateTime @db.Date
+  toDate      DateTime @db.Date
+  reason      String
+  status      String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  reviewedById String?
+  createdAt   DateTime @default(now())
+  student     Student  @relation(fields: [studentId], references: [id])
+}
+
+// ───────────────────────── Online classes ─────────────────────────
+
+model ZoomMeeting {
+  id            String       @id @default(uuid())
+  sessionId     String       @unique
+  externalId    String?      @unique // Zoom meeting id
+  joinUrl       String? // student join url, only shown to enrolled students
+  startUrlEnc   String? // encrypted host start url, never sent to students
+  passcode      String?
+  isManualLink  Boolean      @default(false)
+  status        String       @default("SCHEDULED")
+  lastSyncedAt  DateTime?
+  session       ClassSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  attendance    OnlineAttendance[]
+}
+
+model OnlineAttendance {
+  id         String      @id @default(uuid())
+  meetingId  String
+  studentId  String?
+  participantEmail String?
+  joinedAt   DateTime
+  leftAt     DateTime?
+  durationSec Int?
+  meeting    ZoomMeeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────── Recorded courses ─────────────────────────
+
+model Course {
+  id            String          @id @default(uuid())
+  slug          String          @unique
+  titleEn       String
+  titleSi       String?
+  descriptionEn String?
+  descriptionSi String?
+  thumbnailKey  String?
+  teacherId     String?
+  subjectId     String?
+  gradeId       String?
+  isPublished   Boolean         @default(false)
+  isFree        Boolean         @default(false)
+  sequential    Boolean         @default(false)
+  prerequisiteId String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  teacher       Teacher?        @relation(fields: [teacherId], references: [id])
+  subject       Subject?        @relation(fields: [subjectId], references: [id])
+  grade         Grade?          @relation(fields: [gradeId], references: [id])
+  sections      CourseSection[]
+  packageItems  CoursePackageItem[]
+  certificates  Certificate[]
+}
+
+model CourseSection {
+  id       String   @id @default(uuid())
+  courseId String
+  titleEn  String
+  titleSi  String?
+  sortOrder Int     @default(0)
+  course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons  Lesson[]
+}
+
+model Lesson {
+  id          String    @id @default(uuid())
+  sectionId   String
+  titleEn     String
+  titleSi     String?
+  bodyEn      String?
+  bodySi      String?
+  sortOrder   Int       @default(0)
+  isPreview   Boolean   @default(false)
+  releaseAt   DateTime?
+  videoAssetId String?  @unique
+  durationSec Int?
+  section     CourseSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  videoAsset  VideoAsset?   @relation(fields: [videoAssetId], references: [id])
+  resources   LearningResource[]
+  progress    LessonProgress[]
+}
+
+model VideoAsset {
+  id          String   @id @default(uuid())
+  storageKey  String // private object key; never exposed directly
+  mimeType    String
+  sizeBytes   BigInt?
+  status      String   @default("READY") // UPLOADED | PROCESSING | READY | FAILED
+  captionsKey String?
+  createdAt   DateTime @default(now())
+  lesson      Lesson?
+}
+
+model LearningResource {
+  id         String   @id @default(uuid())
+  lessonId   String?
+  classId    String?
+  titleEn    String
+  titleSi    String?
+  category   String?
+  storageKey String
+  mimeType   String
+  sizeBytes  Int
+  createdById String
+  createdAt  DateTime @default(now())
+  lesson     Lesson?  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+}
+
+model LessonProgress {
+  id           String    @id @default(uuid())
+  studentId    String
+  lessonId     String
+  positionSec  Int       @default(0)
+  completedAt  DateTime?
+  updatedAt    DateTime  @updatedAt
+  student      Student   @relation(fields: [studentId], references: [id])
+  lesson       Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, lessonId])
+}
+
+// ───────────────────────── Packages & subscriptions ─────────────────────────
+
+enum PackageType {
+  FREE
+  SINGLE_COURSE
+  MONTHLY
+  TERM
+  ANNUAL
+  PHYSICAL_CLASS
+  ONLINE_CLASS
+  HYBRID_CLASS
+  SUBJECT_BUNDLE
+  GRADE_BUNDLE
+  TRIAL
+  LIFETIME
+}
+
+model CoursePackage {
+  id            String        @id @default(uuid())
+  code          String        @unique
+  nameEn        String
+  nameSi        String?
+  type          PackageType
+  price         Int // minor units
+  durationDays  Int? // null for lifetime
+  graceDays     Int           @default(3)
+  isActive      Boolean       @default(true)
+  maxEnrollments Int?
+  items         CoursePackageItem[]
+  subscriptions Subscription[]
+}
+
+model CoursePackageItem {
+  packageId String
+  courseId  String
+  package   CoursePackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  course    Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@id([packageId, courseId])
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  GRACE_PERIOD
+  EXPIRED
+  CANCELLED
+  SUSPENDED
+  REFUNDED
+}
+
+model Subscription {
+  id          String             @id @default(uuid())
+  studentId   String
+  packageId   String
+  status      SubscriptionStatus @default(PENDING)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  graceEndsAt DateTime?
+  invoiceId   String?
+  autoRenew   Boolean            @default(false)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  student     Student            @relation(fields: [studentId], references: [id])
+  package     CoursePackage      @relation(fields: [packageId], references: [id])
+  invoice     Invoice?           @relation(fields: [invoiceId], references: [id])
+  entitlements AccessEntitlement[]
+
+  @@index([studentId, status])
+}
+
+model AccessEntitlement {
+  id             String       @id @default(uuid())
+  subscriptionId String
+  studentId      String
+  courseId       String
+  validFrom      DateTime
+  validUntil     DateTime?
+  revokedAt      DateTime?
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, courseId])
+}
+
+model Discount {
+  id         String   @id @default(uuid())
+  code       String   @unique
+  description String?
+  percentBp  Int? // basis points
+  amount     Int? // minor units
+  validFrom  DateTime?
+  validUntil DateTime?
+  maxUses    Int?
+  usedCount  Int      @default(0)
+  isActive   Boolean  @default(true)
+}
+
+model Scholarship {
+  id         String   @id @default(uuid())
+  studentId  String
+  percentBp  Int
+  reason     String
+  validUntil DateTime?
+  approvedById String
+  createdAt  DateTime @default(now())
+}
+
+// ───────────────────────── Finance ─────────────────────────
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  VOID
+  REFUNDED
+}
+
+model Invoice {
+  id          String        @id @default(uuid())
+  number      String        @unique // INV-2026-000001
+  studentId   String
+  branchId    String
+  status      InvoiceStatus @default(ISSUED)
+  currency    String        @default("LKR")
+  subtotal    Int
+  discount    Int           @default(0)
+  total       Int
+  paidAmount  Int           @default(0)
+  dueDate     DateTime?     @db.Date
+  periodKey   String? // e.g. CLASS:<id>:2026-03 prevents duplicate monthly invoices
+  issuedAt    DateTime      @default(now())
+  createdById String?
+  student     Student       @relation(fields: [studentId], references: [id])
+  branch      Branch        @relation(fields: [branchId], references: [id])
+  items       InvoiceItem[]
+  allocations PaymentAllocation[]
+  subscriptions Subscription[]
+
+  @@unique([studentId, periodKey])
+  @@index([status, dueDate])
+}
+
+model InvoiceItem {
+  id          String  @id @default(uuid())
+  invoiceId   String
+  description String
+  quantity    Int     @default(1)
+  unitPrice   Int
+  amount      Int
+  refType     String? // CLASS | PACKAGE | EXAM | REGISTRATION
+  refId       String?
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+enum PaymentMethod {
+  CASH
+  BANK_TRANSFER
+  CARD
+  ONLINE_GATEWAY
+  OTHER
+}
+
+enum PaymentStatus {
+  PENDING
+  PENDING_VERIFICATION
+  COMPLETED
+  FAILED
+  REVERSED
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  receiptNo     String?       @unique // assigned when COMPLETED
+  studentId     String
+  method        PaymentMethod
+  status        PaymentStatus @default(PENDING)
+  amount        Int
+  currency      String        @default("LKR")
+  provider      String?
+  providerRef   String?
+  slipKey       String? // uploaded bank slip
+  idempotencyKey String?      @unique
+  receivedById  String?
+  verifiedById  String?
+  verifiedAt    DateTime?
+  note          String?
+  createdAt     DateTime      @default(now())
+  allocations   PaymentAllocation[]
+  refunds       Refund[]
+
+  @@unique([provider, providerRef]) // replay protection
+  @@index([studentId, createdAt])
+}
+
+model PaymentAllocation {
+  id        String  @id @default(uuid())
+  paymentId String
+  invoiceId String
+  amount    Int
+  payment   Payment @relation(fields: [paymentId], references: [id])
+  invoice   Invoice @relation(fields: [invoiceId], references: [id])
+}
+
+model Refund {
+  id           String   @id @default(uuid())
+  paymentId    String
+  amount       Int
+  reason       String
+  status       String   @default("REQUESTED") // REQUESTED | APPROVED | REJECTED | PROCESSED
+  requestedById String
+  approvedById String?
+  createdAt    DateTime @default(now())
+  payment      Payment  @relation(fields: [paymentId], references: [id])
+}
+
+model CreditAdjustment {
+  id          String   @id @default(uuid())
+  studentId   String
+  invoiceId   String?
+  amount      Int // positive = credit to student
+  reason      String
+  createdById String
+  createdAt   DateTime @default(now())
+}
+
+model CashierClosing {
+  id          String   @id @default(uuid())
+  branchId    String
+  date        DateTime @db.Date
+  cashTotal   Int
+  closedById  String
+  note        String?
+  createdAt   DateTime @default(now())
+
+  @@unique([branchId, date])
+}
+
+model DocumentSequence {
+  key   String @id // e.g. STUDENT:2026, INVOICE:2026
+  value Int    @default(0)
+}
+
+// ───────────────────────── Examinations ─────────────────────────
+
+enum QuestionType {
+  MCQ
+  SHORT_ANSWER
+  STRUCTURED
+  ESSAY
+  PRACTICAL
+}
+
+model QuestionBank {
+  id          String       @id @default(uuid())
+  subjectId   String
+  gradeId     String?
+  topic       String?
+  difficulty  Int          @default(2) // 1-5
+  type        QuestionType
+  promptEn    String
+  promptSi    String?
+  options     Json? // [{key, textEn, textSi}]
+  correctKey  String? // MCQ only — never sent to students
+  modelAnswer String?
+  marks       Int          @default(1)
+  imageKey    String?
+  createdById String
+  createdAt   DateTime     @default(now())
+  subject     Subject      @relation(fields: [subjectId], references: [id])
+  examQuestions ExamQuestion[]
+}
+
+enum ExamStatus {
+  DRAFT
+  SCHEDULED
+  OPEN
+  CLOSED
+  MARKING
+  REVIEW
+  PUBLISHED
+}
+
+model Examination {
+  id           String     @id @default(uuid())
+  classId      String?
+  titleEn      String
+  titleSi      String?
+  isOnline     Boolean    @default(true)
+  status       ExamStatus @default(DRAFT)
+  startsAt     DateTime?
+  endsAt       DateTime?
+  durationMin  Int?
+  maxAttempts  Int        @default(1)
+  randomize    Boolean    @default(false)
+  totalMarks   Int        @default(0)
+  gradingSchemeId String?
+  createdById  String
+  publishedAt  DateTime?
+  publishedById String?
+  createdAt    DateTime   @default(now())
+  class        Class?     @relation(fields: [classId], references: [id])
+  gradingScheme GradingScheme? @relation(fields: [gradingSchemeId], references: [id])
+  questions    ExamQuestion[]
+  attempts     ExamAttempt[]
+  results      ExamResult[]
+}
+
+model ExamQuestion {
+  id            String       @id @default(uuid())
+  examinationId String
+  questionId    String
+  sortOrder     Int          @default(0)
+  marks         Int
+  examination   Examination  @relation(fields: [examinationId], references: [id], onDelete: Cascade)
+  question      QuestionBank @relation(fields: [questionId], references: [id])
+  answers       ExamAnswer[]
+
+  @@unique([examinationId, questionId])
+}
+
+model ExamAttempt {
+  id            String      @id @default(uuid())
+  examinationId String
+  studentId     String
+  attemptNo     Int
+  startedAt     DateTime    @default(now())
+  deadlineAt    DateTime
+  submittedAt   DateTime?
+  extraMinutes  Int         @default(0)
+  questionOrder String[]
+  autoScore     Int?
+  examination   Examination @relation(fields: [examinationId], references: [id])
+  student       Student     @relation(fields: [studentId], references: [id])
+  answers       ExamAnswer[]
+
+  @@unique([examinationId, studentId, attemptNo])
+}
+
+model ExamAnswer {
+  id             String       @id @default(uuid())
+  attemptId      String
+  examQuestionId String
+  answer         String?
+  awardedMarks   Int?
+  markedById     String?
+  feedback       String?
+  savedAt        DateTime     @updatedAt
+  attempt        ExamAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  examQuestion   ExamQuestion @relation(fields: [examQuestionId], references: [id])
+
+  @@unique([attemptId, examQuestionId])
+}
+
+model ExamResult {
+  id            String      @id @default(uuid())
+  examinationId String
+  studentId     String
+  marks         Int
+  totalMarks    Int
+  grade         String?
+  teacherComment String?
+  isPublished   Boolean     @default(false)
+  updatedAt     DateTime    @updatedAt
+  examination   Examination @relation(fields: [examinationId], references: [id])
+  student       Student     @relation(fields: [studentId], references: [id])
+
+  @@unique([examinationId, studentId])
+}
+
+model GradingScheme {
+  id     String @id @default(uuid())
+  name   String @unique
+  bands  Json // [{grade:"A", min:75}]
+  examinations Examination[]
+}
+
+model AcademicCredit {
+  id        String   @id @default(uuid())
+  studentId String
+  courseId  String?
+  credits   Int
+  reason    String
+  awardedAt DateTime @default(now())
+}
+
+// ───────────────────────── Assignments ─────────────────────────
+
+model Assignment {
+  id          String       @id @default(uuid())
+  classId     String
+  titleEn     String
+  titleSi     String?
+  instructions String?
+  dueAt       DateTime
+  maxMarks    Int          @default(100)
+  allowResubmit Boolean    @default(false)
+  attachmentKey String?
+  resultsPublished Boolean @default(false)
+  createdById String
+  createdAt   DateTime     @default(now())
+  class       Class        @relation(fields: [classId], references: [id])
+  submissions Submission[]
+}
+
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  MARKED
+  RETURNED
+}
+
+model Submission {
+  id           String           @id @default(uuid())
+  assignmentId String
+  studentId    String
+  status       SubmissionStatus @default(DRAFT)
+  text         String?
+  fileKey      String?
+  submittedAt  DateTime?
+  marks        Int?
+  feedback     String?
+  markedById   String?
+  updatedAt    DateTime         @updatedAt
+  assignment   Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student      Student          @relation(fields: [studentId], references: [id])
+
+  @@unique([assignmentId, studentId])
+}
+
+// ───────────────────────── Certificates ─────────────────────────
+
+model Certificate {
+  id          String    @id @default(uuid())
+  number      String    @unique
+  verifyCode  String    @unique
+  studentId   String
+  courseId    String?
+  type        String // COURSE_COMPLETION | ACHIEVEMENT | WORKSHOP | PROFESSIONAL
+  titleEn     String
+  titleSi     String?
+  issuedAt    DateTime  @default(now())
+  revokedAt   DateTime?
+  revokeReason String?
+  reissuedFromId String?
+  issuedById  String
+  student     Student   @relation(fields: [studentId], references: [id])
+  course      Course?   @relation(fields: [courseId], references: [id])
+}
+
+// ───────────────────────── Notifications ─────────────────────────
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+  SMS
+  PUSH
+}
+
+enum DeliveryStatus {
+  QUEUED
+  PROCESSING
+  SENT
+  DELIVERED
+  FAILED
+}
+
+model NotificationTemplate {
+  id        String              @id @default(uuid())
+  event     String // ATTENDANCE_CHECK_IN …
+  channel   NotificationChannel
+  locale    Locale
+  subject   String?
+  body      String // {{studentName}} placeholders
+  isActive  Boolean             @default(true)
+
+  @@unique([event, channel, locale])
+}
+
+model Notification {
+  id         String    @id @default(uuid())
+  userId     String
+  event      String
+  category   String
+  title      String
+  body       String
+  data       Json?
+  dedupeKey  String?   @unique
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries NotificationDelivery[]
+
+  @@index([userId, readAt])
+}
+
+model NotificationDelivery {
+  id             String              @id @default(uuid())
+  notificationId String
+  channel        NotificationChannel
+  target         String
+  status         DeliveryStatus      @default(QUEUED)
+  provider       String?
+  providerMsgId  String?
+  attempts       Int                 @default(0)
+  lastError      String?
+  segments       Int?
+  costMinor      Int?
+  sentAt         DateTime?
+  deliveredAt    DateTime?
+  createdAt      DateTime            @default(now())
+  notification   Notification        @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+}
+
+model NotificationPreference {
+  userId   String
+  category String
+  channel  NotificationChannel
+  enabled  Boolean @default(true)
+
+  @@id([userId, category, channel])
+}
+
+model Announcement {
+  id         String   @id @default(uuid())
+  titleEn    String
+  titleSi    String?
+  bodyEn     String
+  bodySi     String?
+  audience   String // PUBLIC | STUDENTS | PARENTS | TEACHERS | CLASS
+  classId    String?
+  branchId   String?
+  isEmergency Boolean @default(false)
+  publishAt  DateTime @default(now())
+  createdById String
+  createdAt  DateTime @default(now())
+}
+
+// ───────────────────────── Support ─────────────────────────
+
+model SupportTicket {
+  id          String   @id @default(uuid())
+  createdById String
+  studentId   String?
+  category    String // ACADEMIC | PAYMENT | TECHNICAL | GENERAL
+  subject     String
+  status      String   @default("OPEN") // OPEN | IN_PROGRESS | RESOLVED | CLOSED
+  assignedToId String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  messages    SupportMessage[]
+}
+
+model SupportMessage {
+  id         String        @id @default(uuid())
+  ticketId   String
+  authorId   String
+  body       String
+  attachmentKey String?
+  createdAt  DateTime      @default(now())
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────── Compliance & platform ─────────────────────────
+
+model ConsentRecord {
+  id          String    @id @default(uuid())
+  studentId   String
+  type        String // DATA_PROCESSING | RECORDING | PHOTO
+  grantedById String
+  granted     Boolean
+  createdAt   DateTime  @default(now())
+  revokedAt   DateTime?
+  student     Student   @relation(fields: [studentId], references: [id])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String
+  resource   String
+  resourceId String?
+  branchId   String?
+  requestId  String?
+  ip         String?
+  changes    Json?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation("AuditActor", fields: [actorId], references: [id])
+
+  @@index([resource, resourceId])
+  @@index([createdAt])
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model IntegrationConfig {
+  id         String   @id @default(uuid())
+  kind       String   @unique // SMS | SMTP | ZOOM | PAYHERE | STORAGE
+  provider   String
+  isEnabled  Boolean  @default(false)
+  isSandbox  Boolean  @default(true)
+  publicConfig Json? // non-secret values
+  secretsEnc String? // AES-GCM encrypted JSON; never returned to clients
+  updatedAt  DateTime @updatedAt
+}
+
+model WebhookEvent {
+  id         String   @id @default(uuid())
+  provider   String
+  externalId String
+  payload    Json
+  processedAt DateTime?
+  error      String?
+  receivedAt DateTime @default(now())
+
+  @@unique([provider, externalId])
+}
+
+model OutboxEvent {
+  id          String    @id @default(uuid())
+  type        String
+  payload     Json
+  dedupeKey   String?   @unique
+  availableAt DateTime  @default(now())
+  processedAt DateTime?
+  attempts    Int       @default(0)
+  lastError   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([processedAt, availableAt])
+}
+
+model CmsPage {
+  id        String   @id @default(uuid())
+  slug      String   @unique
+  titleEn   String
+  titleSi   String?
+  bodyEn    String
+  bodySi    String?
+  isPublished Boolean @default(false)
+  updatedAt DateTime @updatedAt
+}

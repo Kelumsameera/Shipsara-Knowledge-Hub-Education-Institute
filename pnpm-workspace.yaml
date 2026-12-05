@@ -1,0 +1,15 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "scripts/devdb"
+allowBuilds:
+  '@prisma/client': true
+  '@prisma/engines': true
+  argon2: true
+  prisma: true
+  '@nestjs/core': true
+  esbuild: true
+  sharp: true
+  unrs-resolver: true
+  '@scarf/scarf': false
+  '@embedded-postgres/windows-x64': true

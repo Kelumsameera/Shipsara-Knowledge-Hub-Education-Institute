@@ -1,0 +1,57 @@
+export const en = {
+  app: { name: 'Shipsara Knowledge Hub', tagline: 'Learn well. Grow strong.' },
+  nav: {
+    home: 'Home', about: 'About Us', teachers: 'Our Teachers', physicalClasses: 'Physical Classes',
+    onlineClasses: 'Online Classes', recordedCourses: 'Recorded Courses', packages: 'Course Packages',
+    register: 'Register', contact: 'Contact Us', faq: 'FAQs', login: 'Log in', logout: 'Log out',
+    dashboard: 'Dashboard', myClasses: 'My Classes', assignments: 'Assignments', exams: 'Examinations',
+    results: 'My Results', attendance: 'Attendance', materials: 'Learning Materials', payments: 'Class Fees',
+    notifications: 'Notifications', profile: 'My Profile', myChildren: 'My Children', schedule: 'Class Schedule',
+    announcements: 'Announcements', students: 'Students', admissions: 'Admissions', finance: 'Finance',
+    reports: 'Reports', settings: 'Settings', classes: 'Classes', scan: 'Scan Attendance',
+  },
+  actions: {
+    joinClass: 'Join Class', watchLesson: 'Watch Lesson', payNow: 'Pay Now', continue: 'Continue learning',
+    save: 'Save', cancel: 'Cancel', submit: 'Submit', approve: 'Approve', reject: 'Reject', next: 'Next',
+    back: 'Back', search: 'Search', showPassword: 'Show password', hidePassword: 'Hide password',
+    checkIn: 'Check in', checkOut: 'Check out', download: 'Download', confirm: 'Confirm', retry: 'Try again',
+  },
+  attendanceStatus: {
+    PRESENT: 'Present', LATE: 'Late', ABSENT: 'Absent', EXCUSED: 'Excused', CHECKED_IN: 'Checked in',
+    CHECKED_OUT: 'Checked out', EARLY_DEPARTURE: 'Left early', MISSING_CHECKOUT: 'No check-out',
+    PENDING_VERIFICATION: 'Waiting for check', CORRECTED: 'Corrected',
+  },
+  auth: {
+    title: 'Log in to your account', identifier: 'Email, phone number or student ID', password: 'Password',
+    mfaCode: '6-digit code', forgot: 'Forgot password?', invalid: 'The details you entered are not correct.',
+    locked: 'Too many tries. Please wait a few minutes and try again.', suspended: 'This account is suspended. Please contact the institute.',
+  },
+  validation: {
+    required: 'This field is required.', phone: 'Enter a valid Sri Lankan phone number (e.g. 071 234 5678).',
+    passwordLength: 'Password must have at least 10 characters.', passwordLetter: 'Password must include a letter.',
+    passwordDigit: 'Password must include a number.', dobPast: 'Date of birth must be in the past.',
+    consentRequired: 'Parent or guardian consent is required.', qrOrId: 'Scan a QR code or enter a student ID.',
+    money: 'Enter a valid amount.',
+  },
+  errors: {
+    generic: 'Something went wrong. Please try again.', forbidden: 'You do not have permission to do this.',
+    notFound: 'We could not find what you were looking for.', offline: 'You are offline. Your work is saved and will be sent when you are back online.',
+    notEnrolled: 'This student is not enrolled in this class.', duplicateScan: 'Already recorded for this class.',
+    sessionClosed: 'Attendance is not open for this class.',
+  },
+  dashboard: {
+    todayClasses: "Today's classes", nextClass: 'Next class', pendingAssignments: 'Assignments to do',
+    upcomingExams: 'Upcoming exams', latestResults: 'Latest results', attendanceSummary: 'Attendance this month',
+    subscriptions: 'My subscriptions', noClassesToday: 'No classes today. Enjoy your day!', studentId: 'Student ID',
+    outstanding: 'Amount to pay', selectChild: 'Select child',
+  },
+  notifications: {
+    ATTENDANCE_CHECK_IN: '{{studentName}} checked in to {{className}} class at {{time}} today. – Shipsara Knowledge Hub',
+    ATTENDANCE_CHECK_OUT: '{{studentName}} checked out from {{className}} class at {{time}} today. – Shipsara Knowledge Hub',
+    ATTENDANCE_DELAYED_NOTE: '(Recorded offline; sent late.)',
+    REGISTRATION_APPROVED: 'Welcome! {{studentName}} is now registered. Student ID: {{studentNo}}.',
+    PAYMENT_RECEIVED: 'Payment of {{amount}} received for {{studentName}}. Receipt: {{receiptNo}}.',
+    CLASS_CANCELLED: '{{className}} class on {{date}} has been cancelled.',
+    RESULTS_PUBLISHED: 'Results for {{examName}} are now available.',
+  },
+} as const;

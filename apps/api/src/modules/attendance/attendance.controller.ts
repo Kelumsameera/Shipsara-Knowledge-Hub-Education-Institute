@@ -1,0 +1,60 @@
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { z } from 'zod';
+import { scanSchema, ScanInput } from '@skh/validation';
+import { Auth, AuthContext, RequirePermissions, ZodPipe } from '../../common/core';
+import { AttendanceService } from './attendance.service';
+
+const batch = z.object({ events: z.array(z.any()).min(1).max(200) });
+
+@ApiTags('attendance')
+@Controller('attendance')
+export class AttendanceController {
+  constructor(private svc: AttendanceService) {}
+
+  @Get('my-qr')
+  async myQr(@Auth() a: AuthContext) { return { data: await this.svc.issueDigitalQr(a) }; }
+
+  @Get('sessions/active') @RequirePermissions('attendance.scan')
+  async active(@Auth() a: AuthContext) { return { data: await this.svc.activeSessions(a) }; }
+
+  @Post('sessions/:id/open') @HttpCode(204) @RequirePermissions('attendance.scan')
+  open(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.svc.openSession(a, id, true); }
+
+  @Post('sessions/:id/close') @HttpCode(204) @RequirePermissions('attendance.scan')
+  close(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.svc.openSession(a, id, false); }
+
+  @Get('sessions/:id/roster') @RequirePermissions('attendance.read')
+  async roster(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return { data: await this.svc.sessionRoster(a, id) }; }
+
+  @Post('scan') @HttpCode(200) @RequirePermissions('attendance.scan')
+  async scan(@Auth() a: AuthContext, @Body(new ZodPipe(scanSchema)) b: ScanInput) { return { data: await this.svc.scan(a, b) }; }
+
+  /** Offline queue upload. Each event is processed independently; results are returned per idempotency key. */
+  @Post('sync') @HttpCode(200) @RequirePermissions('attendance.scan')
+  async sync(@Auth() a: AuthContext, @Body(new ZodPipe(batch)) b: { events: unknown[] }) {
+    const results = [];
+    for (const raw of b.events) {
+      const parsed = scanSchema.safeParse({ ...(raw as object), offline: true });
+      if (!parsed.success) { results.push({ idempotencyKey: (raw as { idempotencyKey?: string })?.idempotencyKey, ok: false, error: 'VALIDATION' }); continue; }
+      try {
+        results.push({ idempotencyKey: parsed.data.idempotencyKey, ok: true, result: await this.svc.scan(a, parsed.data) });
+      } catch (e) {
+        const code = (e as { code?: string }).code ?? 'ERROR';
+        results.push({ idempotencyKey: parsed.data.idempotencyKey, ok: false, error: code });
+      }
+    }
+    return { data: results };
+  }
+
+  @Post('sessions/:id/correct') @HttpCode(204) @RequirePermissions('attendance.correct')
+  correct(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(z.object({ studentId: z.string().uuid(), status: z.enum(['PRESENT', 'LATE', 'ABSENT', 'EXCUSED', 'CHECKED_OUT', 'EARLY_DEPARTURE', 'CORRECTED']), reason: z.string().min(3).max(500) }))) b: { studentId: string; status: string; reason: string }) {
+    return this.svc.correct(a, id, b.studentId, b.status, b.reason);
+  }
+
+  @Get('students/:id')
+  async history(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Query(new ZodPipe(z.object({ from: z.coerce.date().optional(), to: z.coerce.date().optional() }))) q: { from?: Date; to?: Date }) {
+    return { data: await this.svc.studentHistory(a, id, q.from, q.to) };
+  }
+}
