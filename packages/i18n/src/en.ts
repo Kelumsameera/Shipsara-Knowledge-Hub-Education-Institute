@@ -104,6 +104,11 @@ export const en = {
     PASSWORD_RESET: 'Password reset',
   },
   fin: {
+    refundHint: 'Refunds need approval by a second person before money is returned.', discountHint: 'Discount codes cannot be edited after creation, so every use stays traceable.', value: 'Value', uses: 'Times used',
+    percentBp: 'Percent (basis points)', percentHint: '1000 = 10%. Use either percent or amount, not both.', amountCents: 'Amount (cents)', amountHint: 'In cents: 150000 = Rs. 1,500.00', maxUses: 'Maximum uses',
+    pkgHint: 'Packages decide what a subscription gives access to.', pkgType: 'Type', price: 'Price', priceCents: 'Price (cents)', duration: 'Duration', durationDays: 'Duration (days)', graceDays: 'Grace period (days)', days: '{{n}} days', courses: 'Courses',
+    pkgTypes: { FREE: 'Free', SINGLE_COURSE: 'Single course', MONTHLY: 'Monthly', TERM: 'Term', ANNUAL: 'Annual', PHYSICAL_CLASS: 'Physical class', ONLINE_CLASS: 'Online class', HYBRID_CLASS: 'Hybrid class', SUBJECT_BUNDLE: 'Subject bundle', GRADE_BUNDLE: 'Grade bundle', TRIAL: 'Trial', LIFETIME: 'Lifetime' },
+    incomeByMonth: 'Income by month (completed payments)', byMethodToday: 'Collected today by method', reportNote: 'All figures are calculated from recorded payments and invoices in your branch scope. Nothing is estimated.',
     outstanding: 'Amount due', overdue: 'Overdue invoices', invoices: 'Invoices', payments: 'Payments', receipts: 'Receipts',
     invoiceNo: 'Invoice', receiptNo: 'Receipt', date: 'Date', dueDate: 'Due', total: 'Total', paid: 'Paid', balance: 'Balance', amount: 'Amount',
     method: 'Method', status: 'Status', payOnline: 'Pay online', paying: 'Opening PayHere…', viewReceipt: 'View receipt', print: 'Print',

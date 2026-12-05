@@ -51,7 +51,7 @@ const STAFF: NavGroup[] = [
     { href: '/admin/online', key: 'ui.n.zoom', icon: Video, perm: 'zoom.manage' },
     { href: '/teacher/courses', key: 'nav.recordedCourses', icon: PlaySquare, perm: 'courses.manage' },
     { href: '/admin/resources', key: 'ui.n.resources', icon: FolderOpen, perm: 'resources.manage', soon: true },
-    { href: '/admin/packages', key: 'ui.n.packages', icon: Package, perm: 'packages.manage', soon: true },
+    { href: '/admin/packages', key: 'ui.n.packages', icon: Package, perm: 'packages.manage' },
     { href: '/admin/subscriptions', key: 'ui.n.subscriptions', icon: Repeat, perm: 'subscriptions.read', soon: true },
   ] },
   { key: 'ui.g.exams', items: [
@@ -63,11 +63,11 @@ const STAFF: NavGroup[] = [
   ] },
   { key: 'ui.g.finance', items: [
     { href: '/admin/finance', key: 'ui.n.finOverview', icon: Wallet, perm: ['finance.read', 'finance.collect'] },
-    { href: '/admin/invoices', key: 'ui.n.invoices', icon: Receipt, perm: 'finance.read', soon: true },
-    { href: '/admin/payments', key: 'ui.n.payments', icon: CreditCard, perm: 'finance.read', soon: true },
-    { href: '/admin/refunds', key: 'ui.n.refunds', icon: Undo2, perm: 'finance.refund.request', soon: true },
-    { href: '/admin/discounts', key: 'ui.n.discounts', icon: Percent, perm: 'finance.read', soon: true },
-    { href: '/admin/finance-reports', key: 'ui.n.finReports', icon: LineChart, perm: 'reports.read', soon: true },
+    { href: '/admin/invoices', key: 'ui.n.invoices', icon: Receipt, perm: 'finance.read' },
+    { href: '/admin/payments', key: 'ui.n.payments', icon: CreditCard, perm: 'finance.read' },
+    { href: '/admin/refunds', key: 'ui.n.refunds', icon: Undo2, perm: 'finance.refund.request' },
+    { href: '/admin/discounts', key: 'ui.n.discounts', icon: Percent, perm: 'finance.read' },
+    { href: '/admin/finance-reports', key: 'ui.n.finReports', icon: LineChart, perm: 'reports.read' },
   ] },
   { key: 'ui.g.comms', items: [
     { href: '/admin/announcements', key: 'ui.n.announcements', icon: Megaphone, perm: 'announcements.manage', soon: true },

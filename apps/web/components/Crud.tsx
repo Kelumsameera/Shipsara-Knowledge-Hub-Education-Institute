@@ -13,14 +13,14 @@ export type Field = {
 };
 
 /** Generic list + create/edit dialog + delete for simple records. The API validates and authorises. */
-export function Crud({ id, path, columns, fields, managePerm, filters, title, toRow, client = true, canDelete = true }: {
+export function Crud({ id, path, columns, fields, managePerm, filters, title, toRow, client = true, canDelete = true, canEdit = true, writePath }: {
   id: string; path: string; columns: Column<any>[]; fields: Field[]; managePerm: string; filters?: Filter[]; title: string;
-  toRow?: (r: any) => Record<string, any>; client?: boolean; canDelete?: boolean;
+  toRow?: (r: any) => Record<string, any>; client?: boolean; canDelete?: boolean; canEdit?: boolean; writePath?: string;
 }) {
   const t = useT(); const me = useMe(); const toast = useToast(); const { ask, node } = useConfirm();
   const [edit, setEdit] = useState<any | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [k, setK] = useState(0);
   const manage = can(me, managePerm);
-  const base = path.split('?')[0];
+  const base = writePath ?? path.split('?')[0];
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setErr(null); setBusy(true);
@@ -45,10 +45,10 @@ export function Crud({ id, path, columns, fields, managePerm, filters, title, to
     try { await api(`${base}/${r.id}`, { method: 'DELETE' }); toast(true, t('dt.deleted')); setK(k + 1); }
     catch (ex) { toast(false, errorMessage(ex, t)); }
   }
-  const cols: Column<any>[] = manage ? [...columns, {
+  const cols: Column<any>[] = manage && (canEdit || canDelete) ? [...columns, {
     key: '_a', header: t('dt.actions'), align: 'end', csv: () => '',
     cell: (r) => <span className="row" style={{ justifyContent: 'flex-end', gap: '.25rem' }}>
-      <button type="button" className="icon-btn" aria-label={`${t('dt.edit')} ${r.name ?? r.nameEn ?? r.code ?? ''}`} onClick={() => setEdit(toRow ? toRow(r) : r)}><Pencil size={15} /></button>
+      {canEdit && <button type="button" className="icon-btn" aria-label={`${t('dt.edit')} ${r.name ?? r.nameEn ?? r.code ?? ''}`} onClick={() => setEdit(toRow ? toRow(r) : r)}><Pencil size={15} /></button>}
       {canDelete && <button type="button" className="icon-btn" aria-label={`${t('dt.delete')} ${r.name ?? r.nameEn ?? r.code ?? ''}`} onClick={() => remove(r)}><Trash2 size={15} /></button>}
     </span>,
   }] : columns;

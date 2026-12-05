@@ -511,3 +511,4 @@ a.kpi:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)
 .perm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 1rem; margin-top: .5rem; }
 .perm-g { display: grid; gap: .3rem; align-content: start; } .perm-g b { text-transform: capitalize; font-size: .9rem; }
 .perm-g label { display: flex; gap: .4rem; align-items: center; font-weight: 400; margin: 0; font-size: .88rem; } .perm-g input { width: auto; min-height: 0; }
+.dt-table td[style*="end"] { white-space: nowrap; }

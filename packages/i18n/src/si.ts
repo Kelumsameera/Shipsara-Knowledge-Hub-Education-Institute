@@ -109,6 +109,11 @@ export const si: DeepString<typeof en> = {
     PASSWORD_RESET: 'මුරපදය වෙනස් කිරීම',
   },
   fin: {
+    refundHint: 'මුදල් ආපසු දීමට පෙර දෙවන පුද්ගලයෙකුගේ අනුමැතිය අවශ්‍යයි.', discountHint: 'සෑම භාවිතයක්ම සොයාගත හැකි වන පරිදි වට්ටම් කේත සෑදීමෙන් පසු වෙනස් කළ නොහැක.', value: 'වටිනාකම', uses: 'භාවිත වාර ගණන',
+    percentBp: 'ප්‍රතිශතය (basis points)', percentHint: '1000 = 10%. ප්‍රතිශතය හෝ මුදල යන දෙකෙන් එකක් පමණක් භාවිත කරන්න.', amountCents: 'මුදල (ශත)', amountHint: 'ශත වලින්: 150000 = රු. 1,500.00', maxUses: 'උපරිම භාවිත ගණන',
+    pkgHint: 'දායකත්වයකින් ලැබෙන ප්‍රවේශය පැකේජ මගින් තීරණය වේ.', pkgType: 'වර්ගය', price: 'මිල', priceCents: 'මිල (ශත)', duration: 'කාලය', durationDays: 'කාලය (දින)', graceDays: 'සහන කාලය (දින)', days: 'දින {{n}}', courses: 'පාඨමාලා',
+    pkgTypes: { FREE: 'නොමිලේ', SINGLE_COURSE: 'තනි පාඨමාලාව', MONTHLY: 'මාසික', TERM: 'වාර', ANNUAL: 'වාර්ෂික', PHYSICAL_CLASS: 'භෞතික පන්තිය', ONLINE_CLASS: 'ඔන්ලයින් පන්තිය', HYBRID_CLASS: 'මිශ්‍ර පන්තිය', SUBJECT_BUNDLE: 'විෂය කට්ටලය', GRADE_BUNDLE: 'ශ්‍රේණි කට්ටලය', TRIAL: 'අත්හදා බැලීම', LIFETIME: 'ජීවිත කාලය' },
+    incomeByMonth: 'මාසික ආදායම (සම්පූර්ණ වූ ගෙවීම්)', byMethodToday: 'අද ක්‍රමය අනුව එකතු වූ මුදල', reportNote: 'සියලු අගයන් ඔබගේ ශාඛා සීමාවේ සටහන් කළ ගෙවීම් සහ ඉන්වොයිස් වලින් ගණනය කෙරේ. කිසිවක් ඇස්තමේන්තු නොවේ.',
     outstanding: 'ගෙවිය යුතු මුදල', overdue: 'කල් ඉකුත් බිල්පත්', invoices: 'බිල්පත්', payments: 'ගෙවීම්', receipts: 'රිසිට්පත්',
     invoiceNo: 'බිල්පත', receiptNo: 'රිසිට්පත', date: 'දිනය', dueDate: 'ගෙවිය යුතු දිනය', total: 'මුළු මුදල', paid: 'ගෙවූ මුදල', balance: 'ඉතිරි මුදල', amount: 'මුදල',
     method: 'ක්‍රමය', status: 'තත්ත්වය', payOnline: 'ඔන්ලයින් ගෙවන්න', paying: 'PayHere විවෘත කරමින්…', viewReceipt: 'රිසිට්පත බලන්න', print: 'මුද්‍රණය කරන්න',
