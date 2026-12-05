@@ -24,11 +24,16 @@ _Last updated: 2026-12-06_
 - Zoom: S2S OAuth meetings per online session (dev adapter), gated join, webhook attendance, recordings. Web pages for student/parent/teacher/admin.
 - Exams API: question bank, online attempts with server deadline, autosave, no answer leakage, marking → approve → publish, physical marks, accommodations.
 - Assignments API: allocation, private uploads (MIME + signature check), drafts, deadlines, resubmission history, marking, publication, notifications.
+- App shell (all portals): collapsible grouped sidebar (Lucide icons, permission-filtered, unbuilt modules marked "Soon"), mobile drawer, sticky header with breadcrumbs, Ctrl/Cmd+K command palette + scoped global search (`GET /search`), notification popover (real unread count, 60 s polling), profile menu with role switch.
+- Themes: light, dark, system, royal, midnight, emerald, graphite via semantic CSS tokens on `<html data-theme>`; server-rendered from the `skh_ui` cookie (no flash); account-level `UserPreference` table (migration 20261206090000) with `GET/PUT /me/preferences`, reset, and institute defaults `PUT /admin/ui-defaults` (settings.manage).
+- Admin dashboard: KPIs, charts (Recharts, lazy-loaded) and widgets from `GET /admin/dashboard` — all database-backed, branch-scoped; finance only for finance.read; month-on-month change shown only where two real months exist.
+- Settings workspace: profile, security (change password, signed-in devices, sign out), appearance (themes, accent, sidebar, density, text size, radius, reduced motion). Institute settings sections are listed but marked not built.
 - Auth UI: branded login/registration (photo background, logo, gold-edged card), compact two-column registration, mobile layout.
 - Infrastructure: `infrastructure/docker/Dockerfile` (api/worker/web/migrate targets), `docker-compose.yml`, nginx, `.github/workflows/ci.yml`, `docs/DEPLOYMENT.md`. Fonts self-hosted.
 - `node scripts/dev.mjs` (or `pnpm dev:all`): starts DB (if :5433 free), migrates, runs API, worker and web.
 
 ## Next recommended (exact next task first)
+0. Shared DataTable (server pagination, sort, filters, column visibility, export) and form/dialog kit; apply to students, admissions, classes, finance, notifications. Then build the modules marked "Soon" in the sidebar.
 1. Exam web UI: /student/exams list, /exam/[attemptId] taking page (countdown from serverNow/deadlineAt, autosave + local retry queue), results pages; teacher exam/question-bank/marking UI; admin approve/publish.
 2. Assignments web UI (student submit/upload, teacher create/mark/publish).
 3. Marks/credits/progress: endpoints, dashboards with charts, printable si/en progress report.
@@ -36,6 +41,8 @@ _Last updated: 2026-12-06_
 5. Reports (PDF/CSV/Excel), Expo mobile app, security review, run Docker/CI for real.
 
 ## Known issues / notes
+- E2E `zoom` and notifications 'live monitor' are time-dependent: they fail while the seeded "today" session (created at the hour `db:seed` last ran, 2 h long) overlaps "now", because the test schedules the shared Sample Teacher at now+5 min. They pass outside that window.
+- Web production build can run beside the dev server with `NEXT_DIST_DIR=.next-build npx next build`.
 - No Docker on dev machine; never delete the embedded Postgres data dir or force-kill shared Postgres.
 - `apps/api/.env` holds LOCAL TEST PayHere values (not a real merchant) used by tests/e2e/finance.mjs.
 - Uploaded videos live in `storage/` (gitignored).

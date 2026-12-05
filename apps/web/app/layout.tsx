@@ -2,6 +2,9 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { getLocale } from '@/lib/server';
 import { LocaleProvider } from '@/lib/i18n';
+import { cookies } from 'next/headers';
+import { PrefsProvider } from '@/lib/theme';
+import { PREF_COOKIE, decodePrefs, htmlAttrs } from '@/lib/prefs';
 import './globals.css';
 
 // Self-hosted (OFL) so builds never depend on reaching Google Fonts.
@@ -25,11 +28,14 @@ export const viewport: Viewport = { themeColor: '#310D70', width: 'device-width'
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
+  const prefs = decodePrefs((await cookies()).get(PREF_COOKIE)?.value);
+  const { style, ...attrs } = htmlAttrs(prefs);
+  const styleObj = Object.fromEntries((style ?? '').split(';').filter(Boolean).map((kv) => kv.split(':') as [string, string]));
   return (
-    <html lang={locale} className={`${inter.variable} ${sinhala.variable}`}>
+    <html lang={locale} className={`${inter.variable} ${sinhala.variable}`} {...attrs} style={styleObj as React.CSSProperties} suppressHydrationWarning>
       <body>
         <a className="skip" href="#main">{locale === 'si' ? 'අන්තර්ගතයට යන්න' : 'Skip to content'}</a>
-        <LocaleProvider locale={locale}>{children}</LocaleProvider>
+        <LocaleProvider locale={locale}><PrefsProvider initial={prefs}>{children}</PrefsProvider></LocaleProvider>
       </body>
     </html>
   );

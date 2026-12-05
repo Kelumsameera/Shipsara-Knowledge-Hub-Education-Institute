@@ -1,44 +1,129 @@
 'use client';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { useT } from '@/lib/i18n';
+import {
+  LayoutDashboard, UserPlus, GraduationCap, Users, IdCard, Presentation, BookOpen, Layers, School, DoorOpen, CalendarRange, CalendarDays,
+  ClipboardCheck, Activity, ScanLine, History, PencilLine, MonitorPlay, Video, PlaySquare, FolderOpen, Package, Repeat, FileQuestion, FileText,
+  ClipboardList, Award, BadgeCheck, Wallet, Receipt, CreditCard, Undo2, Percent, LineChart, Megaphone, Bell, Send, MessageSquare, Mail, Globe,
+  Image as ImageIcon, Home, Search as SearchIcon, UserCog, ShieldCheck, Building2, ScrollText, Plug, Settings, DatabaseBackup, Palette, Lock,
+  ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, Menu, X, Sun, Moon, LogOut, UserRound, KeyRound, MonitorSmartphone, ArrowLeftRight,
+  CheckCheck, CornerDownLeft, type LucideIcon,
+} from 'lucide-react';
+import { useLocale, useT, setLocale } from '@/lib/i18n';
+import { usePrefs } from '@/lib/theme';
 import { api } from '@/lib/api';
-import { LangSwitch } from './LangSwitch';
 
 export interface Me { id: string; displayName: string; activeRole: string; permissions: string[]; studentId?: string; guardianId?: string; teacherId?: string; roles: { branchId: string | null; role: { key: string; name: string } }[] }
 const MeCtx = createContext<Me | null>(null);
 export const useMe = () => useContext(MeCtx)!;
 export const can = (me: Me, p: string) => me.permissions.includes(p);
 
-type Item = { href: string; key: string; icon: string; soon?: boolean; perm?: string };
-const NAV: Record<string, Item[]> = {
-  STUDENT: [
-    { href: '/student', key: 'nav.home', icon: '🏠' }, { href: '/student/timetable', key: 'nav.myClasses', icon: '📅' },
-    { href: '/student/online', key: 'nav.onlineClasses', icon: '💻' }, { href: '/student/courses', key: 'nav.recordedCourses', icon: '▶️' },
-    { href: '/student/assignments', key: 'nav.assignments', icon: '📝', soon: true }, { href: '/student/results', key: 'nav.results', icon: '📊', soon: true },
-    { href: '/student/attendance', key: 'nav.attendance', icon: '✅' }, { href: '/student/payments', key: 'nav.payments', icon: '💳' },
-    { href: '/notifications', key: 'nav.notifications', icon: '🔔' },
-  ],
-  PARENT: [
-    { href: '/parent', key: 'nav.home', icon: '🏠' }, { href: '/parent/attendance', key: 'nav.attendance', icon: '✅' },
-    { href: '/parent/timetable', key: 'nav.schedule', icon: '📅' }, { href: '/parent/online', key: 'nav.onlineClasses', icon: '💻' }, { href: '/parent/results', key: 'nav.results', icon: '📊', soon: true },
-    { href: '/parent/payments', key: 'nav.payments', icon: '💳' }, { href: '/notifications', key: 'nav.notifications', icon: '🔔' },
-  ],
-  TEACHER: [
-    { href: '/teacher', key: 'web.myTeaching', icon: '📅' }, { href: '/teacher/courses', key: 'lms.authoring', icon: '▶️' }, { href: '/teacher/online', key: 'nav.onlineClasses', icon: '💻' }, { href: '/scan', key: 'nav.scan', icon: '📷' }, { href: '/admin/attendance', key: 'nav.attendance', icon: '✅' },
-    { href: '/notifications', key: 'nav.notifications', icon: '🔔' },
-  ],
-  STAFF: [
-    { href: '/admin', key: 'nav.dashboard', icon: '🏠' }, { href: '/admin/admissions', key: 'nav.admissions', icon: '📥', perm: 'students.approve' },
-    { href: '/admin/students', key: 'nav.students', icon: '🎓', perm: 'students.read' }, { href: '/admin/classes', key: 'nav.classes', icon: '🏫', perm: 'classes.read' },
-    { href: '/admin/attendance', key: 'nav.attendance', icon: '✅', perm: 'attendance.read' }, { href: '/scan', key: 'nav.scan', icon: '📷', perm: 'attendance.scan' }, { href: '/admin/online', key: 'nav.onlineClasses', icon: '💻', perm: 'zoom.manage' },
-    { href: '/admin/finance', key: 'nav.finance', icon: '💳', perm: 'finance.collect' }, { href: '/admin/notifications', key: 'web.deliveryLog', icon: '📨', perm: 'notifications.send' },
-    { href: '/teacher/courses', key: 'nav.recordedCourses', icon: '▶️', perm: 'courses.manage' }, { href: '/admin/pages', key: 'web.pagesAdmin', icon: '🌐', perm: 'cms.manage' }, { href: '/notifications', key: 'nav.notifications', icon: '🔔' },
-  ],
+// ── Navigation ─────────────────────────────────────────────────────────────
+// `soon` marks modules that are not built yet: shown greyed with a label, never as working links.
+export type NavItem = { href: string; key: string; icon: LucideIcon; perm?: string | string[]; soon?: boolean };
+export type NavGroup = { key: string; items: NavItem[] };
+
+const STAFF: NavGroup[] = [
+  { key: 'ui.g.overview', items: [{ href: '/admin', key: 'nav.dashboard', icon: LayoutDashboard }] },
+  { key: 'ui.g.students', items: [
+    { href: '/admin/admissions', key: 'nav.admissions', icon: UserPlus, perm: 'students.approve' },
+    { href: '/admin/students', key: 'nav.students', icon: GraduationCap, perm: 'students.read' },
+    { href: '/admin/parents', key: 'ui.n.parents', icon: Users, perm: 'guardians.read', soon: true },
+    { href: '/admin/id-cards', key: 'ui.n.idCards', icon: IdCard, perm: 'students.read', soon: true },
+  ] },
+  { key: 'ui.g.academics', items: [
+    { href: '/admin/teachers', key: 'ui.n.teachers', icon: Presentation, perm: 'teachers.read', soon: true },
+    { href: '/admin/subjects', key: 'ui.n.subjects', icon: BookOpen, perm: 'academics.read', soon: true },
+    { href: '/admin/grades', key: 'ui.n.grades', icon: Layers, perm: 'academics.read', soon: true },
+    { href: '/admin/classes', key: 'nav.classes', icon: School, perm: 'classes.read' },
+    { href: '/admin/classrooms', key: 'ui.n.classrooms', icon: DoorOpen, perm: 'academics.read', soon: true },
+    { href: '/admin/years', key: 'ui.n.years', icon: CalendarRange, perm: 'academics.read', soon: true },
+    { href: '/admin/timetable', key: 'ui.n.timetable', icon: CalendarDays, perm: 'classes.read', soon: true },
+  ] },
+  { key: 'ui.g.attendance', items: [
+    { href: '/admin/attendance', key: 'ui.n.liveMonitor', icon: Activity, perm: 'attendance.read' },
+    { href: '/scan', key: 'nav.scan', icon: ScanLine, perm: 'attendance.scan' },
+    { href: '/admin/attendance/history', key: 'ui.n.history', icon: History, perm: 'attendance.read', soon: true },
+    { href: '/admin/attendance/corrections', key: 'ui.n.corrections', icon: PencilLine, perm: 'attendance.correct', soon: true },
+  ] },
+  { key: 'ui.g.learning', items: [
+    { href: '/admin/online', key: 'ui.n.zoom', icon: Video, perm: 'zoom.manage' },
+    { href: '/teacher/courses', key: 'nav.recordedCourses', icon: PlaySquare, perm: 'courses.manage' },
+    { href: '/admin/resources', key: 'ui.n.resources', icon: FolderOpen, perm: 'resources.manage', soon: true },
+    { href: '/admin/packages', key: 'ui.n.packages', icon: Package, perm: 'packages.manage', soon: true },
+    { href: '/admin/subscriptions', key: 'ui.n.subscriptions', icon: Repeat, perm: 'subscriptions.read', soon: true },
+  ] },
+  { key: 'ui.g.exams', items: [
+    { href: '/admin/question-bank', key: 'ui.n.questionBank', icon: FileQuestion, perm: 'exams.manage', soon: true },
+    { href: '/admin/exams', key: 'nav.exams', icon: FileText, perm: 'exams.read', soon: true },
+    { href: '/admin/assignments', key: 'nav.assignments', icon: ClipboardList, perm: 'assignments.manage', soon: true },
+    { href: '/admin/results', key: 'ui.n.results', icon: Award, perm: 'results.publish', soon: true },
+    { href: '/admin/certificates', key: 'ui.n.certificates', icon: BadgeCheck, perm: 'certificates.issue', soon: true },
+  ] },
+  { key: 'ui.g.finance', items: [
+    { href: '/admin/finance', key: 'ui.n.finOverview', icon: Wallet, perm: ['finance.read', 'finance.collect'] },
+    { href: '/admin/invoices', key: 'ui.n.invoices', icon: Receipt, perm: 'finance.read', soon: true },
+    { href: '/admin/payments', key: 'ui.n.payments', icon: CreditCard, perm: 'finance.read', soon: true },
+    { href: '/admin/refunds', key: 'ui.n.refunds', icon: Undo2, perm: 'finance.refund.request', soon: true },
+    { href: '/admin/discounts', key: 'ui.n.discounts', icon: Percent, perm: 'finance.read', soon: true },
+    { href: '/admin/finance-reports', key: 'ui.n.finReports', icon: LineChart, perm: 'reports.read', soon: true },
+  ] },
+  { key: 'ui.g.comms', items: [
+    { href: '/admin/announcements', key: 'ui.n.announcements', icon: Megaphone, perm: 'announcements.manage', soon: true },
+    { href: '/notifications', key: 'nav.notifications', icon: Bell },
+    { href: '/admin/notifications', key: 'ui.n.delivery', icon: Send, perm: 'notifications.send' },
+    { href: '/admin/sms', key: 'ui.n.smsHistory', icon: MessageSquare, perm: 'notifications.send', soon: true },
+    { href: '/admin/email', key: 'ui.n.emailHistory', icon: Mail, perm: 'notifications.send', soon: true },
+  ] },
+  { key: 'ui.g.website', items: [
+    { href: '/admin/pages', key: 'ui.n.pages', icon: Globe, perm: 'cms.manage' },
+    { href: '/admin/media', key: 'ui.n.media', icon: ImageIcon, perm: 'cms.manage', soon: true },
+    { href: '/admin/homepage', key: 'ui.n.homepage', icon: Home, perm: 'cms.manage', soon: true },
+    { href: '/admin/seo', key: 'ui.n.seo', icon: SearchIcon, perm: 'cms.manage', soon: true },
+  ] },
+  { key: 'ui.g.system', items: [
+    { href: '/admin/users', key: 'ui.n.users', icon: UserCog, perm: 'users.read', soon: true },
+    { href: '/admin/roles', key: 'ui.n.roles', icon: ShieldCheck, perm: 'roles.manage', soon: true },
+    { href: '/admin/branches', key: 'ui.n.branches', icon: Building2, perm: 'branches.manage', soon: true },
+    { href: '/admin/audit', key: 'ui.n.audit', icon: ScrollText, perm: 'audit.read', soon: true },
+    { href: '/admin/integrations', key: 'ui.n.integrations', icon: Plug, perm: 'integrations.manage', soon: true },
+    { href: '/settings', key: 'ui.n.settings', icon: Settings },
+    { href: '/admin/backup', key: 'ui.n.backup', icon: DatabaseBackup, perm: 'settings.manage', soon: true },
+  ] },
+];
+const ACCOUNT: NavGroup = { key: 'ui.g.account', items: [{ href: '/settings/appearance', key: 'ui.n.appearance', icon: Palette }, { href: '/settings', key: 'ui.s.title', icon: Settings }] };
+
+// Students and parents get a short, flat menu: no admin complexity.
+const SIMPLE: Record<string, NavGroup[]> = {
+  STUDENT: [{ key: '', items: [
+    { href: '/student', key: 'nav.home', icon: LayoutDashboard }, { href: '/student/timetable', key: 'nav.myClasses', icon: CalendarDays },
+    { href: '/student/online', key: 'nav.onlineClasses', icon: MonitorPlay }, { href: '/student/courses', key: 'nav.recordedCourses', icon: PlaySquare },
+    { href: '/student/assignments', key: 'nav.assignments', icon: ClipboardList, soon: true }, { href: '/student/results', key: 'nav.results', icon: Award, soon: true },
+    { href: '/student/attendance', key: 'nav.attendance', icon: ClipboardCheck }, { href: '/student/payments', key: 'nav.payments', icon: Wallet },
+    { href: '/notifications', key: 'nav.notifications', icon: Bell },
+  ] }, ACCOUNT],
+  PARENT: [{ key: '', items: [
+    { href: '/parent', key: 'nav.home', icon: LayoutDashboard }, { href: '/parent/attendance', key: 'nav.attendance', icon: ClipboardCheck },
+    { href: '/parent/timetable', key: 'nav.schedule', icon: CalendarDays }, { href: '/parent/online', key: 'nav.onlineClasses', icon: MonitorPlay },
+    { href: '/parent/results', key: 'nav.results', icon: Award, soon: true }, { href: '/parent/payments', key: 'nav.payments', icon: Wallet },
+    { href: '/notifications', key: 'nav.notifications', icon: Bell },
+  ] }, ACCOUNT],
+  TEACHER: [{ key: '', items: [
+    { href: '/teacher', key: 'web.myTeaching', icon: CalendarDays }, { href: '/teacher/courses', key: 'lms.authoring', icon: PlaySquare },
+    { href: '/teacher/online', key: 'nav.onlineClasses', icon: MonitorPlay }, { href: '/scan', key: 'nav.scan', icon: ScanLine },
+    { href: '/admin/attendance', key: 'nav.attendance', icon: ClipboardCheck }, { href: '/notifications', key: 'nav.notifications', icon: Bell },
+  ] }, ACCOUNT],
 };
-export const navFor = (role: string) => NAV[role === 'ASSISTANT_TEACHER' ? 'TEACHER' : role] ?? NAV.STAFF;
+
+const allowed = (me: Me, i: NavItem) => !i.perm || (Array.isArray(i.perm) ? i.perm.some((p) => me.permissions.includes(p)) : me.permissions.includes(i.perm));
+export function navGroupsFor(me: Me): NavGroup[] {
+  const role = me.activeRole === 'ASSISTANT_TEACHER' ? 'TEACHER' : me.activeRole;
+  const groups = SIMPLE[role] ?? STAFF;
+  return groups.map((g) => ({ ...g, items: g.items.filter((i) => allowed(me, i)) })).filter((g) => g.items.length);
+}
+/** Kept for existing callers: flat list of working links for a role. */
+export const navFor = (role: string) => (SIMPLE[role === 'ASSISTANT_TEACHER' ? 'TEACHER' : role] ?? STAFF).flatMap((g) => g.items).filter((i) => !i.soon);
 export function homeFor(role: string) {
   if (role === 'STUDENT') return '/student';
   if (role === 'PARENT') return '/parent';
@@ -46,44 +131,297 @@ export function homeFor(role: string) {
   if (role === 'ATTENDANCE_OFFICER') return '/scan';
   return '/admin';
 }
+function activeItem(groups: NavGroup[], path: string) {
+  let best: { g: NavGroup; i: NavItem } | null = null;
+  for (const g of groups) for (const i of g.items) {
+    if (i.soon) continue;
+    if ((path === i.href || path.startsWith(i.href + '/')) && (!best || i.href.length > best.i.href.length)) best = { g, i };
+  }
+  return best;
+}
+function useOutside(ref: React.RefObject<HTMLElement | null>, onClose: () => void, open: boolean) {
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('mousedown', h); document.addEventListener('keydown', k);
+    return () => { document.removeEventListener('mousedown', h); document.removeEventListener('keydown', k); };
+  }, [ref, onClose, open]);
+}
+const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+const roleLabel = (k: string) => k.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 
-export function PortalShell({ title, children, roles }: { title: string; children: React.ReactNode; roles?: string[] }) {
+// ── Sidebar ────────────────────────────────────────────────────────────────
+function AdminSidebar({ me, groups, path, onNavigate }: { me: Me; groups: NavGroup[]; path: string; onNavigate: () => void }) {
+  const t = useT(); const { prefs, update } = usePrefs();
+  const [filter, setFilter] = useState('');
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  useEffect(() => { try { setClosed(JSON.parse(localStorage.getItem('skh_nav_closed') ?? '{}')); } catch { /* ignore */ } }, []);
+  const toggle = (k: string) => setClosed((c) => { const n = { ...c, [k]: !c[k] }; localStorage.setItem('skh_nav_closed', JSON.stringify(n)); return n; });
+  const f = filter.trim().toLowerCase();
+  const shown = f ? groups.map((g) => ({ ...g, items: g.items.filter((i) => t(i.key).toLowerCase().includes(f)) })).filter((g) => g.items.length) : groups;
+  const current = activeItem(groups, path);
+  const showFind = groups.reduce((n, g) => n + g.items.length, 0) > 12;
+  return (
+    <aside className="sb" aria-label={t('web.menu')}>
+      <Link href={homeFor(me.activeRole)} className="sb-brand" onClick={onNavigate}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="logo-wide" src="/brand/logo.png" alt="Sipsara Knowledge Hub" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="logo-icon" src="/brand/logo.png" alt="Sipsara Knowledge Hub" />
+      </Link>
+      {showFind && (
+        <div className="sb-find"><div style={{ position: 'relative' }}><SearchIcon size={15} className="ic" aria-hidden />
+          <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t('ui.findMenu')} aria-label={t('ui.findMenu')} />
+        </div></div>
+      )}
+      <nav className="sb-nav">
+        {shown.map((g) => {
+          const open = f ? true : !closed[g.key] || g.items.some((i) => i === current?.i);
+          return (
+            <div key={g.key || 'main'} className="sb-group" data-open={open}>
+              {g.key && <button type="button" onClick={() => toggle(g.key)} aria-expanded={open}><span>{t(g.key)}</span><ChevronDown size={14} className="chev" aria-hidden /></button>}
+              {open && g.items.map((i) => {
+                const Icon = i.icon;
+                if (i.soon) return (
+                  <span key={i.href} className="sb-item soon" aria-disabled="true" title={t('ui.soonTitle')}>
+                    <Icon size={18} aria-hidden /><span className="lbl">{t(i.key)}</span><span className="tag">{t('ui.soon')}</span><span className="tip" role="tooltip">{t(i.key)} · {t('ui.soon')}</span>
+                  </span>);
+                return (
+                  <Link key={i.href} href={i.href} className="sb-item" aria-current={current?.i === i ? 'page' : undefined} onClick={onNavigate}>
+                    <Icon size={18} aria-hidden /><span className="lbl">{t(i.key)}</span><span className="tip" role="tooltip">{t(i.key)}</span>
+                  </Link>);
+              })}
+            </div>
+          );
+        })}
+      </nav>
+      <div className="sb-foot collapse-btn">
+        <button type="button" onClick={() => update({ sidebarCollapsed: !prefs.sidebarCollapsed })} aria-label={prefs.sidebarCollapsed ? t('ui.expand') : t('ui.collapse')}>
+          {prefs.sidebarCollapsed ? <PanelLeftOpen size={18} aria-hidden /> : <PanelLeftClose size={18} aria-hidden />}<span className="lbl">{prefs.sidebarCollapsed ? t('ui.expand') : t('ui.collapse')}</span>
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+// ── Command palette / global search ───────────────────────────────────────
+type Hit = { group: string; label: string; sub?: string; href: string; icon: LucideIcon };
+function CommandPalette({ me, groups, onClose }: { me: Me; groups: NavGroup[]; onClose: () => void }) {
+  const t = useT(); const locale = useLocale(); const router = useRouter();
+  const [q, setQ] = useState(''); const [remote, setRemote] = useState<Hit[]>([]); const [busy, setBusy] = useState(false); const [idx, setIdx] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { inputRef.current?.focus(); }, []);
+  const pages: Hit[] = useMemo(() => groups.flatMap((g) => g.items.filter((i) => !i.soon).map((i) => ({ group: t('ui.sPages'), label: t(i.key), sub: g.key ? t(g.key) : undefined, href: i.href, icon: i.icon }))), [groups, t]);
+  const staff = !['STUDENT', 'PARENT'].includes(me.activeRole);
+  useEffect(() => {
+    const term = q.trim();
+    if (!staff || term.length < 2) { setRemote([]); return; }
+    setBusy(true);
+    const h = setTimeout(async () => {
+      try {
+        const r = await api<any>(`/search?q=${encodeURIComponent(term)}`);
+        const si = locale === 'si'; const d = r.data;
+        setRemote([
+          ...d.students.map((s: any) => ({ group: t('ui.sStudents'), label: (si && s.fullNameSi) || s.fullNameEn, sub: s.studentNo ?? '', href: `/admin/students?q=${encodeURIComponent(s.studentNo ?? s.fullNameEn)}`, icon: GraduationCap })),
+          ...d.classes.map((c: any) => ({ group: t('ui.sClasses'), label: (si && c.nameSi) || c.nameEn, sub: c.code, href: `/admin/classes?q=${encodeURIComponent(c.code)}`, icon: School })),
+          ...d.teachers.map((x: any) => ({ group: t('ui.sTeachers'), label: x.fullName, href: `/admin/classes`, icon: Presentation })),
+          ...d.invoices.map((x: any) => ({ group: t('ui.sInvoices'), label: x.number, sub: x.status, href: `/admin/finance?q=${encodeURIComponent(x.number)}`, icon: Receipt })),
+          ...d.courses.map((x: any) => ({ group: t('ui.sCourses'), label: (si && x.titleSi) || x.titleEn, href: `/teacher/courses`, icon: PlaySquare })),
+        ]);
+      } catch { setRemote([]); }
+      setBusy(false);
+    }, 250);
+    return () => clearTimeout(h);
+  }, [q, staff, locale, t]);
+  const term = q.trim().toLowerCase();
+  const hits = [...(term ? pages.filter((p) => p.label.toLowerCase().includes(term) || p.sub?.toLowerCase().includes(term)) : pages.slice(0, 8)), ...remote];
+  useEffect(() => { setIdx(0); }, [q, remote.length]);
+  const go = (h: Hit) => { onClose(); router.push(h.href); };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => Math.min(i + 1, hits.length - 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setIdx((i) => Math.max(i - 1, 0)); }
+    else if (e.key === 'Enter' && hits[idx]) { e.preventDefault(); go(hits[idx]); }
+    else if (e.key === 'Escape') onClose();
+  };
+  let last = '';
+  return (
+    <div className="cmdk-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="cmdk" role="dialog" aria-modal="true" aria-label={t('ui.search')}>
+        <div className="cmdk-in"><SearchIcon size={18} aria-hidden style={{ color: 'var(--muted-fg)' }} />
+          <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder={t('ui.searchPlaceholder')} aria-label={t('ui.search')}
+            role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-activedescendant={hits[idx] ? `cmdk-${idx}` : undefined} />
+          <span className="kbd">Esc</span>
+        </div>
+        <div className="cmdk-list" id="cmdk-list" role="listbox">
+          {hits.map((h, i) => {
+            const head = h.group !== last ? <div className="cmdk-sec" role="presentation">{h.group}</div> : null; last = h.group;
+            const Icon = h.icon;
+            return (<div key={`${h.group}${h.href}${i}`}>{head}
+              <button id={`cmdk-${i}`} role="option" aria-selected={i === idx} className="pop-item" data-active={i === idx} onMouseEnter={() => setIdx(i)} onClick={() => go(h)}>
+                <Icon size={16} aria-hidden style={{ color: 'var(--muted-fg)' }} /><span style={{ flex: 1, minWidth: 0 }}>{h.label}{h.sub && <small>{h.sub}</small>}</span>
+                {i === idx && <CornerDownLeft size={14} aria-hidden style={{ color: 'var(--muted-fg)' }} />}
+              </button></div>);
+          })}
+          {!hits.length && <div className="empty">{busy ? t('ui.searching') : term.length < 2 && staff ? t('ui.searchHint') : t('ui.noResults')}</div>}
+          {busy && hits.length > 0 && <div className="cmdk-sec">{t('ui.searching')}</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Notifications popover ─────────────────────────────────────────────────
+function NotificationPopover() {
+  const t = useT(); const locale = useLocale();
+  const [open, setOpen] = useState(false); const [items, setItems] = useState<any[]>([]); const [unread, setUnread] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  const load = useCallback(() => api<any[]>('/notifications?pageSize=8').then((r) => { setItems(r.data); setUnread(r.meta?.unread ?? 0); }).catch(() => {}), []);
+  useEffect(() => {
+    load();
+    const id = setInterval(() => { if (document.visibilityState === 'visible') load(); }, 60_000); // light polling
+    return () => clearInterval(id);
+  }, [load]);
+  useOutside(ref, () => setOpen(false), open);
+  const markAll = async () => { await api('/notifications/read-all', { method: 'POST' }).catch(() => {}); load(); };
+  const read = async (id: string) => { await api(`/notifications/${id}/read`, { method: 'POST' }).catch(() => {}); load(); };
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button type="button" className="icon-btn" aria-label={`${t('ui.notifications')}${unread ? ` — ${t('ui.unreadN', { n: unread })}` : ''}`} aria-expanded={open} onClick={() => { setOpen(!open); if (!open) load(); }}>
+        <Bell size={19} aria-hidden />{unread > 0 && <span className="dot">{unread > 99 ? '99+' : unread}</span>}
+      </button>
+      {open && (
+        <div className="pop" role="dialog" aria-label={t('ui.notifications')}>
+          <div className="pop-h"><span>{t('ui.notifications')}</span>{unread > 0 && <button type="button" className="linklike" style={{ fontSize: '.8rem', display: 'inline-flex', gap: 4, alignItems: 'center' }} onClick={markAll}><CheckCheck size={14} aria-hidden />{t('ui.markAll')}</button>}</div>
+          <div className="pop-list">
+            {items.length === 0 && <div className="empty"><Bell size={22} aria-hidden />{t('ui.noNotifications')}</div>}
+            {items.map((n) => (
+              <button key={n.id} type="button" className="pop-item" onClick={() => !n.readAt && read(n.id)} style={{ alignItems: 'flex-start' }}>
+                <span className="unread" style={{ marginTop: 7, visibility: n.readAt ? 'hidden' : 'visible' }} aria-hidden />
+                <span style={{ flex: 1, minWidth: 0 }}><b style={{ fontWeight: n.readAt ? 500 : 650, display: 'block' }}>{n.title}</b><small>{n.body}</small>
+                  <small>{new Date(n.createdAt).toLocaleString(locale === 'si' ? 'si-LK' : 'en-LK', { timeZone: 'Asia/Colombo', dateStyle: 'medium', timeStyle: 'short' })}</small></span>
+              </button>
+            ))}
+          </div>
+          <div style={{ borderTop: '1px solid var(--border)' }}><Link href="/notifications" className="pop-item" style={{ justifyContent: 'center', fontWeight: 600 }} onClick={() => setOpen(false)}>{t('ui.viewAll')}</Link></div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Profile menu ──────────────────────────────────────────────────────────
+function UserProfileMenu({ me }: { me: Me }) {
+  const t = useT(); const router = useRouter();
+  const [open, setOpen] = useState(false); const ref = useRef<HTMLDivElement>(null);
+  useOutside(ref, () => setOpen(false), open);
+  const roleKeys = [...new Set(me.roles.map((r) => r.role.key))];
+  async function logout() { await api('/auth/logout', { method: 'POST' }).catch(() => {}); router.replace('/login'); }
+  async function switchRole(role: string) { await api('/auth/switch-role', { method: 'POST', body: { role } }); location.href = homeFor(role); }
+  const Item = ({ href, icon: Icon, label }: { href: string; icon: LucideIcon; label: string }) => (
+    <Link href={href} className="pop-item" role="menuitem" onClick={() => setOpen(false)}><Icon size={16} aria-hidden />{label}</Link>);
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button type="button" className="menu-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} aria-label={t('ui.account')}>
+        <span className="avatar" aria-hidden>{initials(me.displayName)}</span>
+        <span className="who"><b>{me.displayName}</b><small>{roleLabel(me.activeRole)}</small></span>
+        <ChevronDown size={15} aria-hidden style={{ color: 'var(--muted-fg)' }} />
+      </button>
+      {open && (
+        <div className="pop" role="menu" style={{ width: 260 }}>
+          <div className="pop-h" style={{ display: 'block' }}><b style={{ display: 'block' }}>{me.displayName}</b><small className="muted" style={{ fontWeight: 500 }}>{roleLabel(me.activeRole)}</small></div>
+          <div style={{ padding: '.25rem 0' }}>
+            <Item href="/settings/profile" icon={UserRound} label={t('ui.profile')} />
+            <Item href="/settings" icon={Settings} label={t('ui.s.title')} />
+            <Item href="/settings/appearance" icon={Palette} label={t('ui.appearance')} />
+            <Item href="/settings/security" icon={KeyRound} label={t('ui.changePassword')} />
+            <Item href="/settings/security" icon={MonitorSmartphone} label={t('ui.sessions')} />
+            {roleKeys.length > 1 && (<><div className="pop-sep" />
+              <div className="cmdk-sec" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><ArrowLeftRight size={13} aria-hidden />{t('ui.switchRole')}</div>
+              {roleKeys.map((k) => <button key={k} type="button" role="menuitemradio" aria-checked={k === me.activeRole} className="pop-item" onClick={() => switchRole(k)} disabled={k === me.activeRole}>
+                <span className="unread" style={{ visibility: k === me.activeRole ? 'visible' : 'hidden' }} aria-hidden />{roleLabel(k)}</button>)}</>)}
+            <div className="pop-sep" />
+            <button type="button" role="menuitem" className="pop-item" onClick={logout} style={{ color: 'var(--danger)' }}><LogOut size={16} aria-hidden />{t('ui.signOut')}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ThemeToggle() {
+  const t = useT(); const { prefs, update } = usePrefs();
+  const dark = prefs.theme === 'dark' || prefs.theme === 'midnight';
+  return <button type="button" className="icon-btn" onClick={() => update({ theme: dark ? 'light' : 'dark' })} aria-label={dark ? t('ui.themeToLight') : t('ui.themeToDark')} title={dark ? t('ui.themeToLight') : t('ui.themeToDark')}>{dark ? <Sun size={19} aria-hidden /> : <Moon size={19} aria-hidden />}</button>;
+}
+function LanguageSwitcher() {
+  const locale = useLocale(); const other = locale === 'si' ? 'en' : 'si';
+  return <button type="button" className="icon-btn" style={{ width: 'auto', padding: '0 .6rem', fontWeight: 650, fontSize: '.85rem' }} lang={other} onClick={() => setLocale(other)} aria-label={other === 'en' ? 'Switch to English' : 'සිංහලට මාරු වන්න'}>{other === 'en' ? 'EN' : 'සිං'}</button>;
+}
+
+function Breadcrumbs({ groups, path, title }: { groups: NavGroup[]; path: string; title: string }) {
+  const t = useT(); const cur = activeItem(groups, path);
+  const crumbs: { label: string; href?: string }[] = [];
+  if (cur?.g.key) crumbs.push({ label: t(cur.g.key) });
+  if (cur && cur.i.href !== path) crumbs.push({ label: t(cur.i.key), href: cur.i.href });
+  crumbs.push({ label: title });
+  return (
+    <nav className="crumbs" aria-label={t('ui.breadcrumbs')}>
+      {crumbs.map((c, i) => (
+        <span key={i} style={{ display: 'contents' }}>
+          {i > 0 && <ChevronRight size={14} aria-hidden />}
+          {i === crumbs.length - 1 ? <span aria-current="page">{c.label}</span> : c.href ? <Link href={c.href}>{c.label}</Link> : <span>{c.label}</span>}
+        </span>
+      ))}
+    </nav>
+  );
+}
+
+// ── Shell ─────────────────────────────────────────────────────────────────
+export function PortalShell({ title, subtitle, actions, children, roles }: { title: string; subtitle?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; roles?: string[] }) {
   const t = useT(); const router = useRouter(); const path = usePathname();
+  const { prefs, syncFromAccount } = usePrefs();
   const [me, setMe] = useState<Me | null>(null);
+  const [drawer, setDrawer] = useState(false); const [palette, setPalette] = useState(false);
   useEffect(() => {
     api<Me>('/auth/me').then((r) => {
       if (roles && !roles.includes(r.data.activeRole)) router.replace(homeFor(r.data.activeRole)); else setMe(r.data);
     }).catch(() => router.replace(`/login?next=${encodeURIComponent(path)}`));
   }, [path, roles, router]);
-  if (!me) return <main id="main" style={{ padding: '2rem' }} aria-busy="true"><p className="muted">{t('web.loading')}</p></main>;
-  const items = navFor(me.activeRole).filter((i) => !i.perm || me.permissions.includes(i.perm));
-  const roleKeys = [...new Set(me.roles.map((r) => r.role.key))];
-  async function logout() { await api('/auth/logout', { method: 'POST' }).catch(() => {}); router.replace('/login'); }
-  async function switchRole(role: string) { await api('/auth/switch-role', { method: 'POST', body: { role } }); location.href = homeFor(role); }
+  // Pull account preferences once per session so other devices' changes apply here.
+  useEffect(() => { if (me && !sessionStorage.getItem('skh_prefs_synced')) { sessionStorage.setItem('skh_prefs_synced', '1'); syncFromAccount(); } }, [me, syncFromAccount]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((p) => !p); } };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }, []);
+  useEffect(() => { setDrawer(false); }, [path]);
+  const groups = useMemo(() => (me ? navGroupsFor(me) : []), [me]);
+  if (!me) return (
+    <div className="app" data-collapsed={prefs.sidebarCollapsed}><aside className="sb" aria-hidden /><main id="main" className="content" aria-busy="true">
+      <div className="skel" style={{ height: 28, width: 220, marginBottom: 16 }} /><div className="kpis">{[0, 1, 2, 3].map((i) => <div key={i} className="skel" style={{ height: 96 }} />)}</div></main></div>);
   return (
     <MeCtx.Provider value={me}>
-      <div className="portal">
-        <aside aria-label={t('web.menu')}>
-          <Link href="/" className="side-brand" style={{ marginBottom: '.75rem' }}><Image src="/brand/logo.png" alt="Sipsara Knowledge Hub" width={120} height={80} style={{ background: '#fff', borderRadius: 12, padding: 6 }} /></Link>
-          {items.map((i) => i.soon
-            ? <span key={i.href} className="side-extra" title={t('web.comingSoon')} aria-disabled="true" style={{ padding: '.7rem .9rem', opacity: .55, display: 'flex', gap: '.7rem', minHeight: 48, alignItems: 'center' }}><span aria-hidden>{i.icon}</span>{t(i.key)}</span>
-            : <Link key={i.href} href={i.href} aria-current={path === i.href ? 'page' : undefined}><span aria-hidden>{i.icon}</span>{t(i.key)}</Link>)}
-          <div className="side-extra" style={{ marginTop: 'auto', display: 'grid', gap: '.5rem' }}>
-            {roleKeys.length > 1 && (
-              <label style={{ color: '#E8E0FA', fontSize: '.85rem' }}>{t('web.switchRole')}
-                <select value={me.activeRole} onChange={(e) => switchRole(e.target.value)} style={{ marginTop: '.3rem' }}>{roleKeys.map((k) => <option key={k} value={k}>{k.replace(/_/g, ' ')}</option>)}</select>
-              </label>
-            )}
-            <LangSwitch className="btn btn-gold btn-sm" />
-            <button className="btn btn-ghost btn-sm" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.6)' }} onClick={logout}>{t('nav.logout')}</button>
-          </div>
-        </aside>
-        <main id="main">
-          <div className="top"><h1>{title}</h1><span className="muted">{me.displayName}</span>
-            <span style={{ marginLeft: 'auto' }} className="row"><span className="hide-desktop"><LangSwitch /></span><button className="btn btn-ghost btn-sm hide-desktop" onClick={logout}>{t('nav.logout')}</button></span>
-          </div>
-          {children}
-        </main>
+      <div className="app" data-collapsed={prefs.sidebarCollapsed} data-drawer={drawer}>
+        <AdminSidebar me={me} groups={groups} path={path} onNavigate={() => setDrawer(false)} />
+        <div className="scrim" onClick={() => setDrawer(false)} aria-hidden />
+        <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <header className="hd">
+            <button type="button" className="icon-btn drawer-btn" onClick={() => setDrawer(!drawer)} aria-label={drawer ? t('ui.closeMenu') : t('ui.openMenu')} aria-expanded={drawer}>{drawer ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}</button>
+            <Breadcrumbs groups={groups} path={path} title={title} />
+            <button type="button" className="search-trigger" onClick={() => setPalette(true)} aria-label={t('ui.search')} aria-keyshortcuts="Control+K Meta+K">
+              <SearchIcon size={16} aria-hidden /><span className="st-label">{t('ui.search')}…</span><kbd>Ctrl K</kbd>
+            </button>
+            <LanguageSwitcher />
+            <ThemeToggle />
+            <NotificationPopover />
+            <UserProfileMenu me={me} />
+          </header>
+          <main id="main" className="content">
+            <div className="page-head"><div><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>{actions && <div className="actions">{actions}</div>}</div>
+            {children}
+          </main>
+        </div>
+        {palette && <CommandPalette me={me} groups={groups} onClose={() => setPalette(false)} />}
       </div>
     </MeCtx.Provider>
   );

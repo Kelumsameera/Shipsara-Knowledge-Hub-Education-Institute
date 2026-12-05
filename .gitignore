@@ -12,3 +12,4 @@ scripts/devdb/data
 *.tsbuildinfo
 storage/
 .next-prod/
+.next-build/
