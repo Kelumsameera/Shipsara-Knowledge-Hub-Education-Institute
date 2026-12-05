@@ -54,7 +54,7 @@ export const en = {
     CHECKED_OUT: 'Checked out', EARLY_DEPARTURE: 'Left early', MISSING_CHECKOUT: 'No check-out',
     PENDING_VERIFICATION: 'Waiting for check', CORRECTED: 'Corrected',
   },
-  auth: {
+  auth: { subtitle: 'Access your classes, courses and learning resources', regSubtitle: 'Register a student with Sipsara Knowledge Hub', haveAccount: 'Already have an account?', 
     title: 'Log in to your account', identifier: 'Email, phone number or student ID', password: 'Password',
     mfaCode: '6-digit code', forgot: 'Forgot password?', invalid: 'The details you entered are not correct.',
     locked: 'Too many tries. Please wait a few minutes and try again.', suspended: 'This account is suspended. Please contact the institute.',
@@ -85,6 +85,8 @@ export const en = {
     REGISTRATION_APPROVED: 'Welcome! {{studentName}} is now registered. Student ID: {{studentNo}}.',
     PAYMENT_RECEIVED: 'Payment of {{amount}} received for {{studentName}}. Receipt: {{receiptNo}}.',
     CLASS_CANCELLED: '{{className}} class on {{date}} has been cancelled.',
+    ASSIGNMENT_NEW: 'New assignment in {{className}}: {{title}}. Due {{dueAt}}.',
+    ASSIGNMENT_MARKED: 'Your assignment "{{title}}" has been marked.',
     RESULTS_PUBLISHED: 'Results for {{examName}} are now available.',
     ATTENDANCE_ABSENT: '{{studentName}} was marked absent from {{className}} class today ({{date}}). Please contact the institute if this is wrong. – Sipsara Knowledge Hub',
     ENROLLMENT_CONFIRMED: '{{studentName}} is now enrolled in {{className}}. – Sipsara Knowledge Hub',
@@ -98,7 +100,7 @@ export const en = {
     ATTENDANCE_CHECK_IN: 'Arrived at class', ATTENDANCE_CHECK_OUT: 'Left class', ATTENDANCE_ABSENT: 'Absent today',
     ENROLLMENT_CONFIRMED: 'Enrolment confirmed', CLASS_REMINDER: 'Class starting soon', CLASS_CANCELLED: 'Class cancelled',
     CLASS_RESCHEDULED: 'Class rescheduled', REGISTRATION_APPROVED: 'Registration approved', PAYMENT_RECEIVED: 'Payment received',
-    RESULTS_PUBLISHED: 'Results published', INVITE_STUDENT: 'Set up your account', INVITE_PARENT: 'Set up your parent account',
+    ASSIGNMENT_NEW: 'New assignment', ASSIGNMENT_MARKED: 'Assignment marked', RESULTS_PUBLISHED: 'Results published', INVITE_STUDENT: 'Set up your account', INVITE_PARENT: 'Set up your parent account',
     PASSWORD_RESET: 'Password reset',
   },
   fin: {

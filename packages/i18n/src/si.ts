@@ -59,7 +59,7 @@ export const si: DeepString<typeof en> = {
     CHECKED_IN: 'පැමිණීම සටහන් විය', CHECKED_OUT: 'පිටවීම සටහන් විය', EARLY_DEPARTURE: 'කලින් පිටව ගියා',
     MISSING_CHECKOUT: 'පිටවීම සටහන් නැත', PENDING_VERIFICATION: 'පරීක්ෂාවට ඇත', CORRECTED: 'නිවැරදි කරන ලදී',
   },
-  auth: {
+  auth: { subtitle: 'ඔබගේ පන්ති, පාඨමාලා සහ ඉගෙනුම් සම්පත් වෙත පිවිසෙන්න', regSubtitle: 'සිප්සරා Knowledge Hub වෙත සිසුවෙකු ලියාපදිංචි කරන්න', haveAccount: 'දැනටමත් ගිණුමක් තිබේද?', 
     title: 'ඔබගේ ගිණුමට ඇතුල් වන්න', identifier: 'ඊමේල්, දුරකථන අංකය හෝ සිසු අංකය', password: 'මුරපදය',
     mfaCode: 'ඉලක්කම් 6ක කේතය', forgot: 'මුරපදය අමතකද?', invalid: 'ඔබ ඇතුළත් කළ තොරතුරු නිවැරදි නැත.',
     locked: 'උත්සාහයන් වැඩියි. මිනිත්තු කිහිපයකට පසු නැවත උත්සාහ කරන්න.', suspended: 'මෙම ගිණුම අත්හිටුවා ඇත. කරුණාකර ආයතනය අමතන්න.',
@@ -90,6 +90,8 @@ export const si: DeepString<typeof en> = {
     REGISTRATION_APPROVED: 'සාදරයෙන් පිළිගනිමු! {{studentName}} ලියාපදිංචි විය. සිසු අංකය: {{studentNo}}.',
     PAYMENT_RECEIVED: '{{studentName}} සඳහා {{amount}} ක ගෙවීම ලැබුණි. රිසිට්පත: {{receiptNo}}.',
     CLASS_CANCELLED: '{{date}} දින {{className}} පන්තිය අවලංගු කර ඇත.',
+    ASSIGNMENT_NEW: '{{className}} සඳහා නව පැවරුමක්: {{title}}. භාර දිය යුතු දිනය {{dueAt}}.',
+    ASSIGNMENT_MARKED: 'ඔබගේ "{{title}}" පැවරුම ලකුණු කර ඇත.',
     RESULTS_PUBLISHED: '{{examName}} ප්‍රතිඵල දැන් බලන්න පුළුවන්.',
     ATTENDANCE_ABSENT: 'ඔබගේ දරුවා {{studentName}} අද ({{date}}) {{className}} පන්තියට නොපැමිණි බව සටහන් වී ඇත. මෙය වැරදි නම් කරුණාකර ආයතනය අමතන්න. – Sipsara Knowledge Hub',
     ENROLLMENT_CONFIRMED: '{{studentName}} දැන් {{className}} පන්තියට ලියාපදිංචියි. – Sipsara Knowledge Hub',
@@ -103,7 +105,7 @@ export const si: DeepString<typeof en> = {
     ATTENDANCE_CHECK_IN: 'පන්තියට පැමිණියා', ATTENDANCE_CHECK_OUT: 'පන්තියෙන් පිටවුණා', ATTENDANCE_ABSENT: 'අද නොපැමිණියා',
     ENROLLMENT_CONFIRMED: 'ලියාපදිංචිය තහවුරුයි', CLASS_REMINDER: 'පන්තිය ඉක්මනින් ආරම්භ වේ', CLASS_CANCELLED: 'පන්තිය අවලංගුයි',
     CLASS_RESCHEDULED: 'පන්තියේ වේලාව වෙනස් විය', REGISTRATION_APPROVED: 'ලියාපදිංචිය අනුමතයි', PAYMENT_RECEIVED: 'ගෙවීම ලැබුණි',
-    RESULTS_PUBLISHED: 'ප්‍රතිඵල නිකුත් විය', INVITE_STUDENT: 'ඔබගේ ගිණුම සකසන්න', INVITE_PARENT: 'දෙමාපිය ගිණුම සකසන්න',
+    ASSIGNMENT_NEW: 'නව පැවරුමක්', ASSIGNMENT_MARKED: 'පැවරුම ලකුණු කළා', RESULTS_PUBLISHED: 'ප්‍රතිඵල නිකුත් විය', INVITE_STUDENT: 'ඔබගේ ගිණුම සකසන්න', INVITE_PARENT: 'දෙමාපිය ගිණුම සකසන්න',
     PASSWORD_RESET: 'මුරපදය වෙනස් කිරීම',
   },
   fin: {

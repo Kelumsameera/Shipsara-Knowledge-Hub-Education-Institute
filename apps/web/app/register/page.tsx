@@ -5,8 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { normalizeLkPhone } from '@skh/validation';
 import { useLocale, useT } from '@/lib/i18n';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { Field } from '@/components/Forms';
-import { LangSwitch } from '@/components/LangSwitch';
+import { Field, AuthShell } from '@/components/Forms';
 import { money } from '@/lib/format';
 
 type Form = { branchId: string; fullNameEn: string; fullNameSi: string; dateOfBirth: string; school: string; gradeId: string; medium: string;
@@ -64,21 +63,17 @@ function Register() {
   const visible = classes.filter((c) => (!f.gradeId || !c.grade || c.grade.id === f.gradeId));
 
   return (
-    <main id="main" style={{ background: 'var(--lavender)', minHeight: '100vh', padding: '1.5rem 0' }}>
-      <div className="wrap" style={{ maxWidth: 680 }}>
-        <div className="row" style={{ justifyContent: 'space-between', marginBottom: '1rem' }}><Link href="/">← Sipsara Knowledge Hub</Link><LangSwitch /></div>
-        <div className="panel" style={{ padding: '1.75rem' }}>
-          <h1>{t('web.regTitle')}</h1>
+    <AuthShell title={t('web.regTitle')} subtitle={t('auth.regSubtitle')} wide>
           {done ? (<div role="status"><div className="alert alert-ok">✓ {t('web.regDone')}</div><p>{t('web.regDoneText')}</p><Link className="btn btn-primary" href="/">{t('nav.home')}</Link></div>) : (<>
-            <ol className="row" aria-label="Steps" style={{ listStyle: 'none', padding: 0, marginBottom: '1.5rem' }}>
+            <ol className="row reg-steps" aria-label="Steps" style={{ listStyle: 'none', padding: 0, marginBottom: '1rem' }}>
               {steps.map((s, i) => <li key={s} className={i === step ? 'chip' : 'chip'} aria-current={i === step ? 'step' : undefined} style={i === step ? { background: 'var(--purple)', color: '#fff' } : i < step ? { background: 'var(--ok-bg)', color: 'var(--ok)' } : {}}>{i < step ? '✓' : i + 1}. {s}</li>)}
             </ol>
             {err && <div className="alert alert-bad" role="alert">{err}</div>}
 
-            {step === 0 && (<>
-              <Field label={t('web.fullNameEn')} value={f.fullNameEn} onChange={set('fullNameEn')} error={errors.fullNameEn} autoComplete="name" required />
+            {step === 0 && (<div className="reg-grid">
+              <Field label={t('web.fullNameEn')} value={f.fullNameEn} onChange={set('fullNameEn')} icon="user" error={errors.fullNameEn} autoComplete="name" required />
               <Field label={`${t('web.fullNameSi')} (${t('web.optional')})`} value={f.fullNameSi} onChange={set('fullNameSi')} lang="si" />
-              <Field label={t('web.dob')} type="date" value={f.dateOfBirth} onChange={set('dateOfBirth')} error={errors.dateOfBirth} required />
+              <Field label={t('web.dob')} type="date" icon="calendar" value={f.dateOfBirth} onChange={set('dateOfBirth')} error={errors.dateOfBirth} required />
               <Field label={`${t('web.school')} (${t('web.optional')})`} value={f.school} onChange={set('school')} />
               <div className="field"><label htmlFor="grade">{t('web.grade')}</label>
                 <select id="grade" value={f.gradeId} onChange={set('gradeId')}><option value="">—</option>{cat?.grades.map((g: any) => <option key={g.id} value={g.id}>{si ? g.nameSi : g.nameEn}</option>)}</select></div>
@@ -87,15 +82,15 @@ function Register() {
                 {errors.branchId && <div className="error">{errors.branchId}</div>}</div>
               <div className="field"><label htmlFor="medium">{t('web.medium')}</label>
                 <select id="medium" value={f.medium} onChange={set('medium')}><option value="SINHALA">සිංහල</option><option value="ENGLISH">English</option><option value="TAMIL">தமிழ்</option></select></div>
-            </>)}
+            </div>)}
 
-            {step === 1 && (<>
-              <Field label={t('web.fullNameEn')} value={f.gName} onChange={set('gName')} error={errors.gName} autoComplete="name" />
-              <Field label={t('web.phone')} type="tel" inputMode="tel" value={f.gPhone} onChange={set('gPhone')} error={errors.gPhone} hint="071 234 5678" autoComplete="tel" />
-              <Field label={t('web.email')} type="email" value={f.gEmail} onChange={set('gEmail')} autoComplete="email" />
+            {step === 1 && (<div className="reg-grid">
+              <Field label={t('web.fullNameEn')} value={f.gName} icon="user" onChange={set('gName')} error={errors.gName} autoComplete="name" />
+              <Field label={t('web.phone')} type="tel" icon="phone" inputMode="tel" value={f.gPhone} onChange={set('gPhone')} error={errors.gPhone} hint="071 234 5678" autoComplete="tel" />
+              <Field label={t('web.email')} type="email" icon="mail" value={f.gEmail} onChange={set('gEmail')} autoComplete="email" />
               <div className="field"><label htmlFor="rel">{t('web.relation')}</label>
                 <select id="rel" value={f.gRelation} onChange={set('gRelation')}>{['MOTHER', 'FATHER', 'GUARDIAN', 'OTHER'].map((r) => <option key={r} value={r}>{t(`web.${r.toLowerCase()}`)}</option>)}</select></div>
-            </>)}
+            </div>)}
 
             {step === 2 && (
               <fieldset style={{ border: 0, padding: 0 }}>
@@ -129,9 +124,8 @@ function Register() {
                 : <button type="button" className="btn btn-gold" onClick={submit} disabled={busy}>{busy ? t('web.sending') : t('actions.submit')}</button>}
             </div>
           </>)}
-        </div>
-      </div>
-    </main>
+          <p style={{ textAlign: 'center', marginTop: '1rem' }}>{t('auth.haveAccount')} <Link href="/login">{t('nav.login')}</Link></p>
+    </AuthShell>
   );
 }
 export default function Page() { return <Suspense><Register /></Suspense>; }

@@ -22,16 +22,15 @@ function Login() {
     }
   }
   return (
-    <AuthCard title={t('auth.title')}>
+    <AuthCard title={t('auth.title')} subtitle={t('auth.subtitle')}>
       <form onSubmit={submit} noValidate>
         {err && <div className="alert alert-bad" role="alert">{err}</div>}
-        <Field label={t('auth.identifier')} value={identifier} onChange={(e) => setId(e.target.value)} autoComplete="username" required inputMode="email" />
+        <Field label={t('auth.identifier')} value={identifier} onChange={(e) => setId(e.target.value)} icon="user" autoComplete="username" required inputMode="email" />
         <PasswordInput label={t('auth.password')} value={password} onChange={setPw} />
         {needMfa && <Field label={t('auth.mfaCode')} value={mfaCode} onChange={(e) => setMfa(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={6} />}
         <button className="btn btn-primary" style={{ width: '100%' }} disabled={busy || !identifier || !password}>{busy ? t('web.loading') : t('nav.login')}</button>
       </form>
-      <p style={{ marginTop: '1rem' }}><Link href="/forgot-password">{t('auth.forgot')}</Link></p>
-      <p><Link href="/register">{t('web.registerNow')}</Link></p>
+      <div className="auth-links"><Link href="/forgot-password">{t('auth.forgot')}</Link><Link href="/register">{t('web.registerNow')}</Link></div>
     </AuthCard>
   );
 }

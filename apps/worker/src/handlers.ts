@@ -113,6 +113,28 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
     }
   },
 
+  /** Tell assigned students (in-app/push) about a new assignment. */
+  'assignment.created': async (tx, p) => {
+    const a = await tx.assignment.findUnique({ where: { id: String(p.assignmentId) }, include: { class: true } });
+    if (!a) return;
+    const studs = await tx.enrollment.findMany({ where: { classId: a.classId, status: 'ACTIVE', ...(a.studentIds.length ? { studentId: { in: a.studentIds } } : {}) }, include: { student: true } });
+    for (const e of studs) {
+      if (!e.student.userId) continue;
+      const u = await tx.user.findUnique({ where: { id: e.student.userId } }); if (!u) continue;
+      const si = u.locale === 'si';
+      const due = a.dueAt.toLocaleString(si ? 'si-LK' : 'en-LK', { timeZone: 'Asia/Colombo', dateStyle: 'medium', timeStyle: 'short' });
+      await notify(tx, { userId: u.id, event: 'ASSIGNMENT_NEW', dedupeKey: `assignment.new:${a.id}:${u.id}`, vars: { title: si ? a.titleSi ?? a.titleEn : a.titleEn, className: si ? a.class.nameSi ?? a.class.nameEn : a.class.nameEn, dueAt: due }, channels: await pushTargets(tx, u.id) });
+    }
+  },
+
+  /** Marks published: notify the student and guardians allowed to see results. */
+  'assignment.marked': async (tx, p) => {
+    const student = await tx.student.findUniqueOrThrow({ where: { id: String(p.studentId) } });
+    const recipients = (await guardiansOf(tx, String(p.studentId))).filter((g) => g.canViewResults && !g.restricted).map((g) => ({ id: g.guardian.user!.id, locale: g.guardian.user!.locale as Locale }));
+    if (student.userId) { const su = await tx.user.findUnique({ where: { id: student.userId } }); if (su) recipients.push({ id: su.id, locale: su.locale as Locale }); }
+    for (const r of recipients) await notify(tx, { userId: r.id, event: 'ASSIGNMENT_MARKED', dedupeKey: `assignment.marked:${p.assignmentId}:${p.studentId}:${r.id}`, vars: { title: r.locale === 'si' ? String(p.titleSi) : String(p.title) }, channels: await pushTargets(tx, r.id) });
+  },
+
   /** Invitation delivery for newly approved students and their guardians. */
   'student.approved': async (tx, p) => {
     const student = await tx.student.findUniqueOrThrow({ where: { id: p.studentId }, include: { guardians: { include: { guardian: true } } } });

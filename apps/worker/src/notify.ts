@@ -18,6 +18,8 @@ export const CATEGORY: Record<string, { category: string; urgent: boolean }> = {
   PASSWORD_RESET: { category: 'ACCOUNT', urgent: true },
   PAYMENT_RECEIVED: { category: 'FINANCE', urgent: false },
   RESULTS_PUBLISHED: { category: 'ACADEMIC', urgent: false },
+  ASSIGNMENT_NEW: { category: 'ACADEMIC', urgent: false },
+  ASSIGNMENT_MARKED: { category: 'ACADEMIC', urgent: false },
 };
 /** Account/security messages cannot be switched off by preferences. */
 const MANDATORY = new Set(['ACCOUNT']);

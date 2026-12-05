@@ -23,13 +23,14 @@ import { ZoomService } from './modules/zoom/zoom.service';
 import { ExamsController } from './modules/exams/exams.controller';
 import { ExamsService } from './modules/exams/exams.service';
 import { HealthController } from './modules/health/health.controller';
+import { AssignmentsController } from './modules/assignments/assignments.controller';
 
 @Module({
   imports: [
     JwtModule.register({ global: true, secret: process.env.JWT_SECRET, signOptions: { issuer: 'skh-api', audience: 'skh' }, verifyOptions: { issuer: 'skh-api', audience: 'skh' } }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
   ],
-  controllers: [HealthController, AuthController, StudentsController, AttendanceController, NotificationsController, ReferenceController, ClassesController, PublicController, MeController, AdminController, FinanceController, LmsController, ZoomController, ExamsController],
+  controllers: [HealthController, AuthController, StudentsController, AttendanceController, NotificationsController, ReferenceController, ClassesController, PublicController, MeController, AdminController, FinanceController, LmsController, ZoomController, ExamsController, AssignmentsController],
   providers: [
     PrismaService, AccessService, AuthService, StudentsService, AttendanceService, ClassesService, FinanceService, ZoomService, ExamsService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
