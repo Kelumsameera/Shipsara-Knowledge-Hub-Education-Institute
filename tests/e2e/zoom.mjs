@@ -1,5 +1,6 @@
 // Online classes / Zoom E2E (DEV adapter — no Zoom credentials; webhook signed with the LOCAL test secret).
 import { createHmac } from 'node:crypto';
+import { createTeacher } from './_fixtures.mjs';
 const API = process.env.API ?? 'http://localhost:4000/api/v1';
 const SECRET = process.env.ZOOM_WEBHOOK_SECRET ?? 'local-zoom-webhook-test-secret';
 let pass = 0, fail = 0;
@@ -11,15 +12,14 @@ async function call(method, path, token, body) {
 }
 const login = async (id) => (await call('POST', '/auth/login', null, { identifier: id, password: 'Shipsara@2026' })).body?.data?.accessToken;
 for (let i = 0; i < 30; i++) { try { if ((await fetch(API + '/health/live')).ok) break; } catch {} await new Promise((r) => setTimeout(r, 1000)); }
-const [admin, teacher, student, parent, reception] = await Promise.all(['admin@dev.skh.local', 'teacher@dev.skh.local', 'SKH-2026-000001', 'parent@dev.skh.local', 'reception@dev.skh.local'].map(login));
+const [admin, student, parent, reception] = await Promise.all(['admin@dev.skh.local', 'SKH-2026-000001', 'parent@dev.skh.local', 'reception@dev.skh.local'].map(login));
 const sid = (await call('GET', '/students?q=SKH-2026-000001', admin)).body.data[0].id;
 const branchId = (await call('GET', '/academics/branches', admin)).body.data.find((b) => b.code === 'MAIN').id;
 const subjectId = (await call('GET', '/academics/subjects', admin)).body.data[0].id;
-const tId = (await call('GET', '/teachers', admin)).body.data.find((t) => t.fullName === 'Sample Teacher').id;
 const tag = Date.now().toString(36).toUpperCase().slice(-5);
+// Test-owned teacher (real invitation flow) so the schedule-clash rule never meets the seeded timetable.
+const T = await createTeacher(call, admin, tag); const tId = T.id, teacher = T.token;
 
-// Isolation: cancel leftover sessions from earlier runs of this test so the shared sample teacher has no clashes.
-for (const x of (await call('GET', '/zoom/meetings', admin)).body.data) if (/^Online Maths [A-Z0-9]{5}$/.test(x.class.nameEn) && ['SCHEDULED', 'READY', 'LIVE'].includes(x.status)) await call('POST', `/sessions/${x.id}/cancel`, admin, { reason: 'E2E cleanup' });
 // Colombo local clock (UTC+05:30, no DST)
 const col = (d) => new Date(d.getTime() + 330 * 60_000).toISOString();
 const at = (minFromNow) => { const s = col(new Date(Date.now() + minFromNow * 60_000)); return { date: s.slice(0, 10), time: s.slice(11, 16) }; };
@@ -42,7 +42,7 @@ check('health reports DEV mode honestly', health.body.data.mode === 'DEV' && hea
 
 const mine = await call('GET', '/me/online-classes', student);
 const today = mine.body.data.today.find((x) => x.id === S1);
-check('student sees today\'s class with join allowed', !!today && today.canJoin === true && today.isDev === true && today.teacher?.fullName === 'Sample Teacher', JSON.stringify(mine.body));
+check('student sees today\'s class with join allowed', !!today && today.canJoin === true && today.isDev === true && today.teacher?.fullName === T.name, JSON.stringify(mine.body));
 check('dashboard list has no join URLs', !JSON.stringify(mine.body).includes('invalid/j/'));
 check('upcoming class listed', mine.body.data.upcoming.some((x) => x.id === S2 && x.blockedReason === 'TOO_EARLY'));
 const join = await call('GET', `/sessions/${S1}/join`, student);

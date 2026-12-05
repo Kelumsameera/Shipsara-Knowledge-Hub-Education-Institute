@@ -1,8 +1,9 @@
 // Workflow A + B with notifications: approval → invitation → parent account → enrolment → check-in/out → parent alerts.
 // Requires running API and worker; WORKER_LOG points at the worker's stdout (dev adapters print messages there).
 import { readFileSync } from 'fs';
+import { workerLog, colomboAt } from './_fixtures.mjs';
 const API = process.env.API ?? 'http://localhost:4000/api/v1';
-const LOG = process.env.WORKER_LOG;
+const LOG = workerLog();
 let pass = 0, fail = 0;
 const check = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${n} ${c ? '' : x}`); };
 async function call(method, path, token, body) {
@@ -15,9 +16,17 @@ const login = async (id, pw = 'Shipsara@2026') => (await call('POST', '/auth/log
 async function waitFor(fn, ms = 20000) { const end = Date.now() + ms; while (Date.now() < end) { const v = await fn(); if (v) return v; await sleep(500); } return null; }
 
 const admin = await login('admin@dev.skh.local'), scanner = await login('scanner@dev.skh.local');
-const sessions = (await call('GET', '/attendance/sessions/active', scanner)).body.data;
-const session = sessions[0];
 const branchId = (await call('GET', '/students?pageSize=1', admin)).body.data[0].branchId;
+// Test-owned class + session running right now (no teacher, so no clash with the seeded timetable).
+const tag = Date.now().toString(36).toUpperCase().slice(-5);
+const subjectId = (await call('GET', '/academics/subjects', admin)).body.data[0].id;
+const ncls = await call('POST', '/classes', admin, { code: `NT-${tag}`, nameEn: `Notify Class ${tag}`, nameSi: 'දැනුම්දීම් පන්තිය', branchId, subjectId, capacity: 30, monthlyFee: 0, mode: 'PHYSICAL' });
+if (ncls.status !== 201) { console.error('class create failed', JSON.stringify(ncls.body)); process.exit(1); }
+const st = colomboAt(-40); let en = colomboAt(80); if (en.date !== st.date) en = { date: st.date, time: '23:59' };
+const nses = await call('POST', `/classes/${ncls.body.data.id}/sessions`, admin, { date: st.date, startTime: st.time, endTime: en.time });
+if (nses.status !== 201) { console.error('session create failed', JSON.stringify(nses.body)); process.exit(1); }
+const session = (await call('GET', '/attendance/sessions/active', scanner)).body.data.find((x) => x.id === nses.body.data.id);
+if (!session) { console.error('test session not reported active'); process.exit(1); }
 const phoneLocal = `07${Math.floor(10000000 + Math.random() * 89999999)}`;
 const phone = '+94' + phoneLocal.slice(1);
 

@@ -13,3 +13,4 @@ scripts/devdb/data
 storage/
 .next-prod/
 .next-build/
+.vscode/
