@@ -107,3 +107,4 @@ export function formatSequence(format: string, year: number, seq: number): strin
     .replace('{YYYY}', String(year))
     .replace(/\{SEQ(\d+)\}/, (_, n) => String(seq).padStart(Number(n), '0'));
 }
+export * from './timetable';

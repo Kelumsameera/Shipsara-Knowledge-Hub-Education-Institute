@@ -11,6 +11,9 @@ import { StudentsService } from './modules/students/students.service';
 import { NotificationsController } from './modules/notifications/notifications.controller';
 import { AttendanceController } from './modules/attendance/attendance.controller';
 import { AttendanceService } from './modules/attendance/attendance.service';
+import { ClassesController } from './modules/academics/classes.controller';
+import { ClassesService } from './modules/academics/classes.service';
+import { ReferenceController } from './modules/academics/reference.controller';
 import { HealthController } from './modules/health/health.controller';
 
 @Module({
@@ -18,9 +21,9 @@ import { HealthController } from './modules/health/health.controller';
     JwtModule.register({ global: true, secret: process.env.JWT_SECRET, signOptions: { issuer: 'skh-api', audience: 'skh' }, verifyOptions: { issuer: 'skh-api', audience: 'skh' } }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
   ],
-  controllers: [HealthController, AuthController, StudentsController, AttendanceController, NotificationsController],
+  controllers: [HealthController, AuthController, StudentsController, AttendanceController, NotificationsController, ReferenceController, ClassesController],
   providers: [
-    PrismaService, AccessService, AuthService, StudentsService, AttendanceService,
+    PrismaService, AccessService, AuthService, StudentsService, AttendanceService, ClassesService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

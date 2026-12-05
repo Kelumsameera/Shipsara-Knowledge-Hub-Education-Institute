@@ -9,6 +9,7 @@
 import { PrismaClient, Prisma } from '@skh/database';
 import { handlers, SECRET_FIELDS } from './handlers';
 import { buildAdapters, PermanentError } from './adapters';
+import { occurrences, colomboDate } from '@skh/config';
 
 const db = new PrismaClient();
 const adapters = buildAdapters();
@@ -91,6 +92,25 @@ async function scheduleReminders() {
   }
 }
 
+/** Keep 21 days of sessions generated for every active class (idempotent via unique scheduleId+startsAt). */
+let lastGeneration = 0;
+async function generateSessions() {
+  if (Date.now() - lastGeneration < 3600_000) return;
+  lastGeneration = Date.now();
+  const from = colomboDate(new Date()), to = colomboDate(new Date(Date.now() + 21 * 86_400_000));
+  const classes = await db.class.findMany({ where: { isActive: true }, include: { schedules: true } });
+  let created = 0;
+  for (const c of classes) {
+    const hol = await db.holiday.findMany({ where: { date: { gte: new Date(from), lte: new Date(to) }, OR: [{ branchId: null }, { branchId: c.branchId }] } });
+    const holidays = new Set(hol.map((h) => h.date.toISOString().slice(0, 10)));
+    for (const s of c.schedules) {
+      const r = await db.classSession.createMany({ data: occurrences(s, from, to, holidays).map((o) => ({ classId: c.id, scheduleId: s.id, classroomId: s.classroomId, startsAt: o.startsAt, endsAt: o.endsAt })), skipDuplicates: true });
+      created += r.count;
+    }
+  }
+  if (created) console.log(`Generated ${created} class sessions (${from} → ${to}).`);
+}
+
 async function loop(name: string, fn: () => Promise<number | void>, idleMs: number) {
   while (!stopping) {
     let busy = false;
@@ -104,7 +124,7 @@ async function main() {
   console.log('Sipsara worker started (PostgreSQL-backed queue).');
   const shutdown = () => { stopping = true; };
   process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);
-  await Promise.all([loop('outbox', processOutbox, 1000), loop('delivery', processDeliveries, 2000), loop('scheduler', scheduleReminders, 60_000)]);
+  await Promise.all([loop('outbox', processOutbox, 1000), loop('delivery', processDeliveries, 2000), loop('scheduler', async () => { await scheduleReminders(); await generateSessions(); }, 60_000)]);
   await db.$disconnect();
   console.log('Worker stopped.');
 }

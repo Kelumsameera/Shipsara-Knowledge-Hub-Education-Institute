@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@skh/config": "workspace:*",
     "@skh/database": "workspace:*",
     "@skh/i18n": "workspace:*",
     "@skh/validation": "workspace:*",
