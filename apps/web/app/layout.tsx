@@ -4,6 +4,7 @@ import { getLocale } from '@/lib/server';
 import { LocaleProvider } from '@/lib/i18n';
 import { cookies } from 'next/headers';
 import { PrefsProvider } from '@/lib/theme';
+import { ToastProvider } from '@/components/Ui';
 import { PREF_COOKIE, decodePrefs, htmlAttrs } from '@/lib/prefs';
 import './globals.css';
 
@@ -35,7 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale} className={`${inter.variable} ${sinhala.variable}`} {...attrs} style={styleObj as React.CSSProperties} suppressHydrationWarning>
       <body>
         <a className="skip" href="#main">{locale === 'si' ? 'අන්තර්ගතයට යන්න' : 'Skip to content'}</a>
-        <LocaleProvider locale={locale}><PrefsProvider initial={prefs}>{children}</PrefsProvider></LocaleProvider>
+        <LocaleProvider locale={locale}><PrefsProvider initial={prefs}><ToastProvider>{children}</ToastProvider></PrefsProvider></LocaleProvider>
       </body>
     </html>
   );

@@ -136,6 +136,19 @@ export const en = {
     syncNow: 'Create / update meetings now', synced: '{{created}} created, {{cancelled}} cancelled, {{updated}} updated', startClass: 'Start class (host)', manualLink: 'Set manual link',
     manualPrompt: 'Meeting link (https://…)', participants: 'Joined', noMeeting: 'No meeting yet', manual: 'Manual link',
   },
+  dt: {
+    search: 'Search…', clear: 'Clear', all: 'All', refresh: 'Refresh', columns: 'Columns', export: 'Export CSV (opens in Excel)', print: 'Print',
+    bulk: 'Bulk actions', selected: '{{n}} selected', retry: 'Try again', empty: 'Nothing here yet.', noMatch: 'No results match your search or filters.',
+    selectAll: 'Select all rows on this page', selectRow: 'Select row', pages: 'Pages', range: '{{from}}–{{to}} of {{total}}', prev: 'Previous page', next: 'Next page',
+    close: 'Close', confirm: 'Please confirm', confirmYes: 'Yes, continue', saved: 'Saved', created: 'Created', deleted: 'Deleted', actions: 'Actions',
+    edit: 'Edit', add: 'Add', view: 'View', delete: 'Delete', status: 'Status', name: 'Name', code: 'Code', active: 'Active', inactive: 'Inactive', error: 'Something went wrong on this page.', confirmDelete: 'Delete this record? This cannot be undone.', createdOn: 'Registered on',
+  },
+  ref: {
+    nameEn: 'Name (English)', nameSi: 'Name (Sinhala)', codeHint: 'Capital letters, numbers and dashes', level: 'Level', sortOrder: 'Display order',
+    start: 'Start date', end: 'End date', current: 'Current year', address: 'Address', branch: 'Branch', capacity: 'Capacity', facilities: 'Facilities', facilitiesHint: 'Separate with commas, e.g. Projector, AC',
+    levels: { PRIMARY: 'Primary', JUNIOR: 'Junior secondary', OL: 'O/L', AL: 'A/L', LANGUAGE: 'Language', ICT: 'ICT', STEM: 'STEM', PROFESSIONAL: 'Professional', CERTIFICATE: 'Certificate', WORKSHOP: 'Workshop' },
+    room: { AVAILABLE: 'Available', MAINTENANCE: 'Under maintenance', UNAVAILABLE: 'Not available' },
+  },
   ui: {
     p: { name: 'Name', email: 'Email', phone: 'Mobile number', language: 'Language', role: 'Current role', roles: 'Your roles', notSet: 'Not set', contactOffice: 'To change your name, email or mobile number, please contact the institute office. These details are checked before they change.', mfa: 'Two-step verification', mfaOn: 'On', mfaOff: 'Off', current: 'Current password', newPw: 'New password', confirm: 'Confirm new password', mismatch: 'The two new passwords do not match', changed: 'Password changed. Other devices have been signed out.', change: 'Change password', sessions: 'Signed-in devices', sessionsHint: 'Sign out any device you do not recognise.', unknownDevice: 'Unknown device', lastUsed: 'Last used {{when}}', revoke: 'Sign out', revokeAll: 'Sign out all devices', revoked: 'Device signed out', confirmRevokeAll: 'Sign out every device, including this one?' },
     st: { APPLICANT: 'Waiting for approval', ACTIVE: 'Active', SUSPENDED: 'Suspended', WITHDRAWN: 'Left', ALUMNI: 'Former student', REJECTED: 'Not accepted' },

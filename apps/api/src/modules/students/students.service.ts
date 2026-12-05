@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@skh/database';
 import { DEFAULTS } from '@skh/config';
 import type { StudentRegistrationInput } from '@skh/validation';
+import { orderFrom } from '@skh/validation';
 import { PrismaService, AuthContext, Errors, audit, emit, nextDocumentNumber, branchFilter, randomToken, sha256 } from '../../common/core';
 import { AccessService } from '../../common/access.service';
 
@@ -154,7 +155,7 @@ export class StudentsService {
     });
   }
 
-  async list(auth: AuthContext, q: { page: number; pageSize: number; q?: string; status?: string; branchId?: string }) {
+  async list(auth: AuthContext, q: { page: number; pageSize: number; q?: string; status?: string; branchId?: string; sort?: string }) {
     const where: Prisma.StudentWhereInput = {
       deletedAt: null, ...branchFilter(auth),
       ...(q.branchId ? { branchId: q.branchId } : {}),
@@ -166,7 +167,7 @@ export class StudentsService {
     }
     const [rows, total] = await Promise.all([
       this.db.student.findMany({
-        where, skip: (q.page - 1) * q.pageSize, take: q.pageSize, orderBy: { createdAt: 'desc' },
+        where, skip: (q.page - 1) * q.pageSize, take: q.pageSize, orderBy: orderFrom(q.sort, { studentNo: 'studentNo', name: 'fullNameEn', created: 'createdAt', status: 'status' }, { createdAt: 'desc' }),
         select: { id: true, studentNo: true, fullNameEn: true, fullNameSi: true, status: true, branchId: true, grade: { select: { nameEn: true, nameSi: true } }, createdAt: true },
       }),
       this.db.student.count({ where }),

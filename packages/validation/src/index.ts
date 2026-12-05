@@ -83,7 +83,15 @@ export const paginationSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   q: z.string().trim().max(100).optional(),
+  /** Column key, '-' prefix for descending. Each service maps it through its own whitelist. */
+  sort: z.string().regex(/^-?[a-zA-Z]{1,40}$/).optional(),
 });
+/** Map a validated sort param to a Prisma orderBy using a per-endpoint whitelist. */
+export function orderFrom<T extends string>(sort: string | undefined, allowed: Record<string, T>, fallback: Record<string, 'asc' | 'desc'>) {
+  if (!sort) return fallback;
+  const desc = sort.startsWith('-'); const f = allowed[sort.replace(/^-/, '')];
+  return f ? { [f]: desc ? 'desc' : 'asc' } as Record<string, 'asc' | 'desc'> : fallback;
+}
 
 /** Parse "1500.50" LKR into minor units without floating point. */
 export function parseMoney(input: string): number {

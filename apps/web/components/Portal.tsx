@@ -34,11 +34,11 @@ const STAFF: NavGroup[] = [
   ] },
   { key: 'ui.g.academics', items: [
     { href: '/admin/teachers', key: 'ui.n.teachers', icon: Presentation, perm: 'teachers.read', soon: true },
-    { href: '/admin/subjects', key: 'ui.n.subjects', icon: BookOpen, perm: 'academics.read', soon: true },
-    { href: '/admin/grades', key: 'ui.n.grades', icon: Layers, perm: 'academics.read', soon: true },
+    { href: '/admin/subjects', key: 'ui.n.subjects', icon: BookOpen, perm: 'academics.read' },
+    { href: '/admin/grades', key: 'ui.n.grades', icon: Layers, perm: 'academics.read' },
     { href: '/admin/classes', key: 'nav.classes', icon: School, perm: 'classes.read' },
-    { href: '/admin/classrooms', key: 'ui.n.classrooms', icon: DoorOpen, perm: 'academics.read', soon: true },
-    { href: '/admin/years', key: 'ui.n.years', icon: CalendarRange, perm: 'academics.read', soon: true },
+    { href: '/admin/classrooms', key: 'ui.n.classrooms', icon: DoorOpen, perm: 'academics.read' },
+    { href: '/admin/years', key: 'ui.n.years', icon: CalendarRange, perm: 'academics.read' },
     { href: '/admin/timetable', key: 'ui.n.timetable', icon: CalendarDays, perm: 'classes.read', soon: true },
   ] },
   { key: 'ui.g.attendance', items: [
@@ -85,7 +85,7 @@ const STAFF: NavGroup[] = [
   { key: 'ui.g.system', items: [
     { href: '/admin/users', key: 'ui.n.users', icon: UserCog, perm: 'users.read', soon: true },
     { href: '/admin/roles', key: 'ui.n.roles', icon: ShieldCheck, perm: 'roles.manage', soon: true },
-    { href: '/admin/branches', key: 'ui.n.branches', icon: Building2, perm: 'branches.manage', soon: true },
+    { href: '/admin/branches', key: 'ui.n.branches', icon: Building2, perm: 'branches.manage' },
     { href: '/admin/audit', key: 'ui.n.audit', icon: ScrollText, perm: 'audit.read', soon: true },
     { href: '/admin/integrations', key: 'ui.n.integrations', icon: Plug, perm: 'integrations.manage', soon: true },
     { href: '/settings', key: 'ui.n.settings', icon: Settings },

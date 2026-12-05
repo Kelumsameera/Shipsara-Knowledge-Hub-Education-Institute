@@ -141,6 +141,19 @@ export const si: DeepString<typeof en> = {
     syncNow: 'රැස්වීම් දැන් සාදන්න / යාවත්කාලීන කරන්න', synced: 'අලුතින් {{created}}, අවලංගු {{cancelled}}, යාවත්කාලීන {{updated}}', startClass: 'පන්තිය අරඹන්න (සත්කාරක)', manualLink: 'සබැඳියක් අතින් දාන්න',
     manualPrompt: 'රැස්වීම් සබැඳිය (https://…)', participants: 'එක්වූවන්', noMeeting: 'තවම රැස්වීමක් නැහැ', manual: 'අතින් දැමූ සබැඳිය',
   },
+  dt: {
+    search: 'සොයන්න…', clear: 'ඉවත් කරන්න', all: 'සියල්ල', refresh: 'නැවුම් කරන්න', columns: 'තීරු', export: 'CSV ලෙස බාගන්න (Excel හි විවෘත වේ)', print: 'මුද්‍රණය',
+    bulk: 'සමූහ ක්‍රියා', selected: '{{n}}ක් තෝරා ඇත', retry: 'නැවත උත්සාහ කරන්න', empty: 'තවම කිසිවක් නැත.', noMatch: 'ඔබගේ සෙවුමට හෝ පෙරහන්වලට ගැළපෙන ප්‍රතිඵල නැත.',
+    selectAll: 'මෙම පිටුවේ සියලු පේළි තෝරන්න', selectRow: 'පේළිය තෝරන්න', pages: 'පිටු', range: '{{total}} න් {{from}}–{{to}}', prev: 'පෙර පිටුව', next: 'ඊළඟ පිටුව',
+    close: 'වසන්න', confirm: 'කරුණාකර තහවුරු කරන්න', confirmYes: 'ඔව්, ඉදිරියට', saved: 'සුරැකිණි', created: 'සාදන ලදී', deleted: 'මකා දමන ලදී', actions: 'ක්‍රියා',
+    edit: 'සංස්කරණය', add: 'එක් කරන්න', view: 'බලන්න', delete: 'මකන්න', status: 'තත්ත්වය', name: 'නම', code: 'කේතය', active: 'සක්‍රිය', inactive: 'අක්‍රිය', error: 'මෙම පිටුවේ දෝෂයක් ඇති විය.', confirmDelete: 'මෙම වාර්තාව මකන්නද? මෙය ආපසු හැරවිය නොහැක.', createdOn: 'ලියාපදිංචි වූ දිනය',
+  },
+  ref: {
+    nameEn: 'නම (ඉංග්‍රීසි)', nameSi: 'නම (සිංහල)', codeHint: 'ඉංග්‍රීසි කැපිටල් අකුරු, ඉලක්කම් සහ ඉරි', level: 'මට්ටම', sortOrder: 'පෙන්වන අනුපිළිවෙළ',
+    start: 'ආරම්භක දිනය', end: 'අවසන් දිනය', current: 'වත්මන් වර්ෂය', address: 'ලිපිනය', branch: 'ශාඛාව', capacity: 'ධාරිතාව', facilities: 'පහසුකම්', facilitiesHint: 'කොමා වලින් වෙන් කරන්න, උදා. Projector, AC',
+    levels: { PRIMARY: 'ප්‍රාථමික', JUNIOR: 'කනිෂ්ඨ ද්විතීයික', OL: 'සා/පෙළ', AL: 'උ/පෙළ', LANGUAGE: 'භාෂා', ICT: 'තොරතුරු තාක්ෂණය', STEM: 'STEM', PROFESSIONAL: 'වෘත්තීය', CERTIFICATE: 'සහතික පත්‍ර', WORKSHOP: 'වැඩමුළු' },
+    room: { AVAILABLE: 'භාවිතයට ඇත', MAINTENANCE: 'නඩත්තු වෙමින්', UNAVAILABLE: 'භාවිතයට නැත' },
+  },
   ui: {
     p: { name: 'නම', email: 'ඊමේල්', phone: 'ජංගම දුරකථන අංකය', language: 'භාෂාව', role: 'වත්මන් භූමිකාව', roles: 'ඔබගේ භූමිකා', notSet: 'සකසා නැහැ', contactOffice: 'ඔබගේ නම, ඊමේල් හෝ ජංගම අංකය වෙනස් කිරීමට කරුණාකර ආයතන කාර්යාලය අමතන්න. වෙනස් කිරීමට පෙර මෙම තොරතුරු පරීක්ෂා කරනවා.', mfa: 'පියවර දෙකේ තහවුරු කිරීම', mfaOn: 'සක්‍රියයි', mfaOff: 'අක්‍රියයි', current: 'වත්මන් මුරපදය', newPw: 'නව මුරපදය', confirm: 'නව මුරපදය නැවත දෙන්න', mismatch: 'නව මුරපද දෙක සමාන නැහැ', changed: 'මුරපදය වෙනස් කළා. අනෙක් උපාංග වලින් ඉවත් කළා.', change: 'මුරපදය වෙනස් කරන්න', sessions: 'පිවිසී ඇති උපාංග', sessionsHint: 'ඔබ නොහඳුනන ඕනෑම උපාංගයකින් ඉවත් වන්න.', unknownDevice: 'නොදන්නා උපාංගය', lastUsed: 'අවසන් වරට {{when}}', revoke: 'ඉවත් කරන්න', revokeAll: 'සියලු උපාංග වලින් ඉවත් වන්න', revoked: 'උපාංගය ඉවත් කළා', confirmRevokeAll: 'මෙම උපාංගය ඇතුළුව සියලු උපාංග වලින් ඉවත් වන්නද?' },
     st: { APPLICANT: 'අනුමැතිය බලාපොරොත්තුවෙන්', ACTIVE: 'සක්‍රිය', SUSPENDED: 'අත්හිටුවා ඇත', WITHDRAWN: 'ඉවත් වී ඇත', ALUMNI: 'පැරණි සිසු', REJECTED: 'පිළිගත්තේ නැහැ' },
