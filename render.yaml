@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: starter
     region: singapore
-    buildCommand: pnpm install --filter @skh/api... --frozen-lockfile && pnpm --filter @skh/database generate && pnpm --filter @skh/api build
+    buildCommand: pnpm install --filter @skh/api... --frozen-lockfile && pnpm --filter @skh/database generate && pnpm --filter @skh/database build && pnpm --filter @skh/api build
     startCommand: pnpm --filter @skh/api start
     healthCheckPath: /api/v1/health/live
     autoDeploy: true
