@@ -9,7 +9,16 @@ import { Prisma } from '@skh/database';
 import { z } from 'zod';
 import { paginationSchema } from '@skh/validation';
 import { Auth, AuthContext, Errors, PrismaService, RequirePermissions, ZodPipe, assertBranch, audit, branchFilter } from '../../common/core';
-import { acceptUpload, discard, privateUpload, readPrivateBytes, sendPrivateInline, sendPrivateInlineBytes } from '../../common/files';
+import { acceptUpload, discard, privateUpload, readPrivateBytesOptional, sendPrivateInline, sendPrivateInlineBytes } from '../../common/files';
+
+function tryDrawPdfImage(doc: PDFKit.PDFDocument, bytes: Uint8Array | null | undefined, x: number, y: number, w: number, h: number) {
+  if (!bytes || !bytes.byteLength) return;
+  try {
+    doc.image(Buffer.from(bytes), x, y, { fit: [w, h], align: 'center', valign: 'center' });
+  } catch {
+    /* Unsupported image format (e.g. WebP) or unreadable legacy bytes are skipped instead of aborting the PDF stream. */
+  }
+}
 
 const definitionSchema = z.object({
   elements: z.array(z.record(z.unknown())).max(500),
@@ -103,12 +112,12 @@ export class DocumentsController {
     const assets = assetIds.length ? await this.db.documentAsset.findMany({ where: { id: { in: assetIds }, deletedAt: null, ...(a.branchIds === null ? {} : { OR: [{ branchId: null }, { branchId: { in: a.branchIds } }] }) }, select: { id: true, storageKey: true, mimeType: true, data: true } }) : [];
     const assetBytesById = new Map(assets.map((asset) => [
       asset.id,
-      asset.data ?? (asset.storageKey ? readPrivateBytes(asset.storageKey) : null),
+      asset.data ?? (asset.storageKey ? readPrivateBytesOptional(asset.storageKey) : null),
     ]));
     const studentPhoto = student.photo
       ? Buffer.from(student.photo.data)
       : student.photoKey
-        ? readPrivateBytes(student.photoKey.replace(/\.\w+$/, ""))
+        ? readPrivateBytesOptional(student.photoKey.replace(/\.\w+$/, ""))
         : null;
     const mm = (v: unknown, fallback: number) => Number.isFinite(Number(v)) ? Number(v) : fallback;
     const pt = (v: number) => v * 72 / 25.4;
@@ -132,8 +141,8 @@ export class DocumentsController {
       }
     };
     const colour = (v: unknown, fallback: string) => typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v) ? v : fallback;
-    for (const [pageIndex, page] of pages.entries()) {
-      if (pageIndex > 0) doc.addPage({ size: [width, height], margin: 0 });
+    for (const page of pages) {
+      doc.addPage({ size: [width, height], margin: 0 });
       const elements = page === 'back' ? definition.backElements ?? [] : definition.elements ?? [];
       doc.rect(0, 0, width, height).fill(colour(definition.background, '#FFFFFF'));
       for (const raw of elements) {
@@ -145,11 +154,10 @@ export class DocumentsController {
       if (kind === 'qr') {
         const png = await QRCode.toBuffer(`C1.${student.qrSecret}`, { type: 'png', width: Math.max(128, Math.round(w * 4)), margin: 1, color: { dark: '#000000', light: '#FFFFFF' } });
         doc.image(png, x, y, { width: w, height: h });
-      } else if ((kind === 'image' || kind === 'photo') && typeof raw.assetId === 'string' && assetBytesById.has(raw.assetId)) {
-        const bytes = assetBytesById.get(raw.assetId);
-        if (bytes) doc.image(Buffer.from(bytes), x, y, { fit: [w, h], align: 'center', valign: 'center' });
+      } else if ((kind === 'image' || kind === 'photo' || kind === 'logo') && typeof raw.assetId === 'string' && assetBytesById.has(raw.assetId)) {
+        tryDrawPdfImage(doc, assetBytesById.get(raw.assetId), x, y, w, h);
       } else if (kind === 'photo' && studentPhoto) {
-        doc.image(studentPhoto, x, y, { fit: [w, h], align: 'center', valign: 'center' });
+        tryDrawPdfImage(doc, studentPhoto, x, y, w, h);
       } else if (kind === 'rectangle' || kind === 'circle' || kind === 'line') {
         doc.save().lineWidth(Math.max(0, pt(mm(raw.borderWidth, kind === 'line' ? 1 : 0.3)))).fillColor(color).strokeColor(color);
         if (kind === 'circle') doc.circle(x + w / 2, y + h / 2, Math.min(w, h) / 2).stroke();

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Image, ShieldCheck } from "lucide-react";
 import { useLocale, useT } from "@/lib/i18n";
-import { api, errorMessage } from "@/lib/api";
+import { api, errorMessage, fetchPrivateDataUrl } from "@/lib/api";
 import { PortalShell, can, useMe } from "@/components/Portal";
 import { DataTable, type Column } from "@/components/DataTable";
 import { Dialog, useToast } from "@/components/Ui";
@@ -133,6 +133,7 @@ function StudentPhotoDialog({
   const toast = useToast();
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
+  const [existingUrl, setExistingUrl] = useState("");
   const [hasPhoto, setHasPhoto] = useState(false);
   const [cropX, setCropX] = useState(50);
   const [cropY, setCropY] = useState(50);
@@ -140,6 +141,23 @@ function StudentPhotoDialog({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    setExistingUrl("");
+    setHasPhoto(false);
+    void fetchPrivateDataUrl(`/api/v1/students/${student.id}/photo`)
+      .then((dataUrl) => {
+        if (!active) return;
+        setExistingUrl(dataUrl);
+        setHasPhoto(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setExistingUrl("");
+        setHasPhoto(false);
+      });
+    return () => { active = false; };
+  }, [student.id]);
   useEffect(() => {
     if (!file) {
       setPreviewUrl("");
@@ -191,7 +209,7 @@ function StudentPhotoDialog({
       setBusy(false);
     }
   }
-  const source = previewUrl || `/api/v1/students/${student.id}/photo`;
+  const source = previewUrl || existingUrl;
   return (
     <Dialog
       open
@@ -209,11 +227,9 @@ function StudentPhotoDialog({
       {fileError && <div className="alert alert-bad" role="alert">{fileError}</div>}
       <p className="muted">{t("pf.photoHint")}</p>
       <div style={{ display: "grid", justifyItems: "center", gap: 12, marginBottom: 16 }}>
-        {(previewUrl || hasPhoto) ? <img
+        {source ? <img
           src={source}
           alt={student.fullNameEn}
-          onLoad={() => { if (!previewUrl) setHasPhoto(true); }}
-          onError={() => { if (!previewUrl) setHasPhoto(false); }}
           style={{ width: 144, height: 144, objectFit: "cover", objectPosition: `${cropX}% ${cropY}%`, transform: previewUrl ? `scale(${cropZoom})` : undefined, borderRadius: "50%", background: "var(--surface-2)" }}
         /> : <div aria-hidden style={{ width: 144, height: 144, borderRadius: "50%", background: "var(--surface-2)", display: "grid", placeItems: "center" }}>{t("pf.photo")}</div>}
       </div>

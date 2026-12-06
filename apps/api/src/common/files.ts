@@ -60,6 +60,11 @@ export function readPrivateBytes(key: string) {
   if (!file.startsWith(STORAGE_ROOT + path.sep)) throw Errors.notFound();
   try { return readFileSync(file); } catch { throw Errors.notFound(); }
 }
+export function readPrivateBytesOptional(key: string) {
+  const file = path.resolve(STORAGE_ROOT, key);
+  if (!file.startsWith(STORAGE_ROOT + path.sep)) return null;
+  try { return readFileSync(file); } catch { return null; }
+}
 export function sendPrivateInlineBytes(res: Response, data: Uint8Array, name: string, mime = 'application/octet-stream') {
   res.set({ 'Content-Type': mime, 'Content-Length': String(data.byteLength), 'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(safeName(name))}`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
   res.send(Buffer.from(data));
