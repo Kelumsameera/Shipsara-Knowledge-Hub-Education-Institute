@@ -161,6 +161,7 @@ th { color: var(--text-2); font-weight: 650; font-size: var(--fs-1); }
 .site-foot-nav h2 { color: var(--white); font-size: 1rem; margin: .25rem 0 1rem; }
 .site-foot-links { display: grid; gap: .65rem; }
 .site-foot-links a { width: fit-content; }
+.site-social-links { display: flex; flex-wrap: wrap; gap: .65rem 1rem; margin-top: 1rem; }
 @media (max-width: 700px) {
   .site-foot-grid { grid-template-columns: 1fr 1fr; gap: 2rem 1.25rem; }
   .site-foot-brand { grid-column: 1 / -1; max-width: none; }

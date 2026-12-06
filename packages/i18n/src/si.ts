@@ -8,7 +8,7 @@ export const si: DeepString<typeof en> = {
   app: {
     name: "Sipsara Knowledge Hub",
     tagline: "හීන විතරක් අරන් එන්න",
-    nameSi: "සිප්සර",
+    nameSi: "සිප්සරා",
   },
   nav: {
     home: "මුල් පිටුව",
@@ -290,7 +290,7 @@ export const si: DeepString<typeof en> = {
       "{{studentName}} සඳහා {{amount}} ක ගෙවීම ලැබුණි. රිසිට්පත: {{receiptNo}}.",
     CLASS_CANCELLED: "{{date}} දින {{className}} පන්තිය අවලංගු කර ඇත.",
     CLASS_ADDED:
-      "{{date}} දින {{time}}ට අමතර {{className}} පන්තියක් එක් කර ඇත. – සිප්සර",
+      "{{date}} දින {{time}}ට අමතර {{className}} පන්තියක් එක් කර ඇත. – සිප්සරා",
     ASSIGNMENT_NEW:
       "{{className}} සඳහා නව පැවරුමක්: {{title}}. භාර දිය යුතු දිනය {{dueAt}}.",
     ASSIGNMENT_MARKED: 'ඔබගේ "{{title}}" පැවරුම ලකුණු කර ඇත.',
@@ -1585,7 +1585,7 @@ export const si: DeepString<typeof en> = {
     },
     a: {
       title: "පෙනුම",
-      desc: "සිප්සර ඔබට පෙනෙන ආකාරය තෝරන්න. වෙනස්කම් වහාම පෙනෙන අතර ඔබගේ ගිණුමේ සුරැකෙනවා.",
+      desc: "සිප්සරා ඔබට පෙනෙන ආකාරය තෝරන්න. වෙනස්කම් වහාම පෙනෙන අතර ඔබගේ ගිණුමේ සුරැකෙනවා.",
       theme: "තේමාව",
       accent: "ප්‍රධාන වර්ණය",
       accentHint: "බොත්තම් සහ ඉස්මතු කිරීම් සඳහා ඔබේම වර්ණයක් යොදන්න.",
