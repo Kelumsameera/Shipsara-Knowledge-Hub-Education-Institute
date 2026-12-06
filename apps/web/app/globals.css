@@ -29,6 +29,10 @@
 }
 html[lang='si'] body { font-family: var(--font-si); line-height: 1.75; }
 * { box-sizing: border-box; }
+/* Bilingual text can contain long Sinhala grapheme clusters; keep every
+   content box shrinkable and allow safe wrapping on narrow screens. */
+*, *::before, *::after { min-width: 0; }
+body, button, input, select, textarea { overflow-wrap: anywhere; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; font-family: var(--font); font-size: var(--fs-3); line-height: 1.6; color: var(--text); background: var(--white); }
 h1, h2, h3 { line-height: 1.25; margin: 0 0 0.5em; color: var(--purple-deep); }
