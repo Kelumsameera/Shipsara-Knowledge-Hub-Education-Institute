@@ -11,7 +11,24 @@ coverage
 scripts/devdb/data
 *.tsbuildinfo
 storage/
+.playwright-mcp/
+Image 1.png
+*.dump
+*.bak
+*.backup
+*.apk
+*.aab
+*.psd
+*.zip
+*.db
+*.sqlite
+playwright-report/
+test-results/
+reports/
+backups/
+private-storage/
 .next-prod/
+.next-*/
 .next-build/
 .next-build-*/
 .vscode/
