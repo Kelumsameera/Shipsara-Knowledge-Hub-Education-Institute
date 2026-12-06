@@ -43,9 +43,7 @@ export default async function CoursesPage() {
               const description = si
                 ? course.shortDescriptionSi || course.descriptionSi || course.shortDescriptionEn || course.descriptionEn
                 : course.shortDescriptionEn || course.descriptionEn || course.shortDescriptionSi || course.descriptionSi;
-              const image = course.coverKey || course.thumbnailKey
-                ? `${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1'}/public/courses/${course.slug}/image/${course.coverKey ? 'cover' : 'thumbnail'}`
-                : '/brand/classroom-learning.png';
+              const image = `/course-banners/${course.slug}.png`;
               return (
                 <article key={course.id} className="panel stack">
                   <img src={image} alt="" style={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 10 }} />

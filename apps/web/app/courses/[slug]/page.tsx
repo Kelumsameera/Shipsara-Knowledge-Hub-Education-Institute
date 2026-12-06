@@ -68,9 +68,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
   const audience = si ? course.targetAudienceSi || course.targetAudienceEn : course.targetAudienceEn || course.targetAudienceSi;
   const requirements = si ? course.entryRequirementsSi || course.entryRequirementsEn : course.entryRequirementsEn || course.entryRequirementsSi;
   const duration = si ? course.durationTextSi || course.durationTextEn : course.durationTextEn || course.durationTextSi;
-  const image = course.coverKey || course.thumbnailKey
-    ? `${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1'}/public/courses/${course.slug}/image/${course.coverKey ? 'cover' : 'thumbnail'}`
-    : '/brand/classroom-learning.png';
+  const image = `/course-banners/${course.slug}.png`;
   return (
     <>
       <SiteHeader locale={locale} />
