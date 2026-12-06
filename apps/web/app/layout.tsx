@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
-import { getLocale } from '@/lib/server';
+import { getLocale, publicGet } from '@/lib/server';
 import { LocaleProvider } from '@/lib/i18n';
 import { cookies } from 'next/headers';
 import { PrefsProvider } from '@/lib/theme';
 import { ToastProvider } from '@/components/Ui';
 import { PREF_COOKIE, decodePrefs, htmlAttrs } from '@/lib/prefs';
 import './globals.css';
+import './sipsara-brand.css';
 
 // Self-hosted (OFL) so builds never depend on reaching Google Fonts.
 const inter = localFont({ src: './fonts/inter-latin-wght-normal.woff2', weight: '100 900', variable: '--font-inter', display: 'swap' });
@@ -17,7 +18,7 @@ const sinhala = localFont({ src: [
     { path: './fonts/noto-sans-sinhala-sinhala-800-normal.woff2', weight: '800', style: 'normal' },
   ], variable: '--font-sinhala', display: 'swap' });
 
-export const metadata: Metadata = {
+const defaultMetadata: Metadata = {
   metadataBase: new URL(process.env.PUBLIC_WEB_URL ?? 'http://localhost:3000'),
   title: { default: 'Sipsara Knowledge Hub | සිප්සර', template: '%s | Sipsara Knowledge Hub' },
   description: 'හීන විතරක් අරන් එන්න — Physical, online and recorded classes for school students in Sri Lanka.',
@@ -25,6 +26,14 @@ export const metadata: Metadata = {
   openGraph: { siteName: 'Sipsara Knowledge Hub', images: ['/brand/logo.png'], locale: 'si_LK', type: 'website' },
   manifest: '/manifest.webmanifest',
 };
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const seo = await publicGet<{ titleEn?: string; titleSi?: string; descriptionEn?: string; descriptionSi?: string; keywordsEn?: string; keywordsSi?: string; noIndex?: boolean }>('/settings').then((x) => (x as any)?.['institute.seo']).catch(() => null);
+  const title = locale === 'si' ? seo?.titleSi || seo?.titleEn : seo?.titleEn;
+  const description = locale === 'si' ? seo?.descriptionSi || seo?.descriptionEn : seo?.descriptionEn;
+  const keywords = (locale === 'si' ? seo?.keywordsSi || seo?.keywordsEn : seo?.keywordsEn)?.split(',').map((x: string) => x.trim()).filter(Boolean);
+  return { ...defaultMetadata, title: { default: title || (defaultMetadata.title as any).default, template: '%s | Sipsara Knowledge Hub' }, description: description || defaultMetadata.description, keywords, robots: seo?.noIndex ? { index: false, follow: false } : undefined };
+}
 export const viewport: Viewport = { themeColor: '#310D70', width: 'device-width', initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

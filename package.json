@@ -8,17 +8,23 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "test:e2e": "node scripts/test-e2e.mjs",
     "db:generate": "pnpm --filter @skh/database generate",
     "db:migrate": "pnpm --filter @skh/database migrate:dev",
     "db:deploy": "pnpm --filter @skh/database migrate:deploy",
     "db:seed": "pnpm --filter @skh/database seed",
+    "db:seed:demo": "pnpm --filter @skh/database seed:demo",
     "admin:create": "pnpm --filter @skh/api admin:create",
     "dev:all": "node scripts/dev.mjs",
     "check:i18n": "node scripts/check-i18n-keys.mjs apps/web/app apps/web/components"
   },
   "devDependencies": {
+    "prettier": "^3.5.0",
     "turbo": "^2.5.0",
-    "typescript": "^5.8.0",
-    "prettier": "^3.5.0"
+    "typescript": "^5.8.0"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.17",
+    "@neon/env": "^2.1.20"
   }
 }

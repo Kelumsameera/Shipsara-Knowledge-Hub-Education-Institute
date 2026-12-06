@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@neon/auth": "^0.8.2",
     "@skh/i18n": "workspace:*",
     "@skh/validation": "workspace:*",
     "lucide-react": "^1.87.0",

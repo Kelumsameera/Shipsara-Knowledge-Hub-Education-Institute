@@ -1,8 +1,13 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import { randomUUID } from 'node:crypto';
+import PDFDocument from 'pdfkit';
+import QRCode from 'qrcode';
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { paginationSchema } from '@skh/validation';
 import { Auth, AuthContext, Errors, PrismaService, RequirePermissions, ZodPipe, assertBranch, audit, branchFilter, emit, nextDocumentNumber, randomToken } from '../../common/core';
+import { sendPrivateInline, mimeOf } from '../../common/files';
 
 const uuid = z.string().uuid();
 const studentSel = { select: { id: true, studentNo: true, fullNameEn: true, fullNameSi: true, branchId: true } } as const;
@@ -27,6 +32,31 @@ export class RecordsController {
       this.db.certificate.count({ where }),
     ]);
     return { data, meta: { page: q.page, pageSize: q.pageSize, total } };
+  }
+
+  @Get('certificates/:id/pdf')
+  async certificatePdf(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
+    if (!a.permissions.includes('certificates.issue') && !a.permissions.includes('certificates.revoke')) throw Errors.forbidden();
+    const c = await this.db.certificate.findUnique({ where: { id }, include: { student: { select: { fullNameEn: true, branchId: true } }, course: { select: { titleEn: true } } } });
+    if (!c) throw Errors.notFound();
+    assertBranch(a, c.student.branchId);
+    const width = 595.28, height = 841.89;
+    const doc = new PDFDocument({ size: [width, height], margin: 0 });
+    res.status(200).set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${c.number.replace(/[^\w-]+/g, '-')}.pdf"`, 'Cache-Control': 'private, no-store' });
+    doc.pipe(res);
+    doc.rect(0, 0, width, height).fill('#fffdf8');
+    doc.lineWidth(3).strokeColor('#6a20bd').rect(28, 28, width - 56, height - 56).stroke();
+    doc.font('Helvetica-Bold').fontSize(28).fillColor('#310D70').text('SIPSARA KNOWLEDGE HUB', 60, 120, { width: width - 120, align: 'center' });
+    doc.font('Helvetica').fontSize(14).fillColor('#5c536a').text('CERTIFICATE OF ACHIEVEMENT', 60, 175, { width: width - 120, align: 'center' });
+    doc.font('Helvetica-Bold').fontSize(30).fillColor('#211831').text(c.titleEn, 60, 250, { width: width - 120, align: 'center' });
+    doc.font('Helvetica').fontSize(16).fillColor('#211831').text('This certificate is proudly presented to', 60, 330, { width: width - 120, align: 'center' });
+    doc.font('Helvetica-Bold').fontSize(25).fillColor('#310D70').text(c.student.fullNameEn, 60, 370, { width: width - 120, align: 'center' });
+    if (c.course?.titleEn) doc.font('Helvetica').fontSize(15).fillColor('#211831').text(`Course: ${c.course.titleEn}`, 60, 430, { width: width - 120, align: 'center' });
+    doc.font('Helvetica').fontSize(12).fillColor('#5c536a').text(`Certificate No: ${c.number}\nIssued: ${c.issuedAt.toISOString().slice(0, 10)}${c.revokedAt ? `\nStatus: REVOKED` : ''}`, 65, 690);
+    const qr = await QRCode.toBuffer(`/verify/${c.verifyCode}`, { type: 'png', width: 180, margin: 1 });
+    doc.image(qr, width - 170, 655, { width: 90, height: 90 });
+    doc.font('Helvetica').fontSize(9).fillColor('#5c536a').text('Scan to verify', width - 180, 750, { width: 110, align: 'center' });
+    await new Promise<void>((resolve) => { doc.on('end', () => resolve()); doc.end(); });
   }
 
   /** Manual issue for achievements and workshops. Course completion certificates are issued automatically. */
@@ -59,5 +89,64 @@ export class RecordsController {
       this.db.subscription.groupBy({ by: ['status'], where: { student: branchFilter(a) }, _count: true }),
     ]);
     return { data, meta: { page: q.page, pageSize: q.pageSize, total, counts: Object.fromEntries(counts.map((c) => [c.status, c._count])) } };
+  }
+}
+
+/**
+ * Printed ID cards. The QR holds only `C1.<opaque card secret>`, no personal data. Card secrets let anyone mark
+ * attendance with the card, so they are only released to staff who manage students, by POST (never in URLs),
+ * and every print or reissue is audited. Reissuing rotates the secret so a lost card stops working at once.
+ */
+@ApiTags('admin')
+@Controller('admin/id-cards')
+export class IdCardsController {
+  constructor(private db: PrismaService) {}
+
+  @Post(':id/preview') @RequirePermissions('students.manage')
+  async preview(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    const s = await this.db.student.findFirst({
+      where: { id, status: 'ACTIVE', deletedAt: null, ...branchFilter(a) },
+      select: {
+        id: true, branchId: true, studentNo: true, fullNameEn: true, fullNameSi: true, preferredName: true, qrSecret: true, photoKey: true,
+        branch: { select: { id: true, name: true, nameSi: true } },
+        grade: { select: { nameEn: true, nameSi: true } },
+      },
+    });
+    if (!s) throw Errors.notFound();
+    assertBranch(a, s.branchId);
+    await audit(this.db, a, 'idcard.previewed', 'Student', id, {}, s.branchId);
+    const { qrSecret, branchId, photoKey, ...card } = s;
+    void branchId;
+    return { data: { ...card, hasPhoto: !!photoKey, photoUrl: photoKey ? `/api/v1/admin/id-cards/${id}/photo` : null, qr: `C1.${qrSecret}` } };
+  }
+
+  @Get(':id/photo') @RequirePermissions('students.manage')
+  async photo(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
+    const s = await this.db.student.findFirst({ where: { id, status: 'ACTIVE', deletedAt: null, ...branchFilter(a) }, select: { branchId: true, photoKey: true } });
+    if (!s?.photoKey) throw Errors.notFound();
+    assertBranch(a, s.branchId);
+    const ext = s.photoKey.split('.').pop()!.toLowerCase();
+    sendPrivateInline(res, s.photoKey.replace(/\.\w+$/, ''), `student-photo.${ext}`, mimeOf(`x.${ext}`));
+  }
+
+  @Post() @RequirePermissions('students.manage')
+  async cards(@Auth() a: AuthContext, @Body(new ZodPipe(z.object({ studentIds: z.array(uuid).min(1).max(200) }))) b: { studentIds: string[] }) {
+    const rows = await this.db.student.findMany({
+      where: { id: { in: b.studentIds }, status: 'ACTIVE', deletedAt: null, ...branchFilter(a) },
+      select: { id: true, studentNo: true, fullNameEn: true, fullNameSi: true, preferredName: true, qrSecret: true, branch: { select: { id: true, name: true, nameSi: true } }, grade: { select: { nameEn: true, nameSi: true } } },
+      orderBy: { studentNo: 'asc' },
+    });
+    await audit(this.db, a, 'idcard.printed', 'Student', undefined, { count: rows.length, studentIds: rows.map((r) => r.id) });
+    return { data: rows.map(({ qrSecret, ...s }) => ({ ...s, qr: `C1.${qrSecret}` })), meta: { skipped: b.studentIds.length - rows.length } };
+  }
+
+  @Post(':id/reissue') @RequirePermissions('students.manage')
+  async reissue(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    const s = await this.db.student.findUnique({ where: { id }, select: { branchId: true } });
+    if (!s) throw Errors.notFound();
+    assertBranch(a, s.branchId);
+    await this.db.student.update({ where: { id }, data: { qrSecret: randomUUID() } });
+    await audit(this.db, a, 'idcard.reissued', 'Student', id);
+    return { data: { reissued: true } };
   }
 }

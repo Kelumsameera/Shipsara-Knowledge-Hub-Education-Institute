@@ -48,9 +48,13 @@ export class AttendanceService {
   /** Sessions the scanner may record attendance for today. */
   async activeSessions(auth: AuthContext) {
     const now = Date.now();
+    // Today's Colombo calendar day (UTC+05:30), widened by the old ±2 h window around now.
+    const off = 330 * 60_000;
+    const dayStart = Math.floor((now + off) / 86_400_000) * 86_400_000 - off;
+    const from = Math.min(dayStart, now - 2 * 3600_000), to = Math.max(dayStart + 86_400_000, now + 2 * 3600_000);
     const sessions = await this.db.classSession.findMany({
       where: {
-        startsAt: { lte: new Date(now + 2 * 3600_000) }, endsAt: { gte: new Date(now - 2 * 3600_000) },
+        startsAt: { lt: new Date(to) }, endsAt: { gt: new Date(from) },
         status: { notIn: ['CANCELLED', 'RESCHEDULED'] },
         class: {
           ...(auth.branchIds ? { branchId: { in: auth.branchIds } } : {}),

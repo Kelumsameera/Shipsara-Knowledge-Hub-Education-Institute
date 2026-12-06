@@ -1,7 +1,8 @@
 // Finance E2E: invoices, cash/bank payments, verification, receipts, PayHere notify, refunds, packages.
 // Needs the API running with the LOCAL TEST PayHere values from apps/api/.env (not a real merchant).
 import { createHash } from 'node:crypto';
-const API = process.env.API ?? 'http://localhost:4000/api/v1';
+import { isolatedApi } from './_guard.mjs';
+const API = await isolatedApi();
 const SECRET = process.env.PAYHERE_MERCHANT_SECRET ?? 'local-test-secret-not-real';
 let pass = 0, fail = 0;
 const check = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${n} ${c ? '' : x}`); };

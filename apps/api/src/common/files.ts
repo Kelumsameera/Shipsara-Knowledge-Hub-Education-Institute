@@ -46,4 +46,13 @@ export function sendPrivate(res: Response, key: string, name: string, mime = 'ap
   res.set({ 'Content-Type': mime, 'Content-Length': String(size), 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(safeName(name))}`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
   createReadStream(file).pipe(res);
 }
+/** Stream an authenticated image for an in-app preview without making it public. */
+export function sendPrivateInline(res: Response, key: string, name: string, mime = 'application/octet-stream') {
+  const file = path.join(STORAGE_ROOT, key);
+  if (!file.startsWith(STORAGE_ROOT + path.sep)) throw Errors.notFound();
+  let size: number;
+  try { size = statSync(file).size; } catch { throw Errors.notFound(); }
+  res.set({ 'Content-Type': mime, 'Content-Length': String(size), 'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(safeName(name))}`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
+  createReadStream(file).pipe(res);
+}
 export const mimeOf = (name: string) => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' } as Record<string, string>)[name.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream';

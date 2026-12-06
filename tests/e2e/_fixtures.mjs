@@ -1,11 +1,13 @@
 // Shared, test-owned fixtures. Every record created here is unique to the run (random tag), so tests never
 // depend on the seeded sample schedule or on the current time of day.
 import { readFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 export function workerLog() {
-  const p = process.env.WORKER_LOG;
-  if (!p || !existsSync(p)) {
-    console.error('WORKER_LOG must point at the running worker\'s stdout file (dev adapters print messages there).');
+  // Default: the file `pnpm dev:all` writes the worker's output to. Override with WORKER_LOG.
+  const p = process.env.WORKER_LOG || fileURLToPath(new URL('../../.dev-logs/worker.log', import.meta.url));
+  if (!existsSync(p)) {
+    console.error(`Worker log not found at ${p}. Start the stack with pnpm dev:all or set WORKER_LOG to the running worker's stdout file.`);
     process.exit(2);
   }
   return p;
@@ -40,8 +42,19 @@ export async function createTeacher(call, admin, tag, password = 'TeacherPass123
   return { id: r.body.data.id, name: `E2E Teacher ${tag}`, token: acc.body.data.accessToken };
 }
 
-/** Colombo wall-clock (UTC+05:30) date/time `min` minutes from now, never crossing midnight. */
+/** Colombo wall-clock (UTC+05:30) date/time `min` minutes from now. */
 export function colomboAt(min) {
   const s = new Date(Date.now() + 330 * 60_000 + min * 60_000).toISOString();
   return { date: s.slice(0, 10), time: s.slice(11, 16) };
+}
+
+export function colomboTodayWindow(before, after) {
+  const { date } = colomboAt(0);
+  const start = colomboAt(-before);
+  const end = colomboAt(after);
+  return {
+    date,
+    startTime: start.date === date ? start.time : '00:00',
+    endTime: end.date === date ? end.time : '23:59',
+  };
 }

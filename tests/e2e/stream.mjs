@@ -1,10 +1,13 @@
 // Notification SSE stream: auth required, each user receives only their own state, changes are pushed.
-const API = process.env.API ?? 'http://localhost:4000/api/v1';
+import { isolatedApi } from './_guard.mjs';
+const API = await isolatedApi();
 let pass = 0, fail = 0;
 const check = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${n} ${c ? '' : x}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function call(method, path, token, body) {
   const r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', 'x-client': 'mobile', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  // Login is rate-limited per IP; wait it out like the other suites instead of failing on 429.
+  if (r.status === 429) { await sleep(20000); return call(method, path, token, body); }
   const t = await r.text(); return { status: r.status, body: t ? JSON.parse(t) : null };
 }
 /** Opens a stream and records every `notifications` event. */

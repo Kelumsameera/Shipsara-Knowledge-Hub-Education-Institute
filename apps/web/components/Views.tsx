@@ -13,11 +13,11 @@ export function useLoad<T>(path: string | null, deps: unknown[] = []) {
   useEffect(reload, [path, ...deps]);
   return { data, error, loading, reload };
 }
-export function State({ loading, error, empty, emptyText, children }: { loading: boolean; error: unknown; empty?: boolean; emptyText?: string; children: React.ReactNode }) {
+export function State({ loading, error, empty, emptyText, children }: { loading: boolean; error: unknown; empty?: boolean; emptyText?: React.ReactNode; children: React.ReactNode }) {
   const t = useT();
   if (loading) return <p className="muted" aria-busy="true">{t('web.loading')}</p>;
   if (error) return <div className="alert alert-bad" role="alert">{errorMessage(error, t)}</div>;
-  if (empty) return <p className="muted">{emptyText}</p>;
+  if (empty) return typeof emptyText === 'string' || emptyText == null ? <p className="muted">{emptyText}</p> : <>{emptyText}</>;
   return <>{children}</>;
 }
 

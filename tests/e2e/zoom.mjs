@@ -1,7 +1,8 @@
 // Online classes / Zoom E2E (DEV adapter — no Zoom credentials; webhook signed with the LOCAL test secret).
 import { createHmac } from 'node:crypto';
 import { createTeacher } from './_fixtures.mjs';
-const API = process.env.API ?? 'http://localhost:4000/api/v1';
+import { isolatedApi } from './_guard.mjs';
+const API = await isolatedApi();
 const SECRET = process.env.ZOOM_WEBHOOK_SECRET ?? 'local-zoom-webhook-test-secret';
 let pass = 0, fail = 0;
 const check = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${n} ${c ? '' : x}`); };

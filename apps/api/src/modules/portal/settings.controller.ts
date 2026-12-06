@@ -1,35 +1,87 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
-import { z } from 'zod';
-import { Auth, AuthContext, PrismaService, ZodPipe, Errors, RequirePermissions, audit, encrypt, decrypt } from '../../common/core';
-import { SETTING_SCHEMAS, SettingKey, getSetting, invalidateSetting } from '../../common/settings';
-import { maskSecret, getIntegration } from '../../common/integrations';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+} from "@nestjs/common";
+import { ApiTags } from "@nestjs/swagger";
+import { z } from "zod";
+import {
+  Auth,
+  AuthContext,
+  PrismaService,
+  ZodPipe,
+  Errors,
+  RequirePermissions,
+  audit,
+  encrypt,
+  decrypt,
+} from "../../common/core";
+import {
+  SETTING_SCHEMAS,
+  SettingKey,
+  getSetting,
+  invalidateSetting,
+} from "../../common/settings";
+import { maskSecret, getIntegration } from "../../common/integrations";
 
 /** Integration field definitions. Secret fields are write-only: the API only ever returns a mask. */
 const KINDS = {
-  SMS: { providers: ['notifylk'], pub: ['userId', 'senderId'], secret: ['apiKey'], required: ['userId', 'senderId', 'apiKey'] },
-  SMTP: { providers: ['smtp'], pub: ['host', 'port', 'secure', 'user', 'from', 'fromName', 'replyTo'], secret: ['pass'], required: ['host', 'port', 'from'] },
-  ZOOM: { providers: ['zoom'], pub: ['defaultHost'], secret: ['accountId', 'clientId', 'clientSecret', 'webhookSecret'], required: ['accountId', 'clientId', 'clientSecret'] },
-  PAYHERE: { providers: ['payhere'], pub: ['merchantId'], secret: ['merchantSecret'], required: ['merchantId', 'merchantSecret'] },
+  SMS: {
+    providers: ["notifylk"],
+    pub: ["userId", "senderId"],
+    secret: ["apiKey"],
+    required: ["userId", "senderId", "apiKey"],
+  },
+  SMTP: {
+    providers: ["smtp"],
+    pub: ["host", "port", "secure", "user", "from", "fromName", "replyTo"],
+    secret: ["pass"],
+    required: ["host", "port", "from"],
+  },
+  ZOOM: {
+    providers: ["zoom"],
+    pub: ["defaultHost", "autoRecording", "recordingConsentConfirmed"],
+    secret: ["accountId", "clientId", "clientSecret", "webhookSecret"],
+    required: ["accountId", "clientId", "clientSecret"],
+  },
+  PAYHERE: {
+    providers: ["payhere"],
+    pub: ["merchantId"],
+    secret: ["merchantSecret"],
+    required: ["merchantId", "merchantSecret"],
+  },
 } as const;
 type Kind = keyof typeof KINDS;
-const kindOf = (k: string): Kind => { if (!(k in KINDS)) throw Errors.notFound(); return k as Kind; };
+const kindOf = (k: string): Kind => {
+  if (!(k in KINDS)) throw Errors.notFound();
+  return k as Kind;
+};
 /** Values that are obviously placeholders must never be accepted for live (non-sandbox) production use. */
-const PLACEHOLDER = /^(x+|test|demo|dev|sample|example|changeme|placeholder|your[-_ ]?.*|dummy|fake|local-.*|.*-dev-only|.*example\.com)$/i;
+const PLACEHOLDER =
+  /^(x+|test|demo|dev|sample|example|changeme|placeholder|your[-_ ]?.*|dummy|fake|local-.*|.*-dev-only|.*example\.com)$/i;
 
-const intBody = z.object({
-  provider: z.string().max(40), isEnabled: z.boolean(), isSandbox: z.boolean(),
-  config: z.record(z.string().max(300)).default({}),
-  /** Omit a secret (or send empty) to keep the stored value. */
-  secrets: z.record(z.string().max(500)).default({}),
-}).strict();
+const intBody = z
+  .object({
+    provider: z.string().max(40),
+    isEnabled: z.boolean(),
+    isSandbox: z.boolean(),
+    config: z.record(z.string().max(300)).default({}),
+    /** Omit a secret (or send empty) to keep the stored value. */
+    secrets: z.record(z.string().max(500)).default({}),
+  })
+  .strict();
 
-@ApiTags('settings')
-@Controller('admin')
+@ApiTags("settings")
+@Controller("admin")
 export class SettingsController {
   constructor(private db: PrismaService) {}
 
-  @Get('settings') @RequirePermissions('settings.manage')
+  @Get("settings")
+  @RequirePermissions("settings.manage")
   async all() {
     const keys = Object.keys(SETTING_SCHEMAS) as SettingKey[];
     const data: Record<string, unknown> = {};
@@ -37,15 +89,34 @@ export class SettingsController {
     return { data };
   }
 
-  @Put('settings/:key') @RequirePermissions('settings.manage')
-  async save(@Auth() a: AuthContext, @Param('key') key: string, @Body() body: unknown) {
-    if (!(key in SETTING_SCHEMAS)) throw Errors.badRequest('UNKNOWN_SETTING');
+  @Put("settings/:key")
+  @RequirePermissions("settings.manage")
+  async save(
+    @Auth() a: AuthContext,
+    @Param("key") key: string,
+    @Body() body: unknown,
+  ) {
+    if (!(key in SETTING_SCHEMAS)) throw Errors.badRequest("UNKNOWN_SETTING");
     const parsed = SETTING_SCHEMAS[key as SettingKey].safeParse(body);
-    if (!parsed.success) throw Errors.badRequest('VALIDATION', parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
+    if (!parsed.success)
+      throw Errors.badRequest(
+        "VALIDATION",
+        parsed.error.issues.map((i) => ({
+          path: i.path.join("."),
+          message: i.message,
+        })),
+      );
     const before = await this.db.systemSetting.findUnique({ where: { key } });
-    await this.db.systemSetting.upsert({ where: { key }, create: { key, value: parsed.data as never }, update: { value: parsed.data as never } });
+    await this.db.systemSetting.upsert({
+      where: { key },
+      create: { key, value: parsed.data as never },
+      update: { value: parsed.data as never },
+    });
     invalidateSetting(key);
-    await audit(this.db, a, 'settings.updated', 'SystemSetting', key, { before: before?.value ?? null, after: parsed.data });
+    await audit(this.db, a, "settings.updated", "SystemSetting", key, {
+      before: before?.value ?? null,
+      after: parsed.data,
+    });
     return { data: parsed.data };
   }
 
@@ -53,75 +124,221 @@ export class SettingsController {
   private async view(kind: Kind) {
     const row = await this.db.integrationConfig.findUnique({ where: { kind } });
     const eff = await getIntegration(this.db, kind);
-    const sec: Record<string, string> = row?.secretsEnc ? JSON.parse(decrypt(row.secretsEnc)) : {};
-    const test = await this.db.systemSetting.findUnique({ where: { key: `integration.test.${kind}` } });
+    const sec: Record<string, string> = row?.secretsEnc
+      ? JSON.parse(decrypt(row.secretsEnc))
+      : {};
+    const test = await this.db.systemSetting.findUnique({
+      where: { key: `integration.test.${kind}` },
+    });
     return {
-      kind, fields: KINDS[kind], provider: row?.provider ?? KINDS[kind].providers[0], isEnabled: row?.isEnabled ?? false, isSandbox: row?.isSandbox ?? true,
+      kind,
+      fields: KINDS[kind],
+      provider: row?.provider ?? KINDS[kind].providers[0],
+      isEnabled: row?.isEnabled ?? false,
+      isSandbox: row?.isSandbox ?? true,
       config: (row?.publicConfig ?? {}) as Record<string, string>,
-      secrets: Object.fromEntries(KINDS[kind].secret.map((f) => [f, maskSecret(sec[f])])),
-      active: { source: eff.source, configured: eff.configured, sandbox: eff.sandbox }, lastTest: test?.value ?? null, updatedAt: row?.updatedAt ?? null,
+      secrets: Object.fromEntries(
+        KINDS[kind].secret.map((f) => [f, maskSecret(sec[f])]),
+      ),
+      active: {
+        source: eff.source,
+        configured: eff.configured,
+        sandbox: eff.sandbox,
+      },
+      lastTest: test?.value ?? null,
+      updatedAt: row?.updatedAt ?? null,
     };
   }
 
-  @Get('integrations') @RequirePermissions('integrations.manage')
-  async integrations() { return { data: await Promise.all((Object.keys(KINDS) as Kind[]).map((k) => this.view(k))) }; }
+  @Get("integrations")
+  @RequirePermissions("integrations.manage")
+  async integrations() {
+    return {
+      data: await Promise.all(
+        (Object.keys(KINDS) as Kind[]).map((k) => this.view(k)),
+      ),
+    };
+  }
 
-  @Put('integrations/:kind') @RequirePermissions('integrations.manage')
-  async saveIntegration(@Auth() a: AuthContext, @Param('kind') k: string, @Body(new ZodPipe(intBody)) b: z.infer<typeof intBody>) {
-    const kind = kindOf(k); const def = KINDS[kind];
-    if (!(def.providers as readonly string[]).includes(b.provider)) throw Errors.badRequest('UNKNOWN_PROVIDER');
-    const unknown = [...Object.keys(b.config).filter((f) => !(def.pub as readonly string[]).includes(f)), ...Object.keys(b.secrets).filter((f) => !(def.secret as readonly string[]).includes(f))];
-    if (unknown.length) throw Errors.badRequest('UNKNOWN_FIELD', unknown);
+  @Put("integrations/:kind")
+  @RequirePermissions("integrations.manage")
+  async saveIntegration(
+    @Auth() a: AuthContext,
+    @Param("kind") k: string,
+    @Body(new ZodPipe(intBody)) b: z.infer<typeof intBody>,
+  ) {
+    const kind = kindOf(k);
+    const def = KINDS[kind];
+    if (!(def.providers as readonly string[]).includes(b.provider))
+      throw Errors.badRequest("UNKNOWN_PROVIDER");
+    const unknown = [
+      ...Object.keys(b.config).filter(
+        (f) => !(def.pub as readonly string[]).includes(f),
+      ),
+      ...Object.keys(b.secrets).filter(
+        (f) => !(def.secret as readonly string[]).includes(f),
+      ),
+    ];
+    if (unknown.length) throw Errors.badRequest("UNKNOWN_FIELD", unknown);
     const row = await this.db.integrationConfig.findUnique({ where: { kind } });
-    const old: Record<string, string> = row?.secretsEnc ? JSON.parse(decrypt(row.secretsEnc)) : {};
-    const secrets = { ...old, ...Object.fromEntries(Object.entries(b.secrets).filter(([, v]) => v.trim() !== '').map(([f, v]) => [f, v.trim()])) };
-    const config = Object.fromEntries(Object.entries(b.config).map(([f, v]) => [f, v.trim()]).filter(([, v]) => v !== ''));
+    const old: Record<string, string> = row?.secretsEnc
+      ? JSON.parse(decrypt(row.secretsEnc))
+      : {};
+    const secrets = {
+      ...old,
+      ...Object.fromEntries(
+        Object.entries(b.secrets)
+          .filter(([, v]) => v.trim() !== "")
+          .map(([f, v]) => [f, v.trim()]),
+      ),
+    };
+    const config = Object.fromEntries(
+      Object.entries(b.config)
+        .map(([f, v]) => [f, v.trim()])
+        .filter(([, v]) => v !== ""),
+    );
     const all: Record<string, string> = { ...config, ...secrets };
     if (b.isEnabled) {
       const missing = def.required.filter((f) => !all[f]);
-      if (missing.length) throw Errors.badRequest('MISSING_FIELDS', missing);
-      if (process.env.NODE_ENV === 'production' && !b.isSandbox && Object.values(all).some((v) => PLACEHOLDER.test(v))) throw Errors.badRequest('PLACEHOLDER_CREDENTIALS');
+      if (missing.length) throw Errors.badRequest("MISSING_FIELDS", missing);
+      if (
+        process.env.NODE_ENV === "production" &&
+        !b.isSandbox &&
+        Object.values(all).some((v) => PLACEHOLDER.test(v))
+      )
+        throw Errors.badRequest("PLACEHOLDER_CREDENTIALS");
     }
-    if (kind === 'SMTP' && config.port && !/^\d{2,5}$/.test(config.port)) throw Errors.badRequest('PORT');
+    if (kind === "SMTP" && config.port && !/^\d{2,5}$/.test(config.port))
+      throw Errors.badRequest("PORT");
     await this.db.integrationConfig.upsert({
       where: { kind },
-      create: { kind, provider: b.provider, isEnabled: b.isEnabled, isSandbox: b.isSandbox, publicConfig: config, secretsEnc: Object.keys(secrets).length ? encrypt(JSON.stringify(secrets)) : null },
-      update: { provider: b.provider, isEnabled: b.isEnabled, isSandbox: b.isSandbox, publicConfig: config, secretsEnc: Object.keys(secrets).length ? encrypt(JSON.stringify(secrets)) : null },
+      create: {
+        kind,
+        provider: b.provider,
+        isEnabled: b.isEnabled,
+        isSandbox: b.isSandbox,
+        publicConfig: config,
+        secretsEnc: Object.keys(secrets).length
+          ? encrypt(JSON.stringify(secrets))
+          : null,
+      },
+      update: {
+        provider: b.provider,
+        isEnabled: b.isEnabled,
+        isSandbox: b.isSandbox,
+        publicConfig: config,
+        secretsEnc: Object.keys(secrets).length
+          ? encrypt(JSON.stringify(secrets))
+          : null,
+      },
     });
     // Audit which fields changed — never their values.
-    await audit(this.db, a, 'integration.updated', 'IntegrationConfig', kind, { provider: b.provider, isEnabled: b.isEnabled, isSandbox: b.isSandbox, config, secretsChanged: Object.keys(b.secrets).filter((f) => b.secrets[f].trim() !== '') });
+    await audit(this.db, a, "integration.updated", "IntegrationConfig", kind, {
+      provider: b.provider,
+      isEnabled: b.isEnabled,
+      isSandbox: b.isSandbox,
+      config,
+      secretsChanged: Object.keys(b.secrets).filter(
+        (f) => b.secrets[f].trim() !== "",
+      ),
+    });
     return { data: await this.view(kind) };
   }
 
   /** Real connection test against the provider. Results are recorded honestly; nothing is assumed to work. */
-  @Post('integrations/:kind/test') @HttpCode(200) @RequirePermissions('integrations.manage')
-  async test(@Auth() a: AuthContext, @Param('kind') k: string) {
+  @Post("integrations/:kind/test")
+  @HttpCode(200)
+  @RequirePermissions("integrations.manage")
+  async test(@Auth() a: AuthContext, @Param("kind") k: string) {
     const kind = kindOf(k);
-    const i = await getIntegration<Record<string, string>, Record<string, string>>(this.db, kind);
+    const i = await getIntegration<
+      Record<string, string>,
+      Record<string, string>
+    >(this.db, kind);
     let result: { ok: boolean; code: string; detail?: string };
-    if (!i.configured) result = { ok: false, code: 'NOT_CONFIGURED' };
+    if (!i.configured) result = { ok: false, code: "NOT_CONFIGURED" };
     else {
       try {
-        if (kind === 'SMS') {
-          const r = await fetch(`https://app.notify.lk/api/v1/status?${new URLSearchParams({ user_id: i.config.userId ?? '', api_key: i.secrets.apiKey ?? '' })}`, { signal: AbortSignal.timeout(10_000) });
-          const j = (await r.json().catch(() => ({}))) as { status?: string; data?: { active?: boolean; acc_balance?: number } };
-          result = j.status === 'success' ? { ok: true, code: 'CONNECTED', detail: j.data?.acc_balance != null ? `balance ${j.data.acc_balance}` : undefined } : { ok: false, code: 'REJECTED', detail: `HTTP ${r.status}` };
-        } else if (kind === 'SMTP') {
-          const nodemailer: any = await import('nodemailer' as string).catch(() => null);
-          if (!nodemailer) result = { ok: false, code: 'NOT_AVAILABLE' };
-          else { await nodemailer.createTransport({ host: i.config.host, port: Number(i.config.port ?? 587), secure: String(i.config.secure) === 'true', auth: i.config.user ? { user: i.config.user, pass: i.secrets.pass } : undefined, connectionTimeout: 10_000 }).verify(); result = { ok: true, code: 'CONNECTED' }; }
-        } else if (kind === 'ZOOM') {
-          const r = await fetch(`https://zoom.us/oauth/token?grant_type=account_credentials&account_id=${encodeURIComponent(i.secrets.accountId ?? '')}`, { method: 'POST', headers: { authorization: `Basic ${Buffer.from(`${i.secrets.clientId}:${i.secrets.clientSecret}`).toString('base64')}` }, signal: AbortSignal.timeout(10_000) });
-          result = r.ok ? { ok: true, code: 'CONNECTED' } : { ok: false, code: 'REJECTED', detail: `HTTP ${r.status}` };
+        if (kind === "SMS") {
+          const r = await fetch(
+            `https://app.notify.lk/api/v1/status?${new URLSearchParams({ user_id: i.config.userId ?? "", api_key: i.secrets.apiKey ?? "" })}`,
+            { signal: AbortSignal.timeout(10_000) },
+          );
+          const j = (await r.json().catch(() => ({}))) as {
+            status?: string;
+            data?: { active?: boolean; acc_balance?: number };
+          };
+          result =
+            j.status === "success"
+              ? {
+                  ok: true,
+                  code: "CONNECTED",
+                  detail:
+                    j.data?.acc_balance != null
+                      ? `balance ${j.data.acc_balance}`
+                      : undefined,
+                }
+              : { ok: false, code: "REJECTED", detail: `HTTP ${r.status}` };
+        } else if (kind === "SMTP") {
+          const nodemailer: any = await import("nodemailer" as string).catch(
+            () => null,
+          );
+          if (!nodemailer) result = { ok: false, code: "NOT_AVAILABLE" };
+          else {
+            await nodemailer
+              .createTransport({
+                host: i.config.host,
+                port: Number(i.config.port ?? 587),
+                secure: String(i.config.secure) === "true",
+                auth: i.config.user
+                  ? { user: i.config.user, pass: i.secrets.pass }
+                  : undefined,
+                connectionTimeout: 10_000,
+              })
+              .verify();
+            result = { ok: true, code: "CONNECTED" };
+          }
+        } else if (kind === "ZOOM") {
+          const r = await fetch(
+            `https://zoom.us/oauth/token?grant_type=account_credentials&account_id=${encodeURIComponent(i.secrets.accountId ?? "")}`,
+            {
+              method: "POST",
+              headers: {
+                authorization: `Basic ${Buffer.from(`${i.secrets.clientId}:${i.secrets.clientSecret}`).toString("base64")}`,
+              },
+              signal: AbortSignal.timeout(10_000),
+            },
+          );
+          result = r.ok
+            ? { ok: true, code: "CONNECTED" }
+            : { ok: false, code: "REJECTED", detail: `HTTP ${r.status}` };
         } else {
           // PayHere has no credential-check endpoint; only a real sandbox checkout proves it works.
-          result = { ok: false, code: 'NOT_VERIFIABLE' };
+          result = { ok: false, code: "NOT_VERIFIABLE" };
         }
-      } catch (e) { result = { ok: false, code: 'UNREACHABLE', detail: (e as Error).message.slice(0, 120) }; }
+      } catch (e) {
+        result = {
+          ok: false,
+          code: "UNREACHABLE",
+          detail: (e as Error).message.slice(0, 120),
+        };
+      }
     }
-    const value = { ...result, at: new Date().toISOString(), source: i.source, sandbox: i.sandbox };
-    await this.db.systemSetting.upsert({ where: { key: `integration.test.${kind}` }, create: { key: `integration.test.${kind}`, value }, update: { value } });
-    await audit(this.db, a, 'integration.tested', 'IntegrationConfig', kind, { ok: result.ok, code: result.code });
+    const value = {
+      ...result,
+      at: new Date().toISOString(),
+      source: i.source,
+      sandbox: i.sandbox,
+    };
+    await this.db.systemSetting.upsert({
+      where: { key: `integration.test.${kind}` },
+      create: { key: `integration.test.${kind}`, value },
+      update: { value },
+    });
+    await audit(this.db, a, "integration.tested", "IntegrationConfig", kind, {
+      ok: result.ok,
+      code: result.code,
+    });
     return { data: value };
   }
 }

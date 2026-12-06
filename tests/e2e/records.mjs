@@ -1,5 +1,6 @@
 // Certificates (manual issue, public verify, scoped revoke) and the subscriptions list. Test-owned student only.
-const API = process.env.API ?? 'http://localhost:4000/api/v1';
+import { isolatedApi } from './_guard.mjs';
+const API = await isolatedApi();
 let pass = 0, fail = 0;
 const check = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${n} ${c ? '' : x}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -39,5 +40,32 @@ const subs = await call('GET', '/admin/subscriptions?pageSize=5', accountant);
 check('accountant lists subscriptions with status counts', subs.status === 200 && typeof subs.body.meta.counts === 'object', subs.raw.slice(0, 200));
 check('parent cannot list all subscriptions', (await call('GET', '/admin/subscriptions', parent)).status === 403);
 check('invalid status filter rejected', (await call('GET', '/admin/subscriptions?status=FREE', accountant)).status === 400);
+
+// Subscription start → list → cancel, on the test-owned student.
+const teacher = await login('teacher@dev.skh.local');
+const pkgs = (await call('GET', '/packages', null)).body.data;
+if (!pkgs?.length) { check('an active package exists for the subscription workflow', false, 'no active packages seeded'); }
+else {
+  const pkgId = pkgs[0].id;
+  check('teacher cannot start a subscription', (await call('POST', `/students/${sid}/subscriptions`, teacher, { packageId: pkgId })).status === 403);
+  check('unknown student is 404', (await call('POST', '/students/00000000-0000-4000-8000-000000000000/subscriptions', accountant, { packageId: pkgId })).status === 404);
+  const st = await call('POST', `/students/${sid}/subscriptions`, accountant, { packageId: pkgId });
+  const subId = st.body?.data?.id;
+  check('accountant starts a subscription (pending invoice)', [200, 201].includes(st.status) && subId && st.body.data.status === 'PENDING', st.raw.slice(0, 300));
+  const again = await call('POST', `/students/${sid}/subscriptions`, accountant, { packageId: pkgId });
+  check('repeat start reuses the unpaid invoice', again.body?.data?.id === subId, again.raw.slice(0, 200));
+  const listed = await call('GET', `/admin/subscriptions?q=Cert Test ${tag}`, accountant);
+  check('new subscription listed with student and invoice', listed.body.data.length === 1 && listed.body.data[0].id === subId && listed.body.data[0].invoice?.number, listed.raw.slice(0, 300));
+  check('parent of another family cannot cancel', [403, 404].includes((await call('POST', `/subscriptions/${subId}/cancel`, parent, { reason: 'not my child' })).status));
+  check('teacher cannot cancel', (await call('POST', `/subscriptions/${subId}/cancel`, teacher, { reason: 'not allowed' })).status === 403);
+  check('cancel needs a reason', (await call('POST', `/subscriptions/${subId}/cancel`, accountant, { reason: 'x' })).status === 400);
+  const cx = await call('POST', `/subscriptions/${subId}/cancel`, accountant, { reason: `E2E cancel ${tag}` });
+  check('accountant cancels', cx.status === 200 && cx.body.data.status === 'CANCELLED' && cx.body.data.autoRenew === false, cx.raw.slice(0, 200));
+  check('second cancel refused', (await call('POST', `/subscriptions/${subId}/cancel`, accountant, { reason: 'again please' })).body?.error?.code === 'SUBSCRIPTION_NOT_ACTIVE');
+  check('cancelled filter finds it', (await call('GET', `/admin/subscriptions?q=Cert Test ${tag}&status=CANCELLED`, accountant)).body.data.length === 1);
+  const au = await call('GET', `/admin/audit?action=subscription.cancelled&q=${subId}`, admin);
+  check('cancellation audited with reason', JSON.stringify(au.body.data).includes(`E2E cancel ${tag}`), au.raw.slice(0, 300));
+  check('cancel of unknown subscription is 404', (await call('POST', '/subscriptions/00000000-0000-4000-8000-000000000000/cancel', accountant, { reason: 'does not exist' })).status === 404);
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -1,5 +1,5 @@
 'use client';
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Columns3, Download, Printer, RefreshCw, Search, X } from 'lucide-react';
 import { useT } from '@/lib/i18n';
@@ -19,6 +19,7 @@ type Props<R> = {
   path: string; columns: Column<R>[]; rowKey?: (r: R) => string;
   id: string; filters?: Filter[]; searchable?: boolean; pageSize?: number;
   selectable?: boolean; bulkActions?: (rows: R[], clear: () => void) => React.ReactNode;
+  onSelectionChange?: (rows: R[]) => void;
   toolbar?: React.ReactNode; onRow?: (r: R) => void; emptyText?: string; title?: string;
   /** Client-side mode: API returns the whole list (no meta). Search/sort/paging happen in the browser. */
   client?: boolean; reloadKey?: unknown;
@@ -28,7 +29,7 @@ function cellText(v: unknown) { return v == null ? '' : typeof v === 'string' ||
 function toCsv<R>(cols: Column<R>[], rows: R[]) {
   const esc = (s: string) => /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   // Prefix formula-like cells so spreadsheets do not execute them (CSV injection).
-  const safe = (s: string) => /^[=+\-@]/.test(s) ? `'${s}` : s;
+  const safe = (s: string) => /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
   const lines = [cols.map((c) => esc(c.header)).join(',')];
   for (const r of rows) lines.push(cols.map((c) => esc(safe(cellText(c.csv ? c.csv(r) : c.cell(r))))).join(','));
   return '﻿' + lines.join('\r\n');
@@ -50,7 +51,7 @@ function Table<R extends Record<string, any>>(p: Props<R>) {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [hidden, setHidden] = useState<Set<string>>(() => new Set(p.columns.filter((c) => c.hidden).map((c) => c.key)));
   const [colMenu, setColMenu] = useState(false);
-  const key = p.rowKey ?? ((r: R) => String(r.id));
+  const key = useCallback(p.rowKey ?? ((r: R) => String(r.id)), [p.rowKey]);
 
   useEffect(() => { try { const v = localStorage.getItem(`skh_cols_${p.id}`); if (v) setHidden(new Set(JSON.parse(v))); } catch {} }, [p.id]);
   useEffect(() => setDraft(q), [q]);
@@ -99,7 +100,10 @@ function Table<R extends Record<string, any>>(p: Props<R>) {
     const blob = new Blob([toCsv(cols, shown)], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${p.id}-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
   }
-  const selected = shown.filter((r) => sel.has(key(r)));
+  const selected = useMemo(() => shown.filter((r) => sel.has(key(r))), [shown, sel, key]);
+  const selectionCallback = useRef(p.onSelectionChange);
+  selectionCallback.current = p.onSelectionChange;
+  useEffect(() => { selectionCallback.current?.(selected); }, [selected]);
   const allSel = shown.length > 0 && selected.length === shown.length;
 
   return (

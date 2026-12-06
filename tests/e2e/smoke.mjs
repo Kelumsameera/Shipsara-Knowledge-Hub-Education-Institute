@@ -1,5 +1,6 @@
 // End-to-end smoke against a running API with seeded dev data. Usage: node tests/e2e/smoke.mjs
-const API = process.env.API ?? 'http://localhost:4000/api/v1';
+import { isolatedApi } from './_guard.mjs';
+const API = await isolatedApi();
 const PW = 'Shipsara@2026';
 let pass = 0, fail = 0;
 const check = (name, cond, extra = '') => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name} ${cond ? '' : extra}`); };

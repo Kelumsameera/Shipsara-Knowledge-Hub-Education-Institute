@@ -1,0 +1,29 @@
+{
+  "name": "@skh/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "^3.1.1",
+    "expo": "^53.0.0",
+    "expo-camera": "^16.1.6",
+    "expo-device": "^7.1.4",
+    "expo-notifications": "^0.31.4",
+    "expo-secure-store": "^14.0.1",
+    "expo-status-bar": "^2.2.3",
+    "react": "19.0.0",
+    "react-native": "0.79.2",
+    "react-native-qrcode-svg": "^6.3.15",
+    "react-native-svg": "^15.11.2"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.8.0"
+  }
+}
