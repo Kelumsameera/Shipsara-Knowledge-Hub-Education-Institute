@@ -2,6 +2,16 @@
 
 Learning and institute management platform (physical, online and recorded classes; attendance; finance; exams) with Sinhala and English interfaces.
 
+## Screenshots
+
+Public Sinhala/English homepage:
+
+![Sipsara Knowledge Hub homepage](docs/screenshots/public-homepage.png)
+
+Course catalogue:
+
+![Sipsara Knowledge Hub course catalogue](docs/screenshots/course-catalogue.png)
+
 **Status:** in active development — see [PROJECT_STATE.md](PROJECT_STATE.md). Setup and conventions: [AGENTS.md](AGENTS.md).
 
 ## Administrator access
