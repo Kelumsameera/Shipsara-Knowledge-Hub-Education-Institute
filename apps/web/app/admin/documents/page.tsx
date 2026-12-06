@@ -40,6 +40,7 @@ type Template = {
   documentType: string;
   language: "en" | "si";
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  isDefault: boolean;
   widthMm: number;
   heightMm: number;
   orientation: "portrait" | "landscape";
@@ -232,6 +233,9 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
   activeSideRef.current = activeSide;
 
   const selected = useMemo(() => elements.find((e) => e.id === selectedId) ?? null, [elements, selectedId]);
+  const studentPhotoUrl = previewStudent?.photoUrl
+    ? `${previewStudent.photoUrl}${previewStudent.photoUrl.includes("?") ? "&" : "?"}v=${previewReload}`
+    : null;
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -318,7 +322,8 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
 
   useEffect(() => {
     if (!loaded || !requestedType || template) return;
-    const match = templates.find((row) => row.documentType === requestedType && row.status !== "ARCHIVED");
+    const available = templates.filter((row) => row.documentType === requestedType && row.status !== "ARCHIVED");
+    const match = available.find((row) => row.isDefault) ?? available[0];
     if (match) openTemplate(match);
     else setCreate(true);
   }, [loaded, requestedType, templates, template]);
@@ -594,7 +599,7 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
         const style = `left:${x}mm;top:${y}mm;width:${width}mm;height:${height}mm;color:${cssColor(e.color, "#211831")};background:${cssColor(e.background, "transparent")};font-size:${bounded(e.fontSize, 12, 5, 120)}px;font-weight:${bounded(e.fontWeight, 500, 100, 900)};font-family:${fontFamily};text-align:${textAlign};border:${bounded(e.borderWidth, 0, 0, 12)}px solid ${cssColor(e.color, "#512DA8")};opacity:${bounded(e.opacity, 1, 0, 1)};transform:rotate(${bounded(e.rotation, 0, -360, 360)}deg)`;
       if (e.kind === "qr" && previewQr) return `<img class="e" style="${style}" src="${previewQr}" alt="Secure QR">`;
         if ((e.kind === "image" || e.kind === "photo") && e.assetUrl) return `<img class="e photo" style="${style};object-fit:${e.objectFit ?? "contain"}" src="${escapeHtml(e.assetUrl)}" alt="Uploaded artwork">`;
-        if (e.kind === "photo" && previewStudent?.photoUrl) return `<div class="e photo" style="${style}"><span>Student photo</span><img src="${escapeHtml(previewStudent.photoUrl)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.remove()"></div>`;
+        if (e.kind === "photo" && studentPhotoUrl) return `<div class="e photo" style="${style}"><span>Student photo</span><img src="${escapeHtml(studentPhotoUrl)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.remove()"></div>`;
       const content = resolveBinding(e.binding, previewStudent, locale) ?? e.text ?? (e.binding ? `{{${e.binding}}}` : "");
         return `<div class="e${e.kind === "photo" ? " photo" : ""}" style="${style}">${e.kind === "photo" ? "Student photo" : escapeHtml(content).replace(/\n/g, "<br>")}</div>`;
     }).join("");
@@ -617,8 +622,8 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
         ? `<img src="${previewQr}" style="width:100%;height:100%;object-fit:contain"/>`
         : (e.kind === "image" || e.kind === "photo") && e.assetUrl
           ? `<img src="${escapeHtml(e.assetUrl)}" style="width:100%;height:100%;object-fit:${e.objectFit ?? "contain"}"/>`
-        : e.kind === "photo" && previewStudent?.photoUrl
-          ? `<img src="${previewStudent.photoUrl}" style="width:100%;height:100%;object-fit:cover"/>`
+        : e.kind === "photo" && studentPhotoUrl
+          ? `<img src="${studentPhotoUrl}" style="width:100%;height:100%;object-fit:cover"/>`
           : String(resolveBinding(e.binding, previewStudent, locale) ?? e.text ?? "").replace(/[&<>\"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]!)).replace(/\n/g, "<br/>");
       return `<div style="position:absolute;left:${e.x / template.widthMm * 100}%;top:${e.y / template.heightMm * 100}%;width:${e.w / template.widthMm * 100}%;height:${e.h / template.heightMm * 100}%;overflow:hidden;color:${e.color ?? "#211831"};background:${e.background ?? "transparent"};font:${e.fontWeight ?? 500} ${e.fontSize ?? 12}px ${e.fontFamily ?? "Arial"};text-align:${e.textAlign ?? "left"};border:${e.borderWidth ?? 0}px solid ${e.color ?? "#512DA8"};opacity:${e.opacity ?? 1};transform:rotate(${e.rotation ?? 0}deg)">${content}</div>`;
     }).join("");
@@ -791,8 +796,8 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
                     ? <img src={previewQr} alt="Real secure attendance QR preview" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
                     : <span style={{ fontSize: 10, textAlign: "center", padding: 4 }}>Secure QR is generated from authorized record data</span>
                     : (el.kind === "image" || el.kind === "photo") && el.assetUrl ? <img src={el.assetUrl} alt={el.text || "Uploaded artwork"} style={{ width: "100%", height: "100%", objectFit: el.objectFit ?? "contain" }} />
-                    : el.kind === "photo" ? (previewStudent?.photoUrl
-                      ? <img src={previewStudent.photoUrl} alt="Student photograph" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    : el.kind === "photo" ? (studentPhotoUrl
+                      ? <img src={studentPhotoUrl} alt="Student photograph" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                       : <span style={{ fontSize: 10, textAlign: "center", padding: 4 }}>{el.text || "Student photo"}</span>)
                     : el.kind === "logo" ? <img src="/brand/logo.png" alt="Sipsara logo" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
                     : el.kind === "signature" || el.kind === "seal" || el.kind === "barcode"
