@@ -109,8 +109,8 @@ async function seedOfficialCatalogue() {
       const courses = [
         {
           slug: 'computer-basics',
-          titleEn: 'Computer Basics',
-          titleSi: 'මූලික පරිගණක පාඨමාලාව',
+          titleEn: 'Computer Basics with Basic Spoken English',
+          titleSi: 'මූලික පරිගණක සහ මූලික කථන ඉංග්‍රීසි පාඨමාලාව',
           category: 'Information Technology',
           shortDescriptionEn: 'A practical introduction to computers for beginners.',
           shortDescriptionSi: 'ආරම්භකයන් සඳහා ප්‍රායෝගික පරිගණක පාමුණුවකි.',
@@ -261,8 +261,8 @@ async function seedOfficialCatalogue() {
           await db.course.update({
             where: { id: existing.id },
             data: {
-              titleEn: existing.titleEn || item.titleEn,
-              titleSi: existing.titleSi || item.titleSi,
+              titleEn: existing.slug === 'computer-basics' ? item.titleEn : existing.titleEn || item.titleEn,
+              titleSi: existing.slug === 'computer-basics' ? item.titleSi : existing.titleSi || item.titleSi,
               category: existing.category || item.category,
               shortDescriptionEn: existing.shortDescriptionEn || item.shortDescriptionEn,
               shortDescriptionSi: existing.shortDescriptionSi || item.shortDescriptionSi,
@@ -298,13 +298,19 @@ async function seedOfficialCatalogue() {
 
       await db.cmsPage.upsert({
         where: { slug: 'about' },
-        update: {},
+        update: {
+          titleEn: 'About Sipsara Knowledge Hub',
+          titleSi: 'Sipsara Knowledge Hub ගැන',
+          bodyEn: 'Sipsara Knowledge Hub provides structured learning in information technology, English, school ICT and children’s coding. Our official programmes include Computer Basics with Basic Spoken English, Basic Spoken English, School ICT for Grades 6–11, the Little Coder Programme, and MS Office & Multimedia. Program content and class arrangements are managed by the institute and are published only after administrator review.',
+          bodySi: 'Sipsara Knowledge Hub තොරතුරු තාක්ෂණය, ඉංග්‍රීසි, පාසල් ICT සහ ළමා ක්‍රමලේඛන ක්ෂේත්‍රවල සංවිධිත ඉගෙනුම් අවස්ථා ලබා දෙයි. නිල වැඩසටහන් වන්නේ මූලික පරිගණක සහ මූලික කථන ඉංග්‍රීසි පාඨමාලාව, මූලික කථන ඉංග්‍රීසි පාඨමාලාව, 6–11 ශ්‍රේණි සඳහා පාසල් ICT, කුඩා ක්‍රමලේඛකයන්ගේ පාඨමාලාව සහ MS Office සහ බහුමාධ්‍ය පාඨමාලාව ය.',
+          isPublished: true,
+        },
         create: {
           slug: 'about',
           titleEn: 'About Sipsara Knowledge Hub',
           titleSi: 'Sipsara Knowledge Hub ගැන',
-          bodyEn: 'Sipsara Knowledge Hub provides structured learning in information technology, English, school ICT and children’s coding. Our official programmes include Computer Basics, Basic Spoken English, School ICT for Grades 6–11, the Little Coder Programme, and MS Office & Multimedia. Program content and class arrangements are managed by the institute and are published only after administrator review.',
-          bodySi: 'Sipsara Knowledge Hub තොරතුරු තාක්ෂණය, ඉංග්‍රීසි, පාසල් ICT සහ ළමා ක්‍රමලේඛන ක්ෂේත්‍රවල සංවිධිත ඉගෙනුම් අවස්ථා ලබා දෙයි. නිල වැඩසටහන් වන්නේ මූලික පරිගණක පාඨමාලාව, මූලික කථන ඉංග්‍රීසි පාඨමාලාව, 6–11 ශ්‍රේණි සඳහා පාසල් ICT, කුඩා ක්‍රමලේඛකයන්ගේ පාඨමාලාව සහ MS Office සහ බහුමාධ්‍ය පාඨමාලාව ය. වැඩසටහන් සහ පන්ති arrangements කළමනාකරණය ආයතනය විසින් සිදු කෙරේ.',
+          bodyEn: 'Sipsara Knowledge Hub provides structured learning in information technology, English, school ICT and children’s coding. Our official programmes include Computer Basics with Basic Spoken English, Basic Spoken English, School ICT for Grades 6–11, the Little Coder Programme, and MS Office & Multimedia. Program content and class arrangements are managed by the institute and are published only after administrator review.',
+          bodySi: 'Sipsara Knowledge Hub තොරතුරු තාක්ෂණය, ඉංග්‍රීසි, පාසල් ICT සහ ළමා ක්‍රමලේඛන ක්ෂේත්‍රවල සංවිධිත ඉගෙනුම් අවස්ථා ලබා දෙයි. නිල වැඩසටහන් වන්නේ මූලික පරිගණක සහ මූලික කථන ඉංග්‍රීසි පාඨමාලාව, මූලික කථන ඉංග්‍රීසි පාඨමාලාව, 6–11 ශ්‍රේණි සඳහා පාසල් ICT, කුඩා ක්‍රමලේඛකයන්ගේ පාඨමාලාව සහ MS Office සහ බහුමාධ්‍ය පාඨමාලාව ය.',
           isPublished: true,
         },
       });

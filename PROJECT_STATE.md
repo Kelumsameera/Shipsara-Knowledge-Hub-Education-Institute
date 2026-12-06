@@ -2,6 +2,8 @@
 
 ## 2026-12-06 official course catalogue
 
+- Renamed the existing `computer-basics` course to `Computer Basics with Basic Spoken English` (`මූලික පරිගණක සහ මූලික කථන ඉංග්‍රීසි පාඨමාලාව`) while preserving the `computer-basics` slug and keeping Basic Spoken English separate.
+
 - Applied migration `20261206153000_official_course_catalogue` to add editable course metadata, course/grade and course/teacher associations, and student course interests.
 - Essential `pnpm db:seed` now inserts five genuine published course records without demo or operational data: Computer Basics, Basic Spoken English, School ICT – Grades 6–11, Little Coder Programme, and MS Office & Multimedia.
 - School ICT is associated with Grade 6, 7, 8, 9, 10 and 11 records. No classes, schedules, sessions, teachers, students, enrollments or payments were created.
