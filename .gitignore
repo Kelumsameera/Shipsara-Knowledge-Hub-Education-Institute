@@ -34,3 +34,5 @@ private-storage/
 .vscode/
 .dev-logs/
 .neon
+
+.vercel
