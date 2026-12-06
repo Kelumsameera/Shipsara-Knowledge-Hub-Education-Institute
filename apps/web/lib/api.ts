@@ -28,6 +28,66 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
   if (!r.ok) throw new ApiError(r.status, json?.error?.code ?? `HTTP_${r.status}`, json?.error?.details);
   return json;
 }
+
+function normalizeSameOriginApiUrl(pathOrUrl: string): string {
+  if (pathOrUrl.startsWith('/api/v1/')) return pathOrUrl;
+  if (pathOrUrl.startsWith('/')) return `/api/v1${pathOrUrl}`;
+  throw new Error('PRIVATE_URL_MUST_BE_SAME_ORIGIN');
+}
+
+/** Fetch an authenticated same-origin binary resource (e.g. private image or PDF) with silent cookie refresh. */
+export async function fetchPrivateBlob(pathOrUrl: string, retry = true): Promise<Blob> {
+  const url = normalizeSameOriginApiUrl(pathOrUrl);
+  const r = await fetch(url, {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+    headers: branchHeader(),
+  });
+  if (r.status === 401 && retry && (await refresh())) return fetchPrivateBlob(pathOrUrl, false);
+  if (!r.ok) {
+    const json = r.headers.get('content-type')?.includes('application/json') ? await r.json().catch(() => ({})) : {};
+    if (r.status === 403 && json?.error?.code === 'BRANCH_SCOPE' && branchHeader()['x-branch'] && retry) {
+      try { localStorage.removeItem(BRANCH_KEY); } catch {}
+      return fetchPrivateBlob(pathOrUrl, false);
+    }
+    throw new ApiError(r.status, json?.error?.code ?? `HTTP_${r.status}`, json?.error?.details);
+  }
+  return r.blob();
+}
+
+export function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(reader.error ?? new Error('BLOB_READ_FAILED'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+export async function fetchPrivateDataUrl(pathOrUrl: string): Promise<string> {
+  return blobToDataUrl(await fetchPrivateBlob(pathOrUrl));
+}
+
+export async function resolvePrivateImageMap(urls: Iterable<string | null | undefined>): Promise<Map<string, string>> {
+  const unique = Array.from(new Set(Array.from(urls).filter((u): u is string => typeof u === 'string' && u.length > 0)));
+  const resolved = new Map<string, string>();
+  await Promise.all(unique.map(async (url) => {
+    try {
+      if (url.startsWith('data:') || url.startsWith('blob:')) {
+        resolved.set(url, url);
+      } else if (url.startsWith('/api/v1/')) {
+        resolved.set(url, await fetchPrivateDataUrl(url));
+      } else if (url.startsWith('/')) {
+        const res = await fetch(url, { credentials: 'include' });
+        if (res.ok) resolved.set(url, await blobToDataUrl(await res.blob()));
+      }
+    } catch {
+      /* Missing or unauthorized image is omitted so callers render the explicit unavailable state. */
+    }
+  }));
+  return resolved;
+}
 /** Map API error codes to translated messages. */
 export function errorMessage(e: unknown, t: (k: string) => string) {
   if (!(e instanceof ApiError)) return t('errors.offline');

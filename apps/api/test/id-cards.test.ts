@@ -10,14 +10,15 @@ const auth: AuthContext = {
   permissions: ['students.manage'],
 };
 
-function controllerFor(student: unknown) {
+function controllerFor(student: unknown, list: unknown[] = []) {
   const findFirst = vi.fn().mockResolvedValue(student);
+  const findMany = vi.fn().mockResolvedValue(list);
   const auditCreate = vi.fn().mockResolvedValue({});
   const db = {
-    student: { findFirst },
+    student: { findFirst, findMany },
     auditLog: { create: auditCreate },
   } as unknown as PrismaService;
-  return { controller: new IdCardsController(db), findFirst, auditCreate };
+  return { controller: new IdCardsController(db), findFirst, findMany, auditCreate };
 }
 
 describe('student ID card preview', () => {
@@ -65,5 +66,64 @@ describe('student ID card preview', () => {
     expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ branchId: { in: ['branch-id'] } }),
     }));
+  });
+
+  it('returns private photo availability in bulk card generation without leaking storage keys', async () => {
+    const { controller, findMany } = controllerFor(null, [
+      {
+        id: 's1',
+        studentNo: 'SKH-2026-000001',
+        fullNameEn: 'Student One',
+        fullNameSi: null,
+        preferredName: null,
+        qrSecret: 'secret-1',
+        photoKey: null,
+        photo: { studentId: 's1' },
+        branch: { id: 'branch-id', name: 'Main', nameSi: null },
+        grade: { nameEn: 'Grade 10', nameSi: null },
+      },
+      {
+        id: 's2',
+        studentNo: 'SKH-2026-000002',
+        fullNameEn: 'Student Two',
+        fullNameSi: null,
+        preferredName: null,
+        qrSecret: 'secret-2',
+        photoKey: null,
+        photo: null,
+        branch: { id: 'branch-id', name: 'Main', nameSi: null },
+        grade: null,
+      },
+    ]);
+
+    const result = await controller.cards(auth, { studentIds: ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'] });
+
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ branchId: { in: ['branch-id'] } }),
+    }));
+    expect(result.data[0]).toMatchObject({ id: 's1', hasPhoto: true, photoUrl: '/api/v1/admin/id-cards/s1/photo', qr: 'C1.secret-1' });
+    expect(result.data[0]).not.toHaveProperty('photoKey');
+    expect(result.data[0]).not.toHaveProperty('qrSecret');
+    expect(result.data[1]).toMatchObject({ id: 's2', hasPhoto: false, photoUrl: null, qr: 'C1.secret-2' });
+  });
+
+  it('serves database-backed student photos inline with private cache control', async () => {
+    const data = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+    const { controller } = controllerFor({
+      branchId: 'branch-id',
+      photoKey: null,
+      photo: { data, mimeType: 'image/jpeg' },
+    });
+    const set = vi.fn();
+    const send = vi.fn();
+    const res = { set, send } as unknown as Parameters<typeof controller.photo>[2];
+
+    await controller.photo(auth, 'student-id', res);
+
+    expect(set).toHaveBeenCalledWith(expect.objectContaining({
+      'Content-Type': 'image/jpeg',
+      'Cache-Control': 'private, no-store',
+    }));
+    expect(send).toHaveBeenCalledWith(data);
   });
 });

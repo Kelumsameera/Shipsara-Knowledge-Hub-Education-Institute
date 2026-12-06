@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Copy, Plus, Printer, Redo2, Save, Send, Trash2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { PortalShell, useMe, can } from "@/components/Portal";
 import { ArtworkImage } from "@/components/ArtworkImage";
-import { api, errorMessage } from "@/lib/api";
+import { api, errorMessage, fetchPrivateBlob, resolvePrivateImageMap } from "@/lib/api";
 import { useLocale, useT } from "@/lib/i18n";
 import { Dialog, Input, Select, useToast } from "@/components/Ui";
 
@@ -327,7 +327,7 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
     const official = requestedType === "STUDENT_ID"
       ? available.find((row) => row.name === "Sipsara Branded Student ID - Horizontal")
       : undefined;
-    const match = official ?? available.find((row) => row.isDefault) ?? available[0];
+    const match = available.find((row) => row.isDefault) ?? official ?? available[0];
     if (match) openTemplate(match);
     else setCreate(true);
   }, [loaded, requestedType, templates, template]);
@@ -590,9 +590,14 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
     setDirty(true);
   }
 
-  function printCanvas() {
+  async function printCanvas() {
+    if (!template) return;
     const w = window.open("", "_blank");
-    if (!w || !template) return;
+    if (!w) return;
+    const resolvedImages = await resolvePrivateImageMap([
+      studentPhotoUrl,
+      ...elements.map((e) => e.assetUrl),
+    ]);
     const contents = elements.map((e) => {
         const x = bounded(e.x, 0, 0, template.widthMm);
         const y = bounded(e.y, 0, 0, template.heightMm);
@@ -602,33 +607,71 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
         const textAlign = ["left", "center", "right"].includes(e.textAlign ?? "") ? e.textAlign : "left";
         const style = `left:${x}mm;top:${y}mm;width:${width}mm;height:${height}mm;color:${cssColor(e.color, "#211831")};background:${cssColor(e.background, "transparent")};font-size:${bounded(e.fontSize, 12, 5, 120)}px;font-weight:${bounded(e.fontWeight, 500, 100, 900)};font-family:${fontFamily};text-align:${textAlign};border:${bounded(e.borderWidth, 0, 0, 12)}px solid ${cssColor(e.color, "#512DA8")};opacity:${bounded(e.opacity, 1, 0, 1)};transform:rotate(${bounded(e.rotation, 0, -360, 360)}deg)`;
       if (e.kind === "qr" && previewQr) return `<img class="e" style="${style}" src="${previewQr}" alt="Secure QR">`;
-        if ((e.kind === "image" || e.kind === "photo") && e.assetUrl) return `<img class="e photo" style="${style};object-fit:${e.objectFit ?? "contain"}" src="${escapeHtml(e.assetUrl)}" alt="Uploaded artwork" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><span class="e artwork-unavailable" style="${style};display:none">${escapeHtml(t("ui.n.idCardsArtworkMissingLabel"))}</span>`;
-        if (e.kind === "photo" && studentPhotoUrl) return `<div class="e photo" style="${style}"><span>Student photo</span><img src="${escapeHtml(studentPhotoUrl)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.remove()"></div>`;
+        if ((e.kind === "image" || e.kind === "photo" || e.kind === "logo") && e.assetUrl) {
+          const assetSrc = resolvedImages.get(e.assetUrl);
+          if (!assetSrc) return `<span class="e artwork-unavailable" style="${style};display:grid">${escapeHtml(t("ui.n.idCardsArtworkMissingLabel"))}</span>`;
+          return `<img class="e photo" style="${style};object-fit:${e.objectFit ?? "contain"}" src="${escapeHtml(assetSrc)}" alt="Uploaded artwork" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><span class="e artwork-unavailable" style="${style};display:none">${escapeHtml(t("ui.n.idCardsArtworkMissingLabel"))}</span>`;
+        }
+        if (e.kind === "photo") {
+          const photoSrc = studentPhotoUrl ? resolvedImages.get(studentPhotoUrl) : undefined;
+          return `<div class="e photo" style="${style}"><span>Student photo</span>${photoSrc ? `<img src="${escapeHtml(photoSrc)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.remove()">` : ""}</div>`;
+        }
       const content = resolveBinding(e.binding, previewStudent, locale) ?? e.text ?? (e.binding ? `{{${e.binding}}}` : "");
-        return `<div class="e${e.kind === "photo" ? " photo" : ""}" style="${style}">${e.kind === "photo" ? "Student photo" : escapeHtml(content).replace(/\n/g, "<br>")}</div>`;
+        return `<div class="e" style="${style}">${escapeHtml(content).replace(/\n/g, "<br>")}</div>`;
     }).join("");
-      w.document.write(`<html><head><title>${escapeHtml(template.name)}</title><style>@page{size:${template.widthMm}mm ${template.heightMm}mm;margin:0}*{box-sizing:border-box}body{margin:0}.sheet{width:${template.widthMm}mm;height:${template.heightMm}mm;position:relative;background:${cssColor(template.definition.background, "#fff")}}.e{position:absolute;overflow:hidden}.photo{display:grid;place-items:center}.artwork-unavailable{place-items:center;padding:2mm;text-align:center;color:#6b4b00;background:#fff8e6;border:1px dashed #D4AF37;font-size:8pt}</style></head><body><div class="sheet">${contents}</div><script>window.onload=()=>window.print()</script></body></html>`);
+      w.document.write(`<html><head><title>${escapeHtml(template.name)}</title><style>@page{size:${template.widthMm}mm ${template.heightMm}mm;margin:0}*{box-sizing:border-box}body{margin:0}.sheet{width:${template.widthMm}mm;height:${template.heightMm}mm;position:relative;background:${cssColor(template.definition.background, "#fff")}}.e{position:absolute;overflow:hidden}.photo{display:grid;place-items:center}.artwork-unavailable{place-items:center;padding:2mm;text-align:center;color:#6b4b00;background:#fff8e6;border:1px dashed #D4AF37;font-size:8pt}</style></head><body><div class="sheet">${contents}</div><script>window.onload=()=>Promise.all(Array.from(document.images).map(i=>i.complete?Promise.resolve():new Promise(r=>{i.onload=r;i.onerror=r;}))).then(()=>window.print())</script></body></html>`);
     w.document.close();
   }
-  function downloadPdf() {
+  async function downloadPdf() {
     if (!template || !previewStudentId) return;
-    // A card PDF is a physical artifact: include front and back as separate pages.
-    // The API still accepts front/back for callers that need a single side.
-    window.open(`/api/v1/admin/documents/templates/${template.id}/students/${previewStudentId}/pdf?side=both`, "_blank", "noopener,noreferrer");
+    setErr(null);
+    try {
+      // A card PDF is a physical artifact: include front and back as separate pages.
+      // The API still accepts front/back for callers that need a single side.
+      const blob = await fetchPrivateBlob(`/api/v1/admin/documents/templates/${template.id}/students/${previewStudentId}/pdf?side=both`);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${template.name.replace(/[^\w-]+/g, "-")}-both.pdf`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (ex) {
+      setErr(errorMessage(ex, t));
+    }
   }
 
   async function downloadPng() {
     if (!template) return;
+    setErr(null);
     const width = Math.round(template.widthMm / 25.4 * 300);
     const height = Math.round(template.heightMm / 25.4 * 300);
+    const resolvedImages = await resolvePrivateImageMap([
+      studentPhotoUrl,
+      ...elements.map((e) => e.assetUrl),
+      elements.some((e) => e.kind === "logo" && !e.assetUrl) ? "/brand/logo.png" : null,
+    ]);
     const body = elements.map((e) => {
-      const content = e.kind === "qr" && previewQr
-        ? `<img src="${previewQr}" style="width:100%;height:100%;object-fit:contain"/>`
-        : (e.kind === "image" || e.kind === "photo") && e.assetUrl
-          ? `<img src="${escapeHtml(e.assetUrl)}" style="width:100%;height:100%;object-fit:${e.objectFit ?? "contain"}"/>`
-        : e.kind === "photo" && studentPhotoUrl
-          ? `<img src="${studentPhotoUrl}" style="width:100%;height:100%;object-fit:cover"/>`
-          : String(resolveBinding(e.binding, previewStudent, locale) ?? e.text ?? "").replace(/[&<>\"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]!)).replace(/\n/g, "<br/>");
+      let content: string;
+      if (e.kind === "qr" && previewQr) {
+        content = `<img src="${previewQr}" style="width:100%;height:100%;object-fit:contain"/>`;
+      } else if ((e.kind === "image" || e.kind === "photo" || e.kind === "logo") && e.assetUrl) {
+        const assetSrc = resolvedImages.get(e.assetUrl);
+        content = assetSrc
+          ? `<img src="${escapeHtml(assetSrc)}" style="width:100%;height:100%;object-fit:${e.objectFit ?? "contain"}"/>`
+          : `<div style="width:100%;height:100%;display:grid;place-items:center;background:#fff8e6;color:#6b4b00;font-size:10px">${escapeHtml(t("ui.n.idCardsArtworkMissingLabel"))}</div>`;
+      } else if (e.kind === "photo") {
+        const photoSrc = studentPhotoUrl ? resolvedImages.get(studentPhotoUrl) : undefined;
+        content = photoSrc
+          ? `<img src="${escapeHtml(photoSrc)}" style="width:100%;height:100%;object-fit:cover"/>`
+          : escapeHtml(e.text || "Student photo");
+      } else if (e.kind === "logo") {
+        const logoSrc = resolvedImages.get("/brand/logo.png");
+        content = logoSrc
+          ? `<img src="${escapeHtml(logoSrc)}" style="width:100%;height:100%;object-fit:contain"/>`
+          : escapeHtml(e.text || "SIPSARA KNOWLEDGE HUB");
+      } else {
+        content = String(resolveBinding(e.binding, previewStudent, locale) ?? e.text ?? "").replace(/[&<>\"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]!)).replace(/\n/g, "<br/>");
+      }
       return `<div style="position:absolute;left:${e.x / template.widthMm * 100}%;top:${e.y / template.heightMm * 100}%;width:${e.w / template.widthMm * 100}%;height:${e.h / template.heightMm * 100}%;overflow:hidden;color:${e.color ?? "#211831"};background:${e.background ?? "transparent"};font:${e.fontWeight ?? 500} ${e.fontSize ?? 12}px ${e.fontFamily ?? "Arial"};text-align:${e.textAlign ?? "left"};border:${e.borderWidth ?? 0}px solid ${e.color ?? "#512DA8"};opacity:${e.opacity ?? 1};transform:rotate(${e.rotation ?? 0}deg)">${content}</div>`;
     }).join("");
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:100%;height:100%;background:${template.definition.background ?? "#fff"};font-family:Arial,sans-serif">${body}</div></foreignObject></svg>`;
@@ -684,11 +727,11 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
       <div className="row" style={{ justifyContent: "space-between", marginBottom: "1rem" }}>
         <div className="row">
           {returnTo && <button className="btn btn-ghost btn-sm" onClick={() => router.push(returnTo)}>Back to ID cards</button>}
-          {studentIdDesigner && template && <><button className="btn btn-ghost btn-sm" onClick={printCanvas}><Printer size={15} />Preview / Print</button><button className="btn btn-ghost btn-sm" disabled={!previewStudentId} onClick={downloadPdf}>Download PDF</button><button className="btn btn-ghost btn-sm" onClick={() => void downloadPng()}>Download PNG</button></>}
+          {studentIdDesigner && template && <><button className="btn btn-ghost btn-sm" onClick={() => void printCanvas()}><Printer size={15} />Preview / Print</button><button className="btn btn-ghost btn-sm" disabled={!previewStudentId} onClick={() => void downloadPdf()}>Download PDF</button><button className="btn btn-ghost btn-sm" onClick={() => void downloadPng()}>Download PNG</button></>}
           {studentIdDesigner && <button className="btn btn-ghost btn-sm" onClick={() => router.push("/admin/id-cards")}>{t("ui.n.bulkGenerate")}</button>}
           {can(me, "documents.template.create") && <button className="btn btn-primary btn-sm" onClick={() => setCreate(true)}><Plus size={15} />New template</button>}
           {template && can(me, "documents.template.edit") && <button className="btn btn-ghost btn-sm" onClick={duplicateTemplate}><Copy size={15} />Duplicate</button>}
-          {template && !studentIdDesigner && <><button className="btn btn-ghost btn-sm" onClick={printCanvas}><Printer size={15} />Print preview</button><button className="btn btn-ghost btn-sm" onClick={() => void downloadPng()}>Download PNG</button></>}
+          {template && !studentIdDesigner && <><button className="btn btn-ghost btn-sm" onClick={() => void printCanvas()}><Printer size={15} />Print preview</button><button className="btn btn-ghost btn-sm" onClick={() => void downloadPng()}>Download PNG</button></>}
         </div>
         {template && <div className="row">
           <button className="icon-btn" aria-label="Undo" disabled={!history[activeSide].length} onClick={undo}><Undo2 size={16} /></button>
@@ -722,7 +765,7 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
               {previewStudentId && <button className="btn btn-ghost btn-sm" style={{ flex: 1 }} onClick={() => { setUploadMode("student"); assetInputRef.current?.click(); }}>Student photo</button>}
             </div>
             <div className="stack" style={{ marginTop: ".75rem", maxHeight: 220, overflow: "auto" }}>
-              {assets.map((asset) => <button key={asset.id} type="button" onClick={() => addAsset(asset)} title="Add to canvas" style={{ display: "flex", gap: 8, alignItems: "center", width: "100%", padding: 6, border: "1px solid var(--line)", borderRadius: 8, background: "var(--white)", cursor: "pointer", textAlign: "left" }}><img src={asset.url} alt="" style={{ width: 38, height: 30, objectFit: "contain", background: "#f5f0ff" }} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12 }}>{asset.name}</span></button>)}
+              {assets.map((asset) => <button key={asset.id} type="button" onClick={() => addAsset(asset)} title="Add to canvas" style={{ display: "flex", gap: 8, alignItems: "center", width: "100%", padding: 6, border: "1px solid var(--line)", borderRadius: 8, background: "var(--white)", cursor: "pointer", textAlign: "left" }}><ArtworkImage src={asset.url} alt="" unavailableLabel="—" fit="contain" style={{ width: 38, height: 30, background: "#f5f0ff", flex: "none" }} /><span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12 }}>{asset.name}</span></button>)}
               {!assets.length && <span className="muted" style={{ fontSize: 12 }}>Upload a PNG, JPG or WEBP artwork.</span>}
             </div>
             <hr style={{ border: 0, borderTop: "1px solid var(--line)", margin: "1rem 0" }} />
@@ -799,9 +842,9 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
                   {el.kind === "qr" ? previewQr
                     ? <img src={previewQr} alt="Real secure attendance QR preview" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
                     : <span style={{ fontSize: 10, textAlign: "center", padding: 4 }}>Secure QR is generated from authorized record data</span>
-                    : (el.kind === "image" || el.kind === "photo") && el.assetUrl ? <ArtworkImage src={el.assetUrl} alt={el.text || "Uploaded artwork"} unavailableLabel={t("ui.n.idCardsArtworkMissingLabel")} fit={el.objectFit ?? "contain"} style={{ width: "100%", height: "100%" }} />
+                    : (el.kind === "image" || el.kind === "photo" || el.kind === "logo") && el.assetUrl ? <ArtworkImage src={el.assetUrl} alt={el.text || "Uploaded artwork"} unavailableLabel={t("ui.n.idCardsArtworkMissingLabel")} fit={el.objectFit ?? "contain"} style={{ width: "100%", height: "100%" }} />
                     : el.kind === "photo" ? (studentPhotoUrl
-                      ? <img src={studentPhotoUrl} alt="Student photograph" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      ? <ArtworkImage src={studentPhotoUrl} alt="Student photograph" unavailableLabel={t("ui.n.idCardsArtworkMissingLabel")} fit="cover" variant="photo" style={{ width: "100%", height: "100%" }} />
                       : <span style={{ fontSize: 10, textAlign: "center", padding: 4 }}>{el.text || "Student photo"}</span>)
                     : el.kind === "logo" ? <img src="/brand/logo.png" alt="Sipsara logo" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
                     : el.kind === "signature" || el.kind === "seal" || el.kind === "barcode"

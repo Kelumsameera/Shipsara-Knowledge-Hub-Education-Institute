@@ -138,11 +138,19 @@ export class IdCardsController {
   async cards(@Auth() a: AuthContext, @Body(new ZodPipe(z.object({ studentIds: z.array(uuid).min(1).max(200) }))) b: { studentIds: string[] }) {
     const rows = await this.db.student.findMany({
       where: { id: { in: b.studentIds }, status: 'ACTIVE', deletedAt: null, ...branchFilter(a) },
-      select: { id: true, studentNo: true, fullNameEn: true, fullNameSi: true, preferredName: true, qrSecret: true, branch: { select: { id: true, name: true, nameSi: true } }, grade: { select: { nameEn: true, nameSi: true } } },
+      select: { id: true, studentNo: true, fullNameEn: true, fullNameSi: true, preferredName: true, qrSecret: true, photoKey: true, photo: { select: { studentId: true } }, branch: { select: { id: true, name: true, nameSi: true } }, grade: { select: { nameEn: true, nameSi: true } } },
       orderBy: { studentNo: 'asc' },
     });
     await audit(this.db, a, 'idcard.printed', 'Student', undefined, { count: rows.length, studentIds: rows.map((r) => r.id) });
-    return { data: rows.map(({ qrSecret, ...s }) => ({ ...s, qr: `C1.${qrSecret}` })), meta: { skipped: b.studentIds.length - rows.length } };
+    return {
+      data: rows.map(({ qrSecret, photoKey, photo, ...s }) => ({
+        ...s,
+        hasPhoto: !!(photoKey || photo),
+        photoUrl: photoKey || photo ? `/api/v1/admin/id-cards/${s.id}/photo` : null,
+        qr: `C1.${qrSecret}`,
+      })),
+      meta: { skipped: b.studentIds.length - rows.length },
+    };
   }
 
   @Post(':id/reissue') @RequirePermissions('students.manage')
