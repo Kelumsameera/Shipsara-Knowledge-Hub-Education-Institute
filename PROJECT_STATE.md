@@ -2,6 +2,8 @@
 
 ## 2026-12-06 official course catalogue
 
+- Updated the footer branding logo to an explicit 72×48 px display size with accessible alt text.
+
 - Recovered `/p/about` after stale Next.js `_next/static` assets produced 404/text-plain MIME errors: stopped the stale Next/API listeners and restarted `pnpm dev:all` with a clean dev asset build. The About page now loads with global CSS and 0 browser console errors.
 
 - Installed the five approved institute course banners under `apps/web/public/course-banners/` and assigned matching private `coverKey`/`thumbnailKey` records in `storage/course-images/` for Computer Basics with Basic Spoken English, Basic Spoken English, School ICT, Little Coder and MS Office & Multimedia.

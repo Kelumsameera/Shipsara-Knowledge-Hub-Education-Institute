@@ -65,7 +65,7 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
     <footer className="site-foot">
       <div className="wrap site-foot-grid">
         <div className="site-foot-brand">
-          <Link href="/" className="site-foot-logo"><Image src="/brand/logo.png" alt="" width={54} height={36} /> <span>Sipsara<small>Knowledge Hub</small></span></Link>
+          <Link href="/" className="site-foot-logo"><Image src="/brand/logo.png" alt="Sipsara Knowledge Hub" width={72} height={48} /> <span>Sipsara<small>Knowledge Hub</small></span></Link>
           <strong style={{ color: '#FFC107' }}>Sipsara Knowledge Hub · සිප්සර</strong>
           <p lang="si">හීන විතරක් අරන් එන්න</p>
           {(si ? b.taglineSi || b.tagline : b.tagline) && <p>{si ? b.taglineSi || b.tagline : b.tagline}</p>}
