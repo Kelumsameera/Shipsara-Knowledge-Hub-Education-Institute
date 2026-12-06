@@ -11,7 +11,7 @@ import { Dialog, useToast } from '@/components/Ui';
 
 type Student = { id: string; studentNo: string | null; fullNameEn: string; fullNameSi: string | null; preferredName: string | null; branch: { id?: string; name: string; nameSi: string | null }; grade: { nameEn: string; nameSi: string | null } | null };
 type CardElement = { kind: string; x: number; y: number; w: number; h: number; text?: string; binding?: string; assetId?: string; assetUrl?: string; objectFit?: 'cover' | 'contain'; color?: string; background?: string; fontSize?: number; fontWeight?: number; borderWidth?: number; opacity?: number; rotation?: number; fontFamily?: string; textAlign?: 'left' | 'center' | 'right' };
-type CardTemplate = { branchId: string | null; isDefault: boolean; status: string; widthMm: number; heightMm: number; definition: { elements: CardElement[]; backElements?: CardElement[]; background?: string } };
+type CardTemplate = { name: string; branchId: string | null; isDefault: boolean; status: string; widthMm: number; heightMm: number; definition: { elements: CardElement[]; backElements?: CardElement[]; background?: string } };
 
 function esc(v: unknown) { return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!)); }
 function safeNumber(value: unknown, fallback: number, min: number, max: number) {
@@ -32,6 +32,8 @@ function fieldValue(binding: string | undefined, student: any, locale: string) {
 }
 function chooseCardTemplate(templates: CardTemplate[], branchId?: string) {
   const published = templates.filter((item) => item.status === 'PUBLISHED');
+  const official = published.find((item) => item.name === 'Sipsara Branded Student ID - Horizontal');
+  if (official) return official;
   const local = published.filter((item) => item.branchId === branchId);
   return local.find((item) => item.isDefault) ?? local[0]
     ?? published.find((item) => item.branchId === null && item.isDefault)
