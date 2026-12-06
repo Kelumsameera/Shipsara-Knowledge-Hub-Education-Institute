@@ -31,5 +31,3 @@ cd apps/api && node --env-file=.env -r ts-node/register/transpile-only src/main.
 node tests/e2e/smoke.mjs              # E2E against running API
 pnpm -r test                          # unit tests
 ```
-Dev accounts (non-production only), password `Shipsara@2026`: superadmin@, admin@, manager@, accountant@,
-reception@, scanner@, teacher@, parent@ `dev.skh.local`; student login `SKH-2026-000001`.
