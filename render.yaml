@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: starter
     region: singapore
-    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @skh/database generate && pnpm --filter @skh/api build
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @skh/database generate && pnpm --filter @skh/api build
     startCommand: pnpm --filter @skh/api start
     healthCheckPath: /api/v1/health/live
     autoDeploy: true
