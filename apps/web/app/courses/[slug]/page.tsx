@@ -76,7 +76,7 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
         <div className="wrap">
           <Link href="/courses" className="muted">← {si ? 'සියලු පාඨමාලා' : 'All courses'}</Link>
           <article className="stack" style={{ marginTop: '1rem' }}>
-            <img src={image} alt="" style={{ width: '100%', maxHeight: 420, objectFit: 'cover', borderRadius: 16 }} />
+            <img src={image} alt={title} style={{ width: '100%', maxHeight: 420, objectFit: 'cover', borderRadius: 16 }} />
             {course.category && <span className="chip" style={{ alignSelf: 'flex-start' }}>{course.category}</span>}
             <h1 style={{ marginBottom: 0 }}>{title}</h1>
             {description && <p style={{ fontSize: 'var(--fs-3)' }}>{description}</p>}

@@ -52,6 +52,10 @@ img { max-width: 100%; height: auto; }
 .stack > * + * { margin-top: 1rem; }
 .row { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
 .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.course-card-meta { display: flex; flex-wrap: wrap; gap: .4rem; color: var(--text-2); font-size: var(--fs-1); line-height: 1.45; }
+.course-card-meta span { padding: .2rem .55rem; border-radius: 999px; background: var(--lavender); }
+.course-card-features { display: flex; flex-wrap: wrap; gap: .4rem; font-size: var(--fs-1); font-weight: 700; color: var(--purple-deep); }
+.course-card-features span { padding: .2rem .55rem; border: 1px solid var(--line); border-radius: 999px; }
 
 /* Buttons: 48px min touch target, label always present. */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 48px; padding: .6rem 1.25rem; border-radius: 999px;
