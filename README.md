@@ -12,6 +12,11 @@ Course catalogue:
 
 ![Sipsara Knowledge Hub course catalogue](docs/screenshots/course-catalogue.png)
 
+Mobile-width previews:
+
+![Sipsara Knowledge Hub homepage mobile preview](docs/screenshots/mobile/homepage-mobile.png)
+![Sipsara Knowledge Hub course catalogue mobile preview](docs/screenshots/mobile/course-catalogue-mobile.png)
+
 **Status:** in active development — see [PROJECT_STATE.md](PROJECT_STATE.md). Setup and conventions: [AGENTS.md](AGENTS.md).
 
 ## Administrator access
