@@ -661,3 +661,27 @@ a.kpi:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)
 .sch-list li { padding: .55rem 0; }
 .tt-list { display: grid; gap: .4rem; }
 @media (max-width: 640px) { .sch-slot { grid-template-columns: 1fr 1fr; } .sch-slot .sch-del { justify-self: end; } }
+
+@media (max-width: 640px) {
+  .content { padding: 1rem .75rem calc(2rem + env(safe-area-inset-bottom)); }
+  .hd { gap: .25rem; padding-inline: .5rem; }
+  .search-trigger { flex: 1 1 0; }
+  .page-head { align-items: stretch; gap: .55rem; margin-bottom: 1rem; }
+  .page-head .actions { width: 100%; margin-left: 0; }
+  .page-head .actions > * { min-width: 0; max-width: 100%; }
+  .page-head .actions > .btn,
+  .page-head .actions > a { flex: 1 1 8rem; }
+  .app .panel,
+  .app .card { padding: .85rem; }
+  .app .dt-pager { flex-wrap: wrap; }
+  .app .dlg-h,
+  .app .dlg-b,
+  .app .dlg-f { padding-inline: .85rem; }
+  .app .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .app .exam-bar { gap: .5rem; padding: .5rem .65rem; }
+  .app .content table:not(.dt-table):not(.cards) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}

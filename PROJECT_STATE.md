@@ -1,5 +1,11 @@
 # PROJECT_STATE
 
+## 2026-12-07 shared mobile responsiveness
+
+- Improved the shared Next.js mobile layout for page headers and action buttons, portal content spacing, form grids, dialogs, exam controls, and non-data tables. Changes apply across public pages and signed-in portals rather than being repeated route by route.
+- Fixed narrow public-header sizing so login/register icons remain within their mobile touch targets, and restored appropriately sized institute branding at very small widths.
+- Verified `pnpm --filter @skh/web typecheck`, `pnpm --filter @skh/web build` (93 routes), and `git diff --check`. Browser viewport verification was not run because Playwright is not installed in the workspace.
+
 ## 2026-12-07 durable ID-card assets and Vercel access
 
 - Added database-backed private storage for document artwork (`DocumentAsset.data`) and student photos (`StudentPhoto`), keeping authenticated, branch-scoped delivery and legacy filesystem reads. New uploads no longer depend on Render's ephemeral local disk.
