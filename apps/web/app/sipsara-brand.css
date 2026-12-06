@@ -39,13 +39,18 @@
 .sipsara-primary-nav {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 0.15rem;
   min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+
+.sipsara-primary-nav::-webkit-scrollbar { display: none; }
 
 .sipsara-primary-nav a {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 0.4rem;
   padding: 0.58rem 0.68rem;
@@ -55,6 +60,18 @@
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
+}
+
+@media (max-width: 1600px) and (min-width: 1121px) {
+  .sipsara-site-bar { gap: 0.55rem !important; padding-inline: 1rem; }
+  .sipsara-site-bar .brand { gap: 0.45rem; font-size: 0.92rem; }
+  .sipsara-site-bar .brand img { width: 72px; }
+  .sipsara-site-bar .brand span small { font-size: 0.7rem; }
+  .sipsara-primary-nav { gap: 0; }
+  .sipsara-primary-nav a { padding-inline: 0.42rem; font-size: 0.78rem; }
+  .sipsara-primary-nav a svg { width: 16px; height: 16px; }
+  .sipsara-site-actions { gap: 0.2rem; }
+  .sipsara-site-actions .btn { padding-inline: 0.58rem; font-size: 0.76rem; }
 }
 
 .sipsara-primary-nav a:hover,
