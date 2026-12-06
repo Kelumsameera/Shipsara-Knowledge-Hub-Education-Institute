@@ -56,7 +56,30 @@ export function requestIdMiddleware(req: Request & { requestId?: string }, res: 
 // ── Prisma ──────────────────────────────────────────────
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
-  async onModuleInit() { await this.$connect(); }
+  async onModuleInit() {
+    await this.$connect();
+    // The public registration flow requires the institute's real branch to exist.
+    // Keep this idempotent and limited to the official MAIN branch; demo data is
+    // never created by application startup.
+    await this.branch.upsert({
+      where: { code: 'MAIN' },
+      update: {
+        name: 'Mahiyanganaya Main Branch',
+        nameSi: 'මහියංගනය ප්‍රධාන ශාඛාව',
+        address: '275, Kudalunuka, Yawela, Mahiyanganaya, Sri Lanka',
+        phone: '+94775031015',
+        isActive: true,
+      },
+      create: {
+        code: 'MAIN',
+        name: 'Mahiyanganaya Main Branch',
+        nameSi: 'මහියංගනය ප්‍රධාන ශාඛාව',
+        address: '275, Kudalunuka, Yawela, Mahiyanganaya, Sri Lanka',
+        phone: '+94775031015',
+        isActive: true,
+      },
+    });
+  }
   async onModuleDestroy() { await this.$disconnect(); }
 }
 export type Tx = Prisma.TransactionClient;
