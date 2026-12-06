@@ -1,5 +1,15 @@
 # PROJECT_STATE
 
+## 2026-12-06 official course catalogue
+
+- Applied migration `20261206153000_official_course_catalogue` to add editable course metadata, course/grade and course/teacher associations, and student course interests.
+- Essential `pnpm db:seed` now inserts five genuine published course records without demo or operational data: Computer Basics, Basic Spoken English, School ICT – Grades 6–11, Little Coder Programme, and MS Office & Multimedia.
+- School ICT is associated with Grade 6, 7, 8, 9, 10 and 11 records. No classes, schedules, sessions, teachers, students, enrollments or payments were created.
+- Added public `/courses` catalogue and `/courses/[slug]` details, homepage course cards, footer course links, registration course preselection, and Sinhala/English metadata rendering.
+- Expanded LMS course authoring with bilingual descriptions, category, objectives, syllabus, fees, duration, audience, requirements, delivery modes, featured/enrollment flags, SEO metadata, teacher/grade associations, status (draft/published/archive), and thumbnail/cover upload endpoints.
+- Browser verification passed for the catalogue and School ICT detail in Sinhala and English. Registration with `?course=school-ict` loads without browser errors.
+- API and web typechecks pass, i18n parity passes, 36 API unit tests pass, web production build generated 92 routes, and isolated smoke E2E passed 24 checks.
+
 ## 2026-12-06 final cleanup handover status
 
 - Remaining core data reviewed and confirmed fixture cleanup applied transactionally: remaining students 1, guardians 1, teachers 0, classes 0.

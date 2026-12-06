@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocale, useT, pick } from '@/lib/i18n';
 import { api, errorMessage } from '@/lib/api';
 import { PortalShell } from '@/components/Portal';
@@ -35,6 +35,142 @@ function VideoUpload({ lessonId, onDone }: { lessonId: string; onDone: () => voi
   return <label className="btn btn-ghost btn-sm" style={{ cursor: 'pointer' }}>{t('lms.uploadVideo')}<input type="file" accept="video/mp4,video/webm,video/quicktime" className="sr-only" onChange={(e) => upload(e.target.files?.[0])} />{state && <span role="status" className="muted"> · {state}</span>}</label>;
 }
 
+function CourseDetails({ id, data, onSaved }: { id: string; data: any; onSaved: () => void }) {
+  const t = useT();
+  const [form, setForm] = useState<any>({});
+  const [teachers, setTeachers] = useState<any[]>([]);
+  const [grades, setGrades] = useState<any[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    setForm({
+      titleEn: data.titleEn ?? '', titleSi: data.titleSi ?? '', slug: data.slug ?? '',
+      category: data.category ?? '', shortDescriptionEn: data.shortDescriptionEn ?? '', shortDescriptionSi: data.shortDescriptionSi ?? '',
+      fullDescriptionEn: data.fullDescriptionEn ?? '', fullDescriptionSi: data.fullDescriptionSi ?? '',
+      durationTextEn: data.durationTextEn ?? '', durationTextSi: data.durationTextSi ?? '',
+      ageRange: data.ageRange ?? '', targetAudienceEn: data.targetAudienceEn ?? '', targetAudienceSi: data.targetAudienceSi ?? '',
+      entryRequirementsEn: data.entryRequirementsEn ?? '', entryRequirementsSi: data.entryRequirementsSi ?? '',
+      objectivesEn: Array.isArray(data.objectivesEn) ? data.objectivesEn.join('\n') : '',
+      objectivesSi: Array.isArray(data.objectivesSi) ? data.objectivesSi.join('\n') : '',
+      syllabusEn: Array.isArray(data.syllabusEn) ? data.syllabusEn.join('\n') : '',
+      syllabusSi: Array.isArray(data.syllabusSi) ? data.syllabusSi.join('\n') : '',
+      courseFee: data.courseFee ?? '', registrationFee: data.registrationFee ?? '',
+      status: data.status ?? (data.isPublished ? 'PUBLISHED' : 'DRAFT'), isFeatured: !!data.isFeatured,
+      enrollmentOpen: !!data.enrollmentOpen, certificatesApplicable: !!data.certificatesApplicable,
+      assignmentsAvailable: !!data.assignmentsAvailable, examinationsAvailable: !!data.examinationsAvailable,
+      recordedLessonsAvailable: !!data.recordedLessonsAvailable,
+      seoTitleEn: data.seoTitleEn ?? '', seoTitleSi: data.seoTitleSi ?? '',
+      seoDescriptionEn: data.seoDescriptionEn ?? '', seoDescriptionSi: data.seoDescriptionSi ?? '',
+    });
+  }, [data]);
+  useEffect(() => {
+    api<any>('/teachers').then((r) => setTeachers(r.data ?? [])).catch(() => setTeachers([]));
+    api<any>('/public/catalog').then((r) => setGrades(r.data?.grades ?? [])).catch(() => setGrades([]));
+  }, []);
+  const set = (key: string, value: unknown) => setForm((old: any) => ({ ...old, [key]: value }));
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault(); setErr(null);
+    try {
+      await api(`/courses/${id}`, {
+        method: 'PATCH',
+        body: {
+          ...form,
+          courseFee: form.courseFee === '' ? null : Number(form.courseFee),
+          registrationFee: form.registrationFee === '' ? null : Number(form.registrationFee),
+          objectivesEn: form.objectivesEn ? form.objectivesEn.split('\n').map((x: string) => x.trim()).filter(Boolean) : null,
+          objectivesSi: form.objectivesSi ? form.objectivesSi.split('\n').map((x: string) => x.trim()).filter(Boolean) : null,
+          syllabusEn: form.syllabusEn ? form.syllabusEn.split('\n').map((x: string) => x.trim()).filter(Boolean) : null,
+          syllabusSi: form.syllabusSi ? form.syllabusSi.split('\n').map((x: string) => x.trim()).filter(Boolean) : null,
+          isPublished: form.status === 'PUBLISHED',
+        },
+      });
+      onSaved();
+    } catch (e) { setErr(errorMessage(e, t)); }
+  };
+  const uploadImage = async (kind: 'thumbnail' | 'cover', file?: File) => {
+    if (!file) return;
+    const fd = new FormData(); fd.append('file', file);
+    try { await api(`/courses/${id}/images/${kind}`, { method: 'POST', body: fd }); onSaved(); }
+    catch (e) { setErr(errorMessage(e, t)); }
+  };
+  const selectedTeacherIds = (data.courseTeachers ?? []).map((x: any) => x.teacher.id);
+  const selectedGradeIds = (data.courseGrades ?? []).map((x: any) => x.grade.id);
+  const saveAssociations = async (kind: 'teachers' | 'grades', ids: string[]) => {
+    try { await api(`/courses/${id}/${kind}`, { method: 'PUT', body: kind === 'teachers' ? { teacherIds: ids } : { gradeIds: ids } }); onSaved(); }
+    catch (e) { setErr(errorMessage(e, t)); }
+  };
+  return (
+    <form className="panel stack" onSubmit={save}>
+      <h3 style={{ margin: 0 }}>Course details</h3>
+      <div className="row">
+        <div style={{ flex: '1 1 220px' }}><label>Title (English)</label><input required value={form.titleEn ?? ''} onChange={(e) => set('titleEn', e.target.value)} /></div>
+        <div style={{ flex: '1 1 220px' }}><label>මාතෘකාව (සිංහල)</label><input value={form.titleSi ?? ''} onChange={(e) => set('titleSi', e.target.value)} /></div>
+        <div style={{ flex: '1 1 180px' }}><label>Slug</label><input required pattern="[a-z0-9-]{3,80}" value={form.slug ?? ''} onChange={(e) => set('slug', e.target.value.toLowerCase())} /></div>
+        <div style={{ flex: '1 1 180px' }}><label>Category</label><input value={form.category ?? ''} onChange={(e) => set('category', e.target.value)} /></div>
+      </div>
+      <div className="row">
+        <div style={{ flex: '1 1 280px' }}><label>Short description (English)</label><textarea rows={3} value={form.shortDescriptionEn ?? ''} onChange={(e) => set('shortDescriptionEn', e.target.value)} /></div>
+        <div style={{ flex: '1 1 280px' }}><label>කෙටි විස්තරය (සිංහල)</label><textarea rows={3} value={form.shortDescriptionSi ?? ''} onChange={(e) => set('shortDescriptionSi', e.target.value)} /></div>
+      </div>
+      <div className="row">
+        <div style={{ flex: '1 1 280px' }}><label>Full description (English)</label><textarea rows={5} value={form.fullDescriptionEn ?? ''} onChange={(e) => set('fullDescriptionEn', e.target.value)} /></div>
+        <div style={{ flex: '1 1 280px' }}><label>සම්පූර්ණ විස්තරය (සිංහල)</label><textarea rows={5} value={form.fullDescriptionSi ?? ''} onChange={(e) => set('fullDescriptionSi', e.target.value)} /></div>
+      </div>
+      <div className="row">
+        <div style={{ flex: '1 1 220px' }}><label>Duration (English)</label><input value={form.durationTextEn ?? ''} onChange={(e) => set('durationTextEn', e.target.value)} /></div>
+        <div style={{ flex: '1 1 220px' }}><label>කාලසීමාව (සිංහල)</label><input value={form.durationTextSi ?? ''} onChange={(e) => set('durationTextSi', e.target.value)} /></div>
+        <div style={{ flex: '1 1 160px' }}><label>Age range</label><input value={form.ageRange ?? ''} onChange={(e) => set('ageRange', e.target.value)} /></div>
+        <div style={{ flex: '1 1 160px' }}><label>Course fee (minor units)</label><input type="number" min="0" value={form.courseFee ?? ''} onChange={(e) => set('courseFee', e.target.value)} /></div>
+        <div style={{ flex: '1 1 160px' }}><label>Registration fee (minor units)</label><input type="number" min="0" value={form.registrationFee ?? ''} onChange={(e) => set('registrationFee', e.target.value)} /></div>
+      </div>
+      <div className="row">
+        <div style={{ flex: '1 1 280px' }}><label>Learning objectives (English, one per line)</label><textarea rows={5} value={form.objectivesEn ?? ''} onChange={(e) => set('objectivesEn', e.target.value)} /></div>
+        <div style={{ flex: '1 1 280px' }}><label>ඉගෙනුම් අරමුණු (සිංහල, පේළියකට එකක්)</label><textarea rows={5} value={form.objectivesSi ?? ''} onChange={(e) => set('objectivesSi', e.target.value)} /></div>
+      </div>
+      <div className="row">
+        <div style={{ flex: '1 1 280px' }}><label>Syllabus (English, one item per line)</label><textarea rows={6} value={form.syllabusEn ?? ''} onChange={(e) => set('syllabusEn', e.target.value)} /></div>
+        <div style={{ flex: '1 1 280px' }}><label>විෂය නිර්දේශය (සිංහල, අයිතම එකකට පේළියක්)</label><textarea rows={6} value={form.syllabusSi ?? ''} onChange={(e) => set('syllabusSi', e.target.value)} /></div>
+      </div>
+      <div className="row">
+        <label className="row"><input type="checkbox" checked={form.isFeatured} onChange={(e) => set('isFeatured', e.target.checked)} /> Featured</label>
+        <label className="row"><input type="checkbox" checked={form.enrollmentOpen} onChange={(e) => set('enrollmentOpen', e.target.checked)} /> Enrollment open</label>
+        <label className="row"><input type="checkbox" checked={form.certificatesApplicable} onChange={(e) => set('certificatesApplicable', e.target.checked)} /> Certificates applicable</label>
+        <label className="row"><input type="checkbox" checked={form.assignmentsAvailable} onChange={(e) => set('assignmentsAvailable', e.target.checked)} /> Assignments</label>
+        <label className="row"><input type="checkbox" checked={form.examinationsAvailable} onChange={(e) => set('examinationsAvailable', e.target.checked)} /> Examinations</label>
+        <label className="row"><input type="checkbox" checked={form.recordedLessonsAvailable} onChange={(e) => set('recordedLessonsAvailable', e.target.checked)} /> Recorded lessons</label>
+      </div>
+      <div className="row">
+        <div><label>Status</label><select value={form.status ?? 'DRAFT'} onChange={(e) => set('status', e.target.value)}><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option></select></div>
+        <div style={{ flex: '1 1 240px' }}><label>Thumbnail</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => uploadImage('thumbnail', e.target.files?.[0])} /></div>
+        <div style={{ flex: '1 1 240px' }}><label>Cover image</label><input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => uploadImage('cover', e.target.files?.[0])} /></div>
+      </div>
+      <div className="row">
+        <div style={{ flex: '1 1 280px' }}><label>SEO title (English)</label><input value={form.seoTitleEn ?? ''} onChange={(e) => set('seoTitleEn', e.target.value)} /></div>
+        <div style={{ flex: '1 1 280px' }}><label>SEO title (සිංහල)</label><input value={form.seoTitleSi ?? ''} onChange={(e) => set('seoTitleSi', e.target.value)} /></div>
+      </div>
+      <div className="row">
+        <div style={{ flex: '1 1 280px' }}><label>SEO description (English)</label><textarea rows={3} value={form.seoDescriptionEn ?? ''} onChange={(e) => set('seoDescriptionEn', e.target.value)} /></div>
+        <div style={{ flex: '1 1 280px' }}><label>SEO විස්තරය (සිංහල)</label><textarea rows={3} value={form.seoDescriptionSi ?? ''} onChange={(e) => set('seoDescriptionSi', e.target.value)} /></div>
+      </div>
+      <div className="row">
+        <div style={{ flex: '1 1 280px' }}>
+          <label>Assigned teachers</label>
+          <select multiple value={selectedTeacherIds} onChange={(e) => saveAssociations('teachers', Array.from(e.target.selectedOptions).map((x) => x.value))}>
+            {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
+          </select>
+        </div>
+        <div style={{ flex: '1 1 280px' }}>
+          <label>Supported grades</label>
+          <select multiple value={selectedGradeIds} onChange={(e) => saveAssociations('grades', Array.from(e.target.selectedOptions).map((x) => x.value))}>
+            {grades.map((grade) => <option key={grade.id} value={grade.id}>{grade.nameEn}</option>)}
+          </select>
+        </div>
+      </div>
+      {err && <div className="alert alert-bad" role="alert">{err}</div>}
+      <button className="btn btn-primary" type="submit">Save course details</button>
+    </form>
+  );
+}
+
 function Editor({ id }: { id: string }) {
   const t = useT(); const l = useLocale();
   const { data, loading, error, reload } = useLoad<any>(`/courses/${id}/edit`, [id]);
@@ -52,6 +188,7 @@ function Editor({ id }: { id: string }) {
             <label className="row"><input type="checkbox" checked={data.isFree} onChange={(e) => patch({ isFree: e.target.checked })} /> {t('lms.free')}</label>
           </div>
           {err && <div className="alert alert-bad" role="alert">{err}</div>}
+          <CourseDetails id={id} data={data} onSaved={reload} />
           {data.sections.map((s: any) => (
             <div key={s.id} className="panel stack" style={{ background: 'var(--lavender, #F5F0FF)' }}>
               <h3 style={{ margin: 0 }}>{pick(s, 'title', l)}</h3>

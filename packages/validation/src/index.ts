@@ -1,8 +1,8 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 /** Normalise a Sri Lankan phone number to E.164 (+94XXXXXXXXX). Returns null if invalid. */
 export function normalizeLkPhone(input: string): string | null {
-  const digits = input.replace(/[\s\-()]/g, '');
+  const digits = input.replace(/[\s\-()]/g, "");
   let local: string;
   if (/^\+94\d{9}$/.test(digits)) local = digits.slice(3);
   else if (/^94\d{9}$/.test(digits)) local = digits.slice(2);
@@ -22,7 +22,10 @@ export const lkPhone = z
   .transform((v, ctx) => {
     const n = normalizeLkPhone(v);
     if (!n) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'validation.phone' });
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "validation.phone",
+      });
       return z.NEVER;
     }
     return n;
@@ -30,22 +33,25 @@ export const lkPhone = z
 
 export const password = z
   .string()
-  .min(10, 'validation.passwordLength')
+  .min(10, "validation.passwordLength")
   .max(128)
-  .regex(/[A-Za-z]/, 'validation.passwordLetter')
-  .regex(/\d/, 'validation.passwordDigit');
+  .regex(/[A-Za-z]/, "validation.passwordLetter")
+  .regex(/\d/, "validation.passwordDigit");
 
 export const loginSchema = z.object({
   identifier: z.string().trim().min(3).max(120), // email, phone, or student ID
   password: z.string().min(1).max(128),
-  mfaCode: z.string().regex(/^\d{6}$/).optional(),
+  mfaCode: z
+    .string()
+    .regex(/^\d{6}$/)
+    .optional(),
 });
 
 export const guardianInput = z.object({
   fullName: z.string().trim().min(2).max(120),
   phone: lkPhone,
-  email: z.string().email().optional().or(z.literal('')),
-  relation: z.enum(['MOTHER', 'FATHER', 'GUARDIAN', 'OTHER']),
+  email: z.string().email().optional().or(z.literal("")),
+  relation: z.enum(["MOTHER", "FATHER", "GUARDIAN", "OTHER"]),
 });
 
 export const studentRegistrationSchema = z.object({
@@ -53,10 +59,12 @@ export const studentRegistrationSchema = z.object({
   fullNameEn: z.string().trim().min(2).max(150),
   fullNameSi: z.string().trim().max(150).optional(),
   preferredName: z.string().trim().max(60).optional(),
-  dateOfBirth: z.coerce.date().refine((d) => d < new Date(), 'validation.dobPast'),
+  dateOfBirth: z.coerce
+    .date()
+    .refine((d) => d < new Date(), "validation.dobPast"),
   school: z.string().trim().max(150).optional(),
   gradeId: z.string().uuid().optional(),
-  medium: z.enum(['SINHALA', 'ENGLISH', 'TAMIL']).default('SINHALA'),
+  medium: z.enum(["SINHALA", "ENGLISH", "TAMIL"]).default("SINHALA"),
   address: z.string().trim().max(300).optional(),
   phone: lkPhone.optional(),
   email: z.string().email().optional(),
@@ -64,19 +72,27 @@ export const studentRegistrationSchema = z.object({
   emergencyPhone: lkPhone.optional(),
   guardian: guardianInput,
   classIds: z.array(z.string().uuid()).max(20).default([]),
-  consentDataProcessing: z.literal(true, { errorMap: () => ({ message: 'validation.consentRequired' }) }),
+  courseIds: z.array(z.string().uuid()).max(20).default([]),
+  consentDataProcessing: z.literal(true, {
+    errorMap: () => ({ message: "validation.consentRequired" }),
+  }),
+  consentRecording: z.boolean().default(false),
 });
-export type StudentRegistrationInput = z.infer<typeof studentRegistrationSchema>;
+export type StudentRegistrationInput = z.infer<
+  typeof studentRegistrationSchema
+>;
 
-export const scanSchema = z.object({
-  sessionId: z.string().uuid(),
-  qr: z.string().min(8).max(512).optional(),
-  studentNo: z.string().max(40).optional(),
-  direction: z.enum(['IN', 'OUT']),
-  idempotencyKey: z.string().min(8).max(100),
-  deviceTime: z.coerce.date(),
-  offline: z.boolean().default(false),
-}).refine((v) => v.qr || v.studentNo, { message: 'validation.qrOrId' });
+export const scanSchema = z
+  .object({
+    sessionId: z.string().uuid(),
+    qr: z.string().min(8).max(512).optional(),
+    studentNo: z.string().max(40).optional(),
+    direction: z.enum(["IN", "OUT"]),
+    idempotencyKey: z.string().min(8).max(100),
+    deviceTime: z.coerce.date(),
+    offline: z.boolean().default(false),
+  })
+  .refine((v) => v.qr || v.studentNo, { message: "validation.qrOrId" });
 export type ScanInput = z.infer<typeof scanSchema>;
 
 export const paginationSchema = z.object({
@@ -84,27 +100,37 @@ export const paginationSchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   q: z.string().trim().max(100).optional(),
   /** Column key, '-' prefix for descending. Each service maps it through its own whitelist. */
-  sort: z.string().regex(/^-?[a-zA-Z]{1,40}$/).optional(),
+  sort: z
+    .string()
+    .regex(/^-?[a-zA-Z]{1,40}$/)
+    .optional(),
 });
 /** Map a validated sort param to a Prisma orderBy using a per-endpoint whitelist. */
-export function orderFrom<T extends string>(sort: string | undefined, allowed: Record<string, T>, fallback: Record<string, 'asc' | 'desc'>) {
+export function orderFrom<T extends string>(
+  sort: string | undefined,
+  allowed: Record<string, T>,
+  fallback: Record<string, "asc" | "desc">,
+) {
   if (!sort) return fallback;
-  const desc = sort.startsWith('-'); const f = allowed[sort.replace(/^-/, '')];
-  return f ? { [f]: desc ? 'desc' : 'asc' } as Record<string, 'asc' | 'desc'> : fallback;
+  const desc = sort.startsWith("-");
+  const f = allowed[sort.replace(/^-/, "")];
+  return f
+    ? ({ [f]: desc ? "desc" : "asc" } as Record<string, "asc" | "desc">)
+    : fallback;
 }
 
 /** Parse "1500.50" LKR into minor units without floating point. */
 export function parseMoney(input: string): number {
   const m = /^(\d{1,10})(?:\.(\d{1,2}))?$/.exec(input.trim());
-  if (!m) throw new Error('validation.money');
-  return Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
+  if (!m) throw new Error("validation.money");
+  return Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
 }
 
-export function formatMoney(minor: number, locale = 'en-LK'): string {
-  const sign = minor < 0 ? '-' : '';
+export function formatMoney(minor: number, locale = "en-LK"): string {
+  const sign = minor < 0 ? "-" : "";
   const abs = Math.abs(minor);
   const rupees = Math.floor(abs / 100).toLocaleString(locale);
-  return `${sign}Rs. ${rupees}.${String(abs % 100).padStart(2, '0')}`;
+  return `${sign}Rs. ${rupees}.${String(abs % 100).padStart(2, "0")}`;
 }
 
 export { z };

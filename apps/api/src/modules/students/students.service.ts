@@ -1,47 +1,143 @@
-import { getSetting } from '../../common/settings';
-import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@skh/database';
-import { DEFAULTS } from '@skh/config';
-import type { StudentRegistrationInput } from '@skh/validation';
-import { orderFrom } from '@skh/validation';
-import { PrismaService, AuthContext, Errors, audit, emit, nextDocumentNumber, branchFilter, randomToken, sha256 } from '../../common/core';
-import { AccessService } from '../../common/access.service';
+import { getSetting } from "../../common/settings";
+import { Injectable } from "@nestjs/common";
+import path from "node:path";
+import type { Prisma } from "@skh/database";
+import { DEFAULTS } from "@skh/config";
+import type { StudentRegistrationInput } from "@skh/validation";
+import { orderFrom } from "@skh/validation";
+import {
+  PrismaService,
+  AuthContext,
+  Errors,
+  audit,
+  emit,
+  nextDocumentNumber,
+  branchFilter,
+  randomToken,
+  sha256,
+} from "../../common/core";
+import { AccessService } from "../../common/access.service";
+import { consentDecisionOrder } from "../../common/recording-consent";
+import {
+  acceptUpload,
+  discard,
+  STORAGE_ROOT,
+  type Upload,
+} from "../../common/files";
+
+const STUDENT_PHOTO_DIR = "student-photos";
+const storedPhotoFile = (photoKey: string): Upload => ({
+  path: path.join(STORAGE_ROOT, photoKey.replace(/\.\w+$/, "")),
+  mimetype: "application/octet-stream",
+  size: 0,
+  originalname: "student-photo",
+});
 
 @Injectable()
 export class StudentsService {
-  constructor(private db: PrismaService, private access: AccessService) {}
+  constructor(
+    private db: PrismaService,
+    private access: AccessService,
+  ) {}
 
   /** Online self/parent registration or staff-assisted registration. Creates an APPLICANT pending review. */
   async register(input: StudentRegistrationInput, actor: AuthContext | null) {
-    const branch = await this.db.branch.findFirst({ where: { id: input.branchId, isActive: true } });
-    if (!branch) throw Errors.badRequest('BRANCH_INVALID');
+    const branch = await this.db.branch.findFirst({
+      where: { id: input.branchId, isActive: true },
+    });
+    if (!branch) throw Errors.badRequest("BRANCH_INVALID");
 
-    const duplicates = await this.findDuplicates(input.fullNameEn, input.dateOfBirth, input.guardian.phone);
+    const duplicates = await this.findDuplicates(
+      input.fullNameEn,
+      input.dateOfBirth,
+      input.guardian.phone,
+    );
 
     return this.db.$transaction(async (tx) => {
-      let guardian = await tx.guardian.findFirst({ where: { phone: input.guardian.phone } });
+      let guardian = await tx.guardian.findFirst({
+        where: { phone: input.guardian.phone },
+      });
       if (!guardian) {
         guardian = await tx.guardian.create({
-          data: { fullName: input.guardian.fullName, phone: input.guardian.phone, email: input.guardian.email || null },
+          data: {
+            fullName: input.guardian.fullName,
+            phone: input.guardian.phone,
+            email: input.guardian.email || null,
+          },
         });
       }
       const student = await tx.student.create({
         data: {
-          branchId: input.branchId, fullNameEn: input.fullNameEn, fullNameSi: input.fullNameSi, preferredName: input.preferredName,
-          dateOfBirth: input.dateOfBirth, school: input.school, gradeId: input.gradeId, medium: input.medium,
-          address: input.address, phone: input.phone, email: input.email, emergencyName: input.emergencyName,
-          emergencyPhone: input.emergencyPhone, status: 'APPLICANT',
+          branchId: input.branchId,
+          fullNameEn: input.fullNameEn,
+          fullNameSi: input.fullNameSi,
+          preferredName: input.preferredName,
+          dateOfBirth: input.dateOfBirth,
+          school: input.school,
+          gradeId: input.gradeId,
+          medium: input.medium,
+          address: input.address,
+          phone: input.phone,
+          email: input.email,
+          emergencyName: input.emergencyName,
+          emergencyPhone: input.emergencyPhone,
+          status: "APPLICANT",
           // Self-registered guardian links stay unverified until staff approve the application.
-          guardians: { create: { guardianId: guardian.id, relation: input.guardian.relation, isPrimary: true } },
-          consents: { create: { type: 'DATA_PROCESSING', granted: true, grantedById: actor?.userId ?? `guardian:${guardian.id}` } },
+          guardians: {
+            create: {
+              guardianId: guardian.id,
+              relation: input.guardian.relation,
+              isPrimary: true,
+            },
+          },
+          consents: {
+            create: [
+              {
+                type: "DATA_PROCESSING",
+                granted: true,
+                grantedById: actor?.userId ?? `guardian:${guardian.id}`,
+              },
+              ...(input.consentRecording
+                ? [
+                    {
+                      type: "RECORDING",
+                      granted: true,
+                      grantedById: actor?.userId ?? `guardian:${guardian.id}`,
+                    },
+                  ]
+                : []),
+            ],
+          },
         },
       });
       for (const classId of input.classIds) {
-        await tx.enrollment.create({ data: { studentId: student.id, classId, status: 'WAITLISTED' } });
+        await tx.enrollment.create({
+          data: { studentId: student.id, classId, status: "WAITLISTED" },
+        });
       }
-      await audit(tx, actor, 'student.registered', 'Student', student.id, { duplicates: duplicates.map((d) => d.id) }, input.branchId);
-      await emit(tx, 'student.registered', { studentId: student.id });
-      return { id: student.id, status: student.status, possibleDuplicates: actor ? duplicates : undefined };
+      for (const courseId of input.courseIds) {
+        const course = await tx.course.findUnique({ where: { id: courseId }, select: { id: true } });
+        if (course) await tx.studentCourseInterest.upsert({
+          where: { studentId_courseId: { studentId: student.id, courseId } },
+          create: { studentId: student.id, courseId },
+          update: {},
+        });
+      }
+      await audit(
+        tx,
+        actor,
+        "student.registered",
+        "Student",
+        student.id,
+        { duplicates: duplicates.map((d) => d.id) },
+        input.branchId,
+      );
+      await emit(tx, "student.registered", { studentId: student.id });
+      return {
+        id: student.id,
+        status: student.status,
+        possibleDuplicates: actor ? duplicates : undefined,
+      };
     });
   }
 
@@ -50,8 +146,14 @@ export class StudentsService {
       where: {
         deletedAt: null,
         OR: [
-          { fullNameEn: { equals: fullNameEn, mode: 'insensitive' }, dateOfBirth: dob },
-          { dateOfBirth: dob, guardians: { some: { guardian: { phone: guardianPhone } } } },
+          {
+            fullNameEn: { equals: fullNameEn, mode: "insensitive" },
+            dateOfBirth: dob,
+          },
+          {
+            dateOfBirth: dob,
+            guardians: { some: { guardian: { phone: guardianPhone } } },
+          },
         ],
       },
       select: { id: true, studentNo: true, fullNameEn: true, status: true },
@@ -61,115 +163,313 @@ export class StudentsService {
 
   /** Approval assigns a permanent, never-reused student number, verifies the guardian link, activates enrolments and creates logins. */
   async approve(auth: AuthContext, id: string) {
-    const s = await this.access.assertStudent(auth, id, 'manage');
-    if (!auth.permissions.includes('students.approve')) throw Errors.forbidden();
+    const s = await this.access.assertStudent(auth, id, "manage");
+    if (!auth.permissions.includes("students.approve"))
+      throw Errors.forbidden();
     return this.db.$transaction(async (tx) => {
-      const student = await tx.student.findUniqueOrThrow({ where: { id }, include: { guardians: { include: { guardian: true } }, enrollments: true } });
-      if (student.status !== 'APPLICANT') throw Errors.conflict('NOT_PENDING');
-      const studentNo = await nextDocumentNumber(tx, 'STUDENT', (await getSetting(tx, 'settings.academic')).studentIdFormat);
+      const student = await tx.student.findUniqueOrThrow({
+        where: { id },
+        include: {
+          guardians: { include: { guardian: true } },
+          enrollments: true,
+        },
+      });
+      if (student.status !== "APPLICANT") throw Errors.conflict("NOT_PENDING");
+      const studentNo = await nextDocumentNumber(
+        tx,
+        "STUDENT",
+        (await getSetting(tx, "settings.academic")).studentIdFormat,
+      );
 
-      const studentRole = await tx.role.findUniqueOrThrow({ where: { key: 'STUDENT' } });
-      const parentRole = await tx.role.findUniqueOrThrow({ where: { key: 'PARENT' } });
+      const studentRole = await tx.role.findUniqueOrThrow({
+        where: { key: "STUDENT" },
+      });
+      const parentRole = await tx.role.findUniqueOrThrow({
+        where: { key: "PARENT" },
+      });
 
       // Student login uses the student number as username; password is set via invitation link.
       const user = await tx.user.create({
-        data: { displayName: student.preferredName ?? student.fullNameEn, username: studentNo, email: student.email, roles: { create: { roleId: studentRole.id } }, status: 'INVITED' },
+        data: {
+          displayName: student.preferredName ?? student.fullNameEn,
+          username: studentNo,
+          email: student.email,
+          roles: { create: { roleId: studentRole.id } },
+          status: "INVITED",
+        },
       });
       const invites: { userId: string; token: string }[] = [];
       const sInvite = randomToken();
-      await tx.verificationToken.create({ data: { userId: user.id, purpose: 'INVITATION', tokenHash: sha256(sInvite), expiresAt: new Date(Date.now() + 7 * 86_400_000) } });
+      await tx.verificationToken.create({
+        data: {
+          userId: user.id,
+          purpose: "INVITATION",
+          tokenHash: sha256(sInvite),
+          expiresAt: new Date(Date.now() + 7 * 86_400_000),
+        },
+      });
       invites.push({ userId: user.id, token: sInvite });
 
       for (const link of student.guardians) {
-        await tx.studentGuardian.update({ where: { id: link.id }, data: { verifiedAt: new Date(), verifiedById: auth.userId } });
+        await tx.studentGuardian.update({
+          where: { id: link.id },
+          data: { verifiedAt: new Date(), verifiedById: auth.userId },
+        });
         if (!link.guardian.userId) {
-          const gUser = await tx.user.findUnique({ where: { phone: link.guardian.phone } })
-            ?? await tx.user.create({ data: { displayName: link.guardian.fullName, phone: link.guardian.phone, email: link.guardian.email, status: 'INVITED' } });
-          const hasParentRole = await tx.userRole.findFirst({ where: { userId: gUser.id, roleId: parentRole.id } });
-          if (!hasParentRole) await tx.userRole.create({ data: { userId: gUser.id, roleId: parentRole.id } });
-          await tx.guardian.update({ where: { id: link.guardian.id }, data: { userId: gUser.id } });
-          if (gUser.status === 'INVITED') {
+          const gUser =
+            (await tx.user.findUnique({
+              where: { phone: link.guardian.phone },
+            })) ??
+            (await tx.user.create({
+              data: {
+                displayName: link.guardian.fullName,
+                phone: link.guardian.phone,
+                email: link.guardian.email,
+                status: "INVITED",
+              },
+            }));
+          const hasParentRole = await tx.userRole.findFirst({
+            where: { userId: gUser.id, roleId: parentRole.id },
+          });
+          if (!hasParentRole)
+            await tx.userRole.create({
+              data: { userId: gUser.id, roleId: parentRole.id },
+            });
+          await tx.guardian.update({
+            where: { id: link.guardian.id },
+            data: { userId: gUser.id },
+          });
+          if (gUser.status === "INVITED") {
             const tok = randomToken();
-            await tx.verificationToken.create({ data: { userId: gUser.id, purpose: 'INVITATION', tokenHash: sha256(tok), target: link.guardian.phone, expiresAt: new Date(Date.now() + 7 * 86_400_000) } });
+            await tx.verificationToken.create({
+              data: {
+                userId: gUser.id,
+                purpose: "INVITATION",
+                tokenHash: sha256(tok),
+                target: link.guardian.phone,
+                expiresAt: new Date(Date.now() + 7 * 86_400_000),
+              },
+            });
             invites.push({ userId: gUser.id, token: tok });
           }
         }
       }
 
-      await tx.student.update({ where: { id }, data: { studentNo, status: 'ACTIVE', approvedAt: new Date(), approvedById: auth.userId, userId: user.id } });
-      for (const e of student.enrollments.filter((e) => e.status === 'WAITLISTED')) {
+      await tx.student.update({
+        where: { id },
+        data: {
+          studentNo,
+          status: "ACTIVE",
+          approvedAt: new Date(),
+          approvedById: auth.userId,
+          userId: user.id,
+        },
+      });
+      for (const e of student.enrollments.filter(
+        (e) => e.status === "WAITLISTED",
+      )) {
         await this.activateEnrollment(tx, e.id, e.classId);
       }
-      await audit(tx, auth, 'student.approved', 'Student', id, { studentNo }, s.branchId);
-      await emit(tx, 'student.approved', { studentId: id, studentNo, invites }, `student.approved:${id}`);
+      await audit(
+        tx,
+        auth,
+        "student.approved",
+        "Student",
+        id,
+        { studentNo },
+        s.branchId,
+      );
+      await emit(
+        tx,
+        "student.approved",
+        { studentId: id, studentNo, invites },
+        `student.approved:${id}`,
+      );
       return { id, studentNo };
     });
   }
 
   /** Activates a waitlisted enrolment only if the class has capacity (checked inside the transaction). */
-  private async activateEnrollment(tx: Prisma.TransactionClient, enrollmentId: string, classId: string) {
-    const cls = await tx.class.findUniqueOrThrow({ where: { id: classId }, select: { capacity: true } });
-    const active = await tx.enrollment.count({ where: { classId, status: 'ACTIVE' } });
-    if (active < cls.capacity) await tx.enrollment.update({ where: { id: enrollmentId }, data: { status: 'ACTIVE' } });
+  private async activateEnrollment(
+    tx: Prisma.TransactionClient,
+    enrollmentId: string,
+    classId: string,
+  ) {
+    const cls = await tx.class.findUniqueOrThrow({
+      where: { id: classId },
+      select: { capacity: true },
+    });
+    const active = await tx.enrollment.count({
+      where: { classId, status: "ACTIVE" },
+    });
+    if (active < cls.capacity)
+      await tx.enrollment.update({
+        where: { id: enrollmentId },
+        data: { status: "ACTIVE" },
+      });
   }
 
   async reject(auth: AuthContext, id: string, reason: string) {
-    const s = await this.access.assertStudent(auth, id, 'manage');
-    if (!auth.permissions.includes('students.approve')) throw Errors.forbidden();
-    const r = await this.db.student.updateMany({ where: { id, status: 'APPLICANT' }, data: { status: 'REJECTED', rejectionReason: reason } });
-    if (!r.count) throw Errors.conflict('NOT_PENDING');
-    await audit(this.db, auth, 'student.rejected', 'Student', id, { reason }, s.branchId);
+    const s = await this.access.assertStudent(auth, id, "manage");
+    if (!auth.permissions.includes("students.approve"))
+      throw Errors.forbidden();
+    const r = await this.db.student.updateMany({
+      where: { id, status: "APPLICANT" },
+      data: { status: "REJECTED", rejectionReason: reason },
+    });
+    if (!r.count) throw Errors.conflict("NOT_PENDING");
+    await audit(
+      this.db,
+      auth,
+      "student.rejected",
+      "Student",
+      id,
+      { reason },
+      s.branchId,
+    );
   }
 
   async enroll(auth: AuthContext, studentId: string, classId: string) {
-    await this.access.assertStudent(auth, studentId, 'manage');
-    await this.access.assertClass(auth, classId, 'enrollments.manage');
+    await this.access.assertStudent(auth, studentId, "manage");
+    await this.access.assertClass(auth, classId, "enrollments.manage");
     return this.db.$transaction(async (tx) => {
-      const student = await tx.student.findUniqueOrThrow({ where: { id: studentId } });
-      if (student.status !== 'ACTIVE') throw Errors.conflict('STUDENT_NOT_ACTIVE');
-      const existing = await tx.enrollment.findUnique({ where: { studentId_classId: { studentId, classId } } });
-      if (existing && (existing.status === 'ACTIVE' || existing.status === 'WAITLISTED')) throw Errors.conflict('ALREADY_ENROLLED');
+      const student = await tx.student.findUniqueOrThrow({
+        where: { id: studentId },
+      });
+      if (student.status !== "ACTIVE")
+        throw Errors.conflict("STUDENT_NOT_ACTIVE");
+      const existing = await tx.enrollment.findUnique({
+        where: { studentId_classId: { studentId, classId } },
+      });
+      if (
+        existing &&
+        (existing.status === "ACTIVE" || existing.status === "WAITLISTED")
+      )
+        throw Errors.conflict("ALREADY_ENROLLED");
       // Lock the class row to serialise capacity checks.
       await tx.$executeRaw`SELECT id FROM "Class" WHERE id = ${classId} FOR UPDATE`;
       const cls = await tx.class.findUniqueOrThrow({ where: { id: classId } });
-      const active = await tx.enrollment.count({ where: { classId, status: 'ACTIVE' } });
-      const status = active < cls.capacity ? 'ACTIVE' : 'WAITLISTED';
+      const active = await tx.enrollment.count({
+        where: { classId, status: "ACTIVE" },
+      });
+      const status = active < cls.capacity ? "ACTIVE" : "WAITLISTED";
       const e = existing
-        ? await tx.enrollment.update({ where: { id: existing.id }, data: { status, enrolledAt: new Date(), endedAt: null } })
+        ? await tx.enrollment.update({
+            where: { id: existing.id },
+            data: { status, enrolledAt: new Date(), endedAt: null },
+          })
         : await tx.enrollment.create({ data: { studentId, classId, status } });
-      await audit(tx, auth, 'enrollment.created', 'Enrollment', e.id, { classId, status }, cls.branchId);
-      if (status === 'ACTIVE') await emit(tx, 'enrollment.confirmed', { studentId, classId, enrollmentId: e.id }, `enrollment.confirmed:${e.id}:${e.enrolledAt.getTime()}`);
+      await audit(
+        tx,
+        auth,
+        "enrollment.created",
+        "Enrollment",
+        e.id,
+        { classId, status },
+        cls.branchId,
+      );
+      if (status === "ACTIVE")
+        await emit(
+          tx,
+          "enrollment.confirmed",
+          { studentId, classId, enrollmentId: e.id },
+          `enrollment.confirmed:${e.id}:${e.enrolledAt.getTime()}`,
+        );
       return e;
     });
   }
 
-  async withdrawEnrollment(auth: AuthContext, studentId: string, classId: string) {
-    await this.access.assertStudent(auth, studentId, 'manage');
-    await this.access.assertClass(auth, classId, 'enrollments.manage');
+  async withdrawEnrollment(
+    auth: AuthContext,
+    studentId: string,
+    classId: string,
+  ) {
+    await this.access.assertStudent(auth, studentId, "manage");
+    await this.access.assertClass(auth, classId, "enrollments.manage");
     await this.db.$transaction(async (tx) => {
-      const r = await tx.enrollment.updateMany({ where: { studentId, classId, status: { in: ['ACTIVE', 'WAITLISTED'] } }, data: { status: 'WITHDRAWN', endedAt: new Date() } });
+      const r = await tx.enrollment.updateMany({
+        where: { studentId, classId, status: { in: ["ACTIVE", "WAITLISTED"] } },
+        data: { status: "WITHDRAWN", endedAt: new Date() },
+      });
       if (!r.count) throw Errors.notFound();
       // Promote the oldest waitlisted student.
-      const next = await tx.enrollment.findFirst({ where: { classId, status: 'WAITLISTED', student: { status: 'ACTIVE' } }, orderBy: { enrolledAt: 'asc' } });
+      const next = await tx.enrollment.findFirst({
+        where: { classId, status: "WAITLISTED", student: { status: "ACTIVE" } },
+        orderBy: { enrolledAt: "asc" },
+      });
       if (next) await this.activateEnrollment(tx, next.id, classId);
-      await audit(tx, auth, 'enrollment.withdrawn', 'Enrollment', `${studentId}:${classId}`);
+      await audit(
+        tx,
+        auth,
+        "enrollment.withdrawn",
+        "Enrollment",
+        `${studentId}:${classId}`,
+      );
     });
   }
 
-  async list(auth: AuthContext, q: { page: number; pageSize: number; q?: string; status?: string; branchId?: string; sort?: string }) {
+  async list(
+    auth: AuthContext,
+    q: {
+      page: number;
+      pageSize: number;
+      q?: string;
+      status?: string;
+      branchId?: string;
+      sort?: string;
+    },
+  ) {
     const where: Prisma.StudentWhereInput = {
-      deletedAt: null, ...branchFilter(auth),
+      deletedAt: null,
+      ...branchFilter(auth),
       ...(q.branchId ? { branchId: q.branchId } : {}),
-      ...(q.status ? { status: q.status as Prisma.EnumStudentStatusFilter['equals'] } : {}),
-      ...(q.q ? { OR: [{ fullNameEn: { contains: q.q, mode: 'insensitive' } }, { fullNameSi: { contains: q.q } }, { studentNo: { contains: q.q.toUpperCase() } }] } : {}),
+      ...(q.status
+        ? { status: q.status as Prisma.EnumStudentStatusFilter["equals"] }
+        : {}),
+      ...(q.q
+        ? {
+            OR: [
+              { fullNameEn: { contains: q.q, mode: "insensitive" } },
+              { fullNameSi: { contains: q.q } },
+              { studentNo: { contains: q.q.toUpperCase() } },
+            ],
+          }
+        : {}),
     };
-    if (auth.role === 'TEACHER' || auth.role === 'ASSISTANT_TEACHER') {
-      where.enrollments = { some: { status: 'ACTIVE', class: { teachers: { some: { teacherId: auth.teacherId } } } } };
+    if (auth.role === "TEACHER" || auth.role === "ASSISTANT_TEACHER") {
+      where.enrollments = {
+        some: {
+          status: "ACTIVE",
+          class: { teachers: { some: { teacherId: auth.teacherId } } },
+        },
+      };
     }
     const [rows, total] = await Promise.all([
       this.db.student.findMany({
-        where, skip: (q.page - 1) * q.pageSize, take: q.pageSize, orderBy: orderFrom(q.sort, { studentNo: 'studentNo', name: 'fullNameEn', created: 'createdAt', status: 'status' }, { createdAt: 'desc' }),
-        select: { id: true, studentNo: true, fullNameEn: true, fullNameSi: true, status: true, branchId: true, grade: { select: { nameEn: true, nameSi: true } }, createdAt: true },
+        where,
+        skip: (q.page - 1) * q.pageSize,
+        take: q.pageSize,
+        orderBy: orderFrom(
+          q.sort,
+          {
+            studentNo: "studentNo",
+            name: "fullNameEn",
+            created: "createdAt",
+            status: "status",
+          },
+          { createdAt: "desc" },
+        ),
+        select: {
+          id: true,
+          studentNo: true,
+          fullNameEn: true,
+          fullNameSi: true,
+          status: true,
+          branchId: true,
+          branch: { select: { id: true, name: true, nameSi: true } },
+          grade: { select: { nameEn: true, nameSi: true } },
+          createdAt: true,
+        },
       }),
       this.db.student.count({ where }),
     ]);
@@ -177,40 +477,236 @@ export class StudentsService {
   }
 
   async get(auth: AuthContext, id: string) {
-    await this.access.assertStudent(auth, id, 'view');
-    const staff = !['STUDENT', 'PARENT', 'TEACHER', 'ASSISTANT_TEACHER'].includes(auth.role);
-    return this.db.student.findUniqueOrThrow({
+    await this.access.assertStudent(auth, id, "view");
+    const staff = ![
+      "STUDENT",
+      "PARENT",
+      "TEACHER",
+      "ASSISTANT_TEACHER",
+    ].includes(auth.role);
+    const student = await this.db.student.findUniqueOrThrow({
       where: { id },
       select: {
-        id: true, studentNo: true, fullNameEn: true, fullNameSi: true, preferredName: true, dateOfBirth: true, school: true,
-        medium: true, status: true, branch: { select: { id: true, name: true, nameSi: true } }, grade: true, photoKey: true,
+        id: true,
+        studentNo: true,
+        fullNameEn: true,
+        fullNameSi: true,
+        preferredName: true,
+        dateOfBirth: true,
+        school: true,
+        medium: true,
+        status: true,
+        branch: { select: { id: true, name: true, nameSi: true } },
+        grade: true,
+        photoKey: true,
         // Contact details only for staff and the family.
-        ...(auth.role === 'TEACHER' || auth.role === 'ASSISTANT_TEACHER' ? {} : { address: true, phone: true, email: true, emergencyName: true, emergencyPhone: true }),
-        ...(staff ? { guardians: { include: { guardian: true } }, consents: true, registeredAt: true, approvedAt: true, rejectionReason: true } : {}),
-        enrollments: { where: { status: { in: ['ACTIVE', 'WAITLISTED'] } }, select: { status: true, class: { select: { id: true, code: true, nameEn: true, nameSi: true, mode: true } } } },
+        ...(auth.role === "TEACHER" || auth.role === "ASSISTANT_TEACHER"
+          ? {}
+          : {
+              address: true,
+              phone: true,
+              email: true,
+              emergencyName: true,
+              emergencyPhone: true,
+            }),
+        ...(staff
+          ? {
+              guardians: { include: { guardian: true } },
+              consents: { orderBy: consentDecisionOrder },
+              registeredAt: true,
+              approvedAt: true,
+              rejectionReason: true,
+            }
+          : {}),
+        enrollments: {
+          where: { status: { in: ["ACTIVE", "WAITLISTED"] } },
+          select: {
+            status: true,
+            class: {
+              select: {
+                id: true,
+                code: true,
+                nameEn: true,
+                nameSi: true,
+                mode: true,
+              },
+            },
+          },
+        },
       },
     });
+    const { photoKey, ...data } = student;
+    return {
+      ...data,
+      hasPhoto: Boolean(photoKey),
+      photoUrl: photoKey ? `/api/v1/students/${id}/photo` : null,
+    };
   }
 
-  async update(auth: AuthContext, id: string, data: Partial<StudentRegistrationInput>) {
-    const s = await this.access.assertStudent(auth, id, 'manage');
-    const { guardian, classIds, consentDataProcessing, branchId, ...fields } = data;
+  async updatePhoto(auth: AuthContext, id: string, file?: Upload) {
+    const student = await this.access.assertStudent(auth, id, "manage");
+    const key = acceptUpload(file, STUDENT_PHOTO_DIR);
+    const photoKey = `${key}.${file!.mimetype.split("/")[1]}`;
+    try {
+      const previousKey = await this.db.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT id FROM "Student" WHERE id = ${id} FOR UPDATE`;
+        const current = await tx.student.findUniqueOrThrow({
+          where: { id },
+          select: { photoKey: true },
+        });
+        await tx.student.update({ where: { id }, data: { photoKey } });
+        await audit(tx, auth, "student.photo_changed", "Student", id, {}, student.branchId);
+        return current.photoKey;
+      });
+      if (previousKey) discard(storedPhotoFile(previousKey));
+      return { hasPhoto: true };
+    } catch (error) {
+      discard(storedPhotoFile(photoKey));
+      throw error;
+    }
+  }
+
+  async removePhoto(auth: AuthContext, id: string) {
+    const student = await this.access.assertStudent(auth, id, "manage");
+    const previousKey = await this.db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT id FROM "Student" WHERE id = ${id} FOR UPDATE`;
+      const current = await tx.student.findUniqueOrThrow({
+        where: { id },
+        select: { photoKey: true },
+      });
+      if (!current.photoKey) throw Errors.notFound();
+      await tx.student.update({ where: { id }, data: { photoKey: null } });
+      await audit(tx, auth, "student.photo_removed", "Student", id, {}, student.branchId);
+      return current.photoKey;
+    });
+    discard(storedPhotoFile(previousKey));
+  }
+
+  async getPhoto(auth: AuthContext, id: string) {
+    await this.access.assertStudent(auth, id, "view");
+    const student = await this.db.student.findUniqueOrThrow({
+      where: { id },
+      select: { photoKey: true },
+    });
+    if (!student.photoKey) throw Errors.notFound();
+    return student.photoKey;
+  }
+
+  async update(
+    auth: AuthContext,
+    id: string,
+    data: Partial<StudentRegistrationInput>,
+  ) {
+    const s = await this.access.assertStudent(auth, id, "manage");
+    const {
+      guardian,
+      classIds,
+      consentDataProcessing,
+      consentRecording,
+      branchId,
+      ...fields
+    } = data;
     const before = await this.db.student.findUniqueOrThrow({ where: { id } });
     const after = await this.db.student.update({ where: { id }, data: fields });
-    const changed = Object.fromEntries(Object.keys(fields).map((k) => [k, { from: (before as Record<string, unknown>)[k], to: (after as Record<string, unknown>)[k] }]));
-    await audit(this.db, auth, 'student.updated', 'Student', id, changed, s.branchId);
+    const changed = Object.fromEntries(
+      Object.keys(fields).map((k) => [
+        k,
+        {
+          from: (before as Record<string, unknown>)[k],
+          to: (after as Record<string, unknown>)[k],
+        },
+      ]),
+    );
+    await audit(
+      this.db,
+      auth,
+      "student.updated",
+      "Student",
+      id,
+      changed,
+      s.branchId,
+    );
     return after;
   }
 
-  async setStatus(auth: AuthContext, id: string, status: 'SUSPENDED' | 'ACTIVE' | 'WITHDRAWN' | 'ALUMNI', reason?: string) {
-    const s = await this.access.assertStudent(auth, id, 'manage');
+  async setConsent(
+    auth: AuthContext,
+    id: string,
+    type: "RECORDING",
+    granted: boolean,
+  ) {
+    const s = await this.access.assertStudent(auth, id, "manage");
+    return this.db.$transaction(async (tx) => {
+      // Serialize decisions for this student so each new decision sorts after the previous one.
+      await tx.$queryRaw`SELECT id FROM "Student" WHERE id = ${id} FOR UPDATE`;
+      const previous = await tx.consentRecord.findFirst({
+        where: { studentId: id, type },
+        orderBy: consentDecisionOrder,
+        select: { createdAt: true },
+      });
+      const decidedAt = new Date(
+        Math.max(Date.now(), (previous?.createdAt.getTime() ?? 0) + 1),
+      );
+      const row = await tx.consentRecord.create({
+        data: {
+          studentId: id,
+          type,
+          granted,
+          grantedById: auth.userId,
+          createdAt: decidedAt,
+          revokedAt: granted ? null : decidedAt,
+        },
+      });
+      await audit(
+        tx,
+        auth,
+        granted ? "student.consent_granted" : "student.consent_revoked",
+        "ConsentRecord",
+        row.id,
+        { studentId: id, type, granted },
+        s.branchId,
+      );
+      return row;
+    });
+  }
+
+  async setStatus(
+    auth: AuthContext,
+    id: string,
+    status: "SUSPENDED" | "ACTIVE" | "WITHDRAWN" | "ALUMNI",
+    reason?: string,
+  ) {
+    const s = await this.access.assertStudent(auth, id, "manage");
     const cur = await this.db.student.findUniqueOrThrow({ where: { id } });
-    if (!cur.studentNo) throw Errors.conflict('NOT_APPROVED');
+    if (!cur.studentNo) throw Errors.conflict("NOT_APPROVED");
     await this.db.$transaction(async (tx) => {
       await tx.student.update({ where: { id }, data: { status } });
-      if (cur.userId) await tx.user.update({ where: { id: cur.userId }, data: { status: status === 'ACTIVE' ? 'ACTIVE' : status === 'ALUMNI' ? 'ACTIVE' : 'SUSPENDED' } });
-      if (status === 'WITHDRAWN') await tx.enrollment.updateMany({ where: { studentId: id, status: { in: ['ACTIVE', 'WAITLISTED'] } }, data: { status: 'WITHDRAWN', endedAt: new Date() } });
-      await audit(tx, auth, 'student.status_changed', 'Student', id, { from: cur.status, to: status, reason }, s.branchId);
+      if (cur.userId)
+        await tx.user.update({
+          where: { id: cur.userId },
+          data: {
+            status:
+              status === "ACTIVE"
+                ? "ACTIVE"
+                : status === "ALUMNI"
+                  ? "ACTIVE"
+                  : "SUSPENDED",
+          },
+        });
+      if (status === "WITHDRAWN")
+        await tx.enrollment.updateMany({
+          where: { studentId: id, status: { in: ["ACTIVE", "WAITLISTED"] } },
+          data: { status: "WITHDRAWN", endedAt: new Date() },
+        });
+      await audit(
+        tx,
+        auth,
+        "student.status_changed",
+        "Student",
+        id,
+        { from: cur.status, to: status, reason },
+        s.branchId,
+      );
     });
   }
 }

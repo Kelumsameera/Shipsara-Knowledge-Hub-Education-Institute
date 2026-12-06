@@ -7,13 +7,18 @@ import { createReadStream, mkdirSync, statSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
+import { Prisma } from '@skh/database';
 import { Auth, AuthContext, Errors, assertBranch, PrismaService, Public, RequirePermissions, ZodPipe, audit, emit, hmac, nextDocumentNumber, randomToken, safeEqual } from '../../common/core';
 import { AccessService } from '../../common/access.service';
 
 const uuid = z.string().uuid();
 export const STORAGE_DIR = path.resolve(process.env.STORAGE_DIR ?? path.join(__dirname, '../../../../../storage'));
 const VIDEO_DIR = path.join(STORAGE_DIR, 'videos');
+const RESOURCE_DIR = path.join(STORAGE_DIR, 'resources');
+const COURSE_DIR = path.join(STORAGE_DIR, 'course-images');
 mkdirSync(VIDEO_DIR, { recursive: true });
+mkdirSync(RESOURCE_DIR, { recursive: true });
+mkdirSync(COURSE_DIR, { recursive: true });
 const MEDIA_SECRET = () => process.env.MEDIA_SIGNING_SECRET ?? process.env.QR_SIGNING_SECRET ?? 'dev-only';
 const STREAM_TTL = 15 * 60; // seconds
 type Upload = { path: string; mimetype: string; size: number; originalname: string };
@@ -34,8 +39,25 @@ export function verifyStream(token: string, now = Date.now()) {
 const courseBody = z.object({
   slug: z.string().trim().toLowerCase().regex(/^[a-z0-9-]{3,80}$/), titleEn: z.string().trim().min(2).max(200), titleSi: z.string().max(200).optional().nullable(),
   descriptionEn: z.string().max(5000).optional().nullable(), descriptionSi: z.string().max(5000).optional().nullable(),
+  shortDescriptionEn: z.string().max(1000).optional().nullable(), shortDescriptionSi: z.string().max(1000).optional().nullable(),
+  fullDescriptionEn: z.string().max(10000).optional().nullable(), fullDescriptionSi: z.string().max(10000).optional().nullable(),
+  category: z.string().max(120).optional().nullable(), coverKey: z.string().max(500).optional().nullable(),
+  courseFee: z.number().int().min(0).optional().nullable(), registrationFee: z.number().int().min(0).optional().nullable(),
+  durationTextEn: z.string().max(200).optional().nullable(), durationTextSi: z.string().max(200).optional().nullable(),
+  ageRange: z.string().max(100).optional().nullable(),
+  targetAudienceEn: z.string().max(2000).optional().nullable(), targetAudienceSi: z.string().max(2000).optional().nullable(),
+  entryRequirementsEn: z.string().max(2000).optional().nullable(), entryRequirementsSi: z.string().max(2000).optional().nullable(),
+  objectivesEn: z.array(z.string().max(300)).max(100).optional().nullable(), objectivesSi: z.array(z.string().max(300)).max(100).optional().nullable(),
+  syllabusEn: z.array(z.string().max(300)).max(100).optional().nullable(), syllabusSi: z.array(z.string().max(300)).max(100).optional().nullable(),
+  deliveryModes: z.array(z.enum(['PHYSICAL','ONLINE','HYBRID','RECORDED'])).max(4).optional().nullable(),
+  association: z.string().max(200).optional().nullable(),
+  certificatesApplicable: z.boolean().optional(), assignmentsAvailable: z.boolean().optional(), examinationsAvailable: z.boolean().optional(),
+  recordedLessonsAvailable: z.boolean().optional(), enrollmentOpen: z.boolean().optional(), isFeatured: z.boolean().optional(),
+  seoTitleEn: z.string().max(180).optional().nullable(), seoTitleSi: z.string().max(180).optional().nullable(),
+  seoDescriptionEn: z.string().max(320).optional().nullable(), seoDescriptionSi: z.string().max(320).optional().nullable(),
+  status: z.enum(['DRAFT','PUBLISHED','ARCHIVED']).optional(),
   teacherId: uuid.optional().nullable(), subjectId: uuid.optional().nullable(), gradeId: uuid.optional().nullable(),
-  isPublished: z.boolean().default(false), isFree: z.boolean().default(false), sequential: z.boolean().default(false), prerequisiteId: uuid.optional().nullable(),
+  isPublished: z.boolean().optional(), isFree: z.boolean().default(false), sequential: z.boolean().default(false), prerequisiteId: uuid.optional().nullable(),
 });
 const sectionBody = z.object({ titleEn: z.string().trim().min(1).max(200), titleSi: z.string().max(200).optional().nullable(), sortOrder: z.number().int().default(0) });
 const lessonBody = z.object({ sectionId: uuid, titleEn: z.string().trim().min(1).max(200), titleSi: z.string().max(200).optional().nullable(), bodyEn: z.string().max(50_000).optional().nullable(), bodySi: z.string().max(50_000).optional().nullable(), sortOrder: z.number().int().default(0), isPreview: z.boolean().default(false), releaseAt: z.coerce.date().optional().nullable(), durationSec: z.number().int().min(0).optional().nullable() });
@@ -70,7 +92,18 @@ export class LmsController {
   async create(@Auth() a: AuthContext, @Body(new ZodPipe(courseBody)) b: z.infer<typeof courseBody>) {
     if (a.role === 'TEACHER' || a.role === 'ASSISTANT_TEACHER') b.teacherId = a.teacherId ?? null; // teachers author their own courses
     try {
-      const c = await this.db.course.create({ data: b });
+      const status = b.status ?? 'DRAFT';
+      const data: Prisma.CourseUncheckedCreateInput = {
+        ...b,
+        objectivesEn: b.objectivesEn === undefined ? undefined : b.objectivesEn === null ? Prisma.JsonNull : b.objectivesEn,
+        objectivesSi: b.objectivesSi === undefined ? undefined : b.objectivesSi === null ? Prisma.JsonNull : b.objectivesSi,
+        syllabusEn: b.syllabusEn === undefined ? undefined : b.syllabusEn === null ? Prisma.JsonNull : b.syllabusEn,
+        syllabusSi: b.syllabusSi === undefined ? undefined : b.syllabusSi === null ? Prisma.JsonNull : b.syllabusSi,
+        deliveryModes: b.deliveryModes === undefined ? undefined : b.deliveryModes === null ? Prisma.JsonNull : b.deliveryModes,
+        status,
+        isPublished: status === 'PUBLISHED',
+      };
+      const c = await this.db.course.create({ data });
       await audit(this.db, a, 'course.created', 'Course', c.id, b);
       return { data: c };
     } catch (e) { if ((e as { code?: string }).code === 'P2002') throw Errors.conflict('SLUG_TAKEN'); throw e; }
@@ -80,7 +113,17 @@ export class LmsController {
   async update(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(courseBody.partial())) b: Partial<z.infer<typeof courseBody>>) {
     await this.assertCourseEditor(a, id);
     if (a.role === 'TEACHER' || a.role === 'ASSISTANT_TEACHER') delete b.teacherId;
-    const c = await this.db.course.update({ where: { id }, data: b });
+    const status = b.status ?? (b.isPublished !== undefined ? (b.isPublished ? 'PUBLISHED' : 'DRAFT') : undefined);
+    const data: Prisma.CourseUncheckedUpdateInput = {
+      ...b,
+      objectivesEn: b.objectivesEn === undefined ? undefined : b.objectivesEn === null ? Prisma.JsonNull : b.objectivesEn,
+      objectivesSi: b.objectivesSi === undefined ? undefined : b.objectivesSi === null ? Prisma.JsonNull : b.objectivesSi,
+      syllabusEn: b.syllabusEn === undefined ? undefined : b.syllabusEn === null ? Prisma.JsonNull : b.syllabusEn,
+      syllabusSi: b.syllabusSi === undefined ? undefined : b.syllabusSi === null ? Prisma.JsonNull : b.syllabusSi,
+      deliveryModes: b.deliveryModes === undefined ? undefined : b.deliveryModes === null ? Prisma.JsonNull : b.deliveryModes,
+      ...(status ? { status, isPublished: status === 'PUBLISHED' } : {}),
+    };
+    const c = await this.db.course.update({ where: { id }, data });
     await audit(this.db, a, 'course.updated', 'Course', id, b);
     return { data: c };
   }
@@ -88,7 +131,29 @@ export class LmsController {
   @Get('courses/:id/edit')
   async editView(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
     await this.assertCourseEditor(a, id);
-    return { data: await this.db.course.findUnique({ where: { id }, include: { sections: { orderBy: { sortOrder: 'asc' }, include: { lessons: { orderBy: { sortOrder: 'asc' }, include: { videoAsset: { select: { id: true, mimeType: true, status: true, sizeBytes: true } } } } } } } }) };
+    return { data: await this.db.course.findUnique({ where: { id }, include: { teacher: { select: { id: true, fullName: true, fullNameSi: true } }, courseTeachers: { include: { teacher: { select: { id: true, fullName: true, fullNameSi: true } } } }, courseGrades: { include: { grade: { select: { id: true, code: true, nameEn: true, nameSi: true } } } }, sections: { orderBy: { sortOrder: 'asc' }, include: { lessons: { orderBy: { sortOrder: 'asc' }, include: { videoAsset: { select: { id: true, mimeType: true, status: true, sizeBytes: true } } } } } } } }) };
+  }
+
+  @Put('courses/:id/teachers')
+  async setCourseTeachers(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ teacherIds: z.array(uuid).max(50) }))) b: { teacherIds: string[] }) {
+    await this.assertCourseEditor(a, id);
+    await this.db.$transaction(async (tx) => {
+      await tx.courseTeacher.deleteMany({ where: { courseId: id } });
+      if (b.teacherIds.length) await tx.courseTeacher.createMany({ data: b.teacherIds.map((teacherId) => ({ courseId: id, teacherId })) });
+    });
+    await audit(this.db, a, 'course.teachers_updated', 'Course', id, { teacherIds: b.teacherIds });
+    return { data: { teacherIds: b.teacherIds } };
+  }
+
+  @Put('courses/:id/grades')
+  async setCourseGrades(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ gradeIds: z.array(uuid).max(50) }))) b: { gradeIds: string[] }) {
+    await this.assertCourseEditor(a, id);
+    await this.db.$transaction(async (tx) => {
+      await tx.courseGrade.deleteMany({ where: { courseId: id } });
+      if (b.gradeIds.length) await tx.courseGrade.createMany({ data: b.gradeIds.map((gradeId) => ({ courseId: id, gradeId })) });
+    });
+    await audit(this.db, a, 'course.grades_updated', 'Course', id, { gradeIds: b.gradeIds });
+    return { data: { gradeIds: b.gradeIds } };
   }
 
   @Post('courses/:id/sections')
@@ -143,10 +208,145 @@ export class LmsController {
     } catch (e) { try { unlinkSync(file.path); } catch { /* already gone */ } throw e; }
   }
 
+  @Get('media/manage') @RequirePermissions('cms.manage')
+  async manageMedia() {
+    const assets = await this.db.videoAsset.findMany({ orderBy: { createdAt: 'desc' }, select: { id: true, mimeType: true, sizeBytes: true, status: true, createdAt: true, lesson: { select: { titleEn: true, section: { select: { titleEn: true, course: { select: { titleEn: true, slug: true } } } } } } } });
+    return { data: assets.map((a) => ({ ...a, sizeBytes: a.sizeBytes == null ? null : Number(a.sizeBytes) })) };
+  }
+
+  @Delete('media/:id') @HttpCode(204) @RequirePermissions('cms.manage')
+  async deleteMedia(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    const asset = await this.db.videoAsset.findUnique({ where: { id }, select: { id: true, storageKey: true } });
+    if (!asset) throw Errors.notFound();
+    await this.db.$transaction(async (tx) => {
+      await tx.lesson.updateMany({ where: { videoAssetId: id }, data: { videoAssetId: null } });
+      await tx.videoAsset.delete({ where: { id } });
+    });
+    const file = path.join(STORAGE_DIR, asset.storageKey); if (file.startsWith(STORAGE_DIR + path.sep)) try { unlinkSync(file); } catch { /* already absent */ }
+    await audit(this.db, a, 'media.deleted', 'VideoAsset', id);
+  }
+
+  @Get('resources/manage') @RequirePermissions('resources.manage')
+  async manageResources() {
+    return { data: await this.db.learningResource.findMany({ orderBy: { createdAt: 'desc' }, select: { id: true, titleEn: true, titleSi: true, category: true, mimeType: true, sizeBytes: true, createdAt: true, lesson: { select: { id: true, titleEn: true, section: { select: { course: { select: { titleEn: true } } } } } } } }) };
+  }
+
+  @Post('resources') @RequirePermissions('resources.manage')
+  @UseInterceptors(FileInterceptor('file', {
+    storage: diskStorage({ destination: RESOURCE_DIR, filename: (_req, _f, cb) => cb(null, randomToken(18)) }),
+    limits: { fileSize: Number(process.env.MAX_RESOURCE_BYTES ?? 10 * 1024 * 1024) },
+    fileFilter: (_req, f, cb) => cb(null, /^(application\/pdf|application\/zip|application\/msword|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml|presentationml|spreadsheetml)\.document|application\/vnd\.ms-excel|image\/(png|jpeg|webp))$/.test(f.mimetype)),
+  }))
+  async uploadResource(@Auth() a: AuthContext, @Body(new ZodPipe(z.object({ titleEn: z.string().trim().min(1).max(200), titleSi: z.string().max(200).optional().nullable(), category: z.string().trim().max(60).optional().nullable(), lessonId: uuid.optional().nullable() }))) b: { titleEn: string; titleSi?: string | null; category?: string | null; lessonId?: string | null }, @UploadedFile() file?: Upload) {
+    if (!file) throw Errors.badRequest('RESOURCE_FILE_REQUIRED');
+    try {
+      if (b.lessonId) { const lesson = await this.courseOfLesson(b.lessonId); await this.assertCourseEditor(a, lesson.section.courseId); }
+      const row = await this.db.learningResource.create({ data: { titleEn: b.titleEn, titleSi: b.titleSi ?? null, category: b.category ?? null, lessonId: b.lessonId ?? null, storageKey: `resources/${path.basename(file.path)}`, mimeType: file.mimetype, sizeBytes: file.size, createdById: a.userId } });
+      await audit(this.db, a, 'resource.uploaded', 'LearningResource', row.id, { size: file.size, mime: file.mimetype });
+      return { data: { id: row.id, titleEn: row.titleEn, mimeType: row.mimeType, sizeBytes: row.sizeBytes } };
+    } catch (e) { try { unlinkSync(file.path); } catch { /* already gone */ } throw e; }
+  }
+
+  @Delete('resources/:id') @HttpCode(204) @RequirePermissions('resources.manage')
+  async deleteResource(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    const row = await this.db.learningResource.findUnique({ where: { id } }); if (!row) throw Errors.notFound();
+    await this.db.learningResource.delete({ where: { id } });
+    const file = path.join(STORAGE_DIR, row.storageKey); if (file.startsWith(STORAGE_DIR + path.sep)) try { unlinkSync(file); } catch { /* already absent */ }
+    await audit(this.db, a, 'resource.deleted', 'LearningResource', id);
+  }
+
+  @Get('resources/:id/download')
+  async downloadResource(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
+    const row = await this.db.learningResource.findUnique({ where: { id }, include: { lesson: { include: { section: { include: { course: true } } } } } }); if (!row) throw Errors.notFound();
+    if (!a.permissions.includes('resources.manage')) {
+      if (!row.lesson) throw Errors.forbidden();
+      const sid = await this.learner(a);
+      if (!(await this.entitled(sid, row.lesson.section.course))) throw Errors.forbidden('NO_ACCESS');
+    }
+    const file = path.join(STORAGE_DIR, row.storageKey); if (!file.startsWith(STORAGE_DIR + path.sep)) throw Errors.notFound();
+    res.set({ 'Content-Type': row.mimeType, 'Content-Length': String(row.sizeBytes), 'Content-Disposition': `attachment; filename="${row.titleEn.replace(/[^a-z0-9._-]/gi, '_')}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
+    createReadStream(file).pipe(res);
+  }
+
+  @Post('courses/:id/images/:kind')
+  @UseInterceptors(FileInterceptor('file', {
+    storage: diskStorage({ destination: COURSE_DIR, filename: (_req, file, cb) => {
+      const ext = file.mimetype === 'image/png' ? 'png' : file.mimetype === 'image/webp' ? 'webp' : 'jpg';
+      cb(null, `${randomToken(18)}.${ext}`);
+    } }),
+    limits: { fileSize: 5 * 1024 * 1024 },
+    fileFilter: (_req, file, cb) => cb(null, /^image\/(png|jpeg|webp)$/.test(file.mimetype)),
+  }))
+  async uploadCourseImage(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Param('kind') kind: 'thumbnail' | 'cover', @UploadedFile() file?: Upload) {
+    await this.assertCourseEditor(a, id);
+    if (!file || !['thumbnail','cover'].includes(kind)) throw Errors.badRequest('IMAGE_REQUIRED');
+    const storageKey = `course-images/${path.basename(file.path)}`;
+    try {
+      await this.db.course.update({ where: { id }, data: kind === 'thumbnail' ? { thumbnailKey: storageKey } : { coverKey: storageKey } });
+      await audit(this.db, a, `course.${kind}_uploaded`, 'Course', id, { mime: file.mimetype, size: file.size });
+      return { data: { kind, storageKey } };
+    } catch (error) {
+      try { unlinkSync(file.path); } catch { /* already gone */ }
+      throw error;
+    }
+  }
+
   // ── Learner side ────────────────────────────────────────
   @Public() @Get('public/courses')
   async catalog() {
-    return { data: await this.db.course.findMany({ where: { isPublished: true }, select: { id: true, slug: true, titleEn: true, titleSi: true, descriptionEn: true, descriptionSi: true, isFree: true, teacher: { select: { fullName: true, fullNameSi: true } }, subject: { select: { nameEn: true, nameSi: true } }, grade: { select: { nameEn: true, nameSi: true } }, packageItems: { where: { package: { isActive: true } }, select: { package: { select: { id: true, nameEn: true, nameSi: true, price: true, type: true, durationDays: true } } } } }, orderBy: { titleEn: 'asc' } }) };
+    return { data: await this.db.course.findMany({
+      where: { isPublished: true, status: 'PUBLISHED' },
+      select: {
+        id: true, slug: true, titleEn: true, titleSi: true, category: true,
+        descriptionEn: true, descriptionSi: true, shortDescriptionEn: true, shortDescriptionSi: true,
+        fullDescriptionEn: true, fullDescriptionSi: true, thumbnailKey: true, coverKey: true,
+        courseFee: true, registrationFee: true, durationTextEn: true, durationTextSi: true,
+        ageRange: true, targetAudienceEn: true, targetAudienceSi: true,
+        entryRequirementsEn: true, entryRequirementsSi: true, objectivesEn: true, objectivesSi: true,
+        syllabusEn: true, syllabusSi: true, deliveryModes: true, association: true,
+        certificatesApplicable: true, assignmentsAvailable: true, examinationsAvailable: true,
+        recordedLessonsAvailable: true, enrollmentOpen: true, isFeatured: true,
+        seoTitleEn: true, seoTitleSi: true, seoDescriptionEn: true, seoDescriptionSi: true,
+        isFree: true,
+        teacher: { select: { fullName: true, fullNameSi: true } },
+        courseTeachers: { include: { teacher: { select: { id: true, fullName: true, fullNameSi: true } } } },
+        courseGrades: { include: { grade: { select: { id: true, code: true, nameEn: true, nameSi: true } } } },
+        subject: { select: { nameEn: true, nameSi: true } },
+        grade: { select: { nameEn: true, nameSi: true } },
+        packageItems: { where: { package: { isActive: true } }, select: { package: { select: { id: true, nameEn: true, nameSi: true, price: true, type: true, durationDays: true } } } },
+      },
+      orderBy: [{ isFeatured: 'desc' }, { titleEn: 'asc' }],
+    }) };
+  }
+
+  @Public() @Get('public/courses/:slug')
+  async publicCourse(@Param('slug') slug: string) {
+    const course = await this.db.course.findFirst({
+      where: { slug, isPublished: true, status: 'PUBLISHED' },
+      include: {
+        teacher: { select: { id: true, fullName: true, fullNameSi: true, bio: true, bioSi: true } },
+        courseTeachers: { include: { teacher: { select: { id: true, fullName: true, fullNameSi: true, bio: true, bioSi: true } } } },
+        courseGrades: { include: { grade: { select: { id: true, code: true, nameEn: true, nameSi: true } } } },
+        subject: { select: { id: true, nameEn: true, nameSi: true } },
+        grade: { select: { id: true, nameEn: true, nameSi: true } },
+        sections: { orderBy: { sortOrder: 'asc' }, select: { id: true, titleEn: true, titleSi: true, sortOrder: true, lessons: { orderBy: { sortOrder: 'asc' }, select: { id: true, titleEn: true, titleSi: true, isPreview: true } } } },
+      },
+    });
+    if (!course) throw Errors.notFound();
+    return { data: course };
+  }
+
+  @Public() @Get('public/courses/:slug/image/:kind')
+  async publicCourseImage(@Param('slug') slug: string, @Param('kind') kind: 'thumbnail' | 'cover', @Res() res: Response) {
+    if (!['thumbnail','cover'].includes(kind)) throw Errors.notFound();
+    const course = await this.db.course.findFirst({ where: { slug, isPublished: true, status: 'PUBLISHED' }, select: kind === 'thumbnail' ? { thumbnailKey: true } : { coverKey: true } });
+    const key = kind === 'thumbnail' ? (course as { thumbnailKey?: string | null } | null)?.thumbnailKey : (course as { coverKey?: string | null } | null)?.coverKey;
+    if (!course || !key) throw Errors.notFound();
+    const file = path.join(STORAGE_DIR, key);
+    if (!file.startsWith(STORAGE_DIR + path.sep)) throw Errors.notFound();
+    const ext = path.extname(file).toLowerCase();
+    res.set({ 'Content-Type': ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' });
+    createReadStream(file).pipe(res);
   }
 
   /** Has this student got access to the course right now? */
@@ -220,7 +420,7 @@ export class LmsController {
       }
     }
     const p = await this.db.lessonProgress.findUnique({ where: { studentId_lessonId: { studentId: sid, lessonId: id } } });
-    return { data: { id: l.id, titleEn: l.titleEn, titleSi: l.titleSi, bodyEn: l.bodyEn, bodySi: l.bodySi, durationSec: l.durationSec, courseSlug: c.slug, videoUrl: l.videoAssetId ? `/api/v1/media/stream/${signStream(l.videoAssetId, a.userId)}` : null, positionSec: p?.positionSec ?? 0, completed: !!p?.completedAt } };
+    return { data: { id: l.id, titleEn: l.titleEn, titleSi: l.titleSi, bodyEn: l.bodyEn, bodySi: l.bodySi, durationSec: l.durationSec, courseSlug: c.slug, videoUrl: l.videoAssetId ? `/api/v1/media/stream/${signStream(l.videoAssetId, a.userId)}` : null, resources: l.resources.map((r) => ({ id: r.id, titleEn: r.titleEn, titleSi: r.titleSi, category: r.category, mimeType: r.mimeType, sizeBytes: r.sizeBytes, downloadUrl: `/api/v1/resources/${r.id}/download` })), positionSec: p?.positionSec ?? 0, completed: !!p?.completedAt } };
   }
 
   /** Only the student records progress; completing every lesson issues a completion certificate once. */

@@ -54,6 +54,10 @@ model User {
   staff          Staff?
   notifications  Notification[]
   auditLogs      AuditLog[]     @relation("AuditActor")
+  documentTemplatesCreated DocumentTemplate[] @relation("DocumentTemplateCreatedBy")
+  documentTemplatesUpdated DocumentTemplate[] @relation("DocumentTemplateUpdatedBy")
+  documentAssetsCreated DocumentAsset[] @relation("DocumentAssetCreatedBy")
+  documentsIssued DocumentIssue[] @relation("DocumentIssueIssuedBy")
   tokens         VerificationToken[]
   preference     UserPreference?
 }
@@ -175,6 +179,9 @@ model Branch {
   userRoles  UserRole[]
   invoices   Invoice[]
   attendanceDevices AttendanceDevice[]
+  documentTemplates DocumentTemplate[]
+  documentAssets DocumentAsset[]
+  documentIssues DocumentIssue[]
 }
 
 enum ClassroomStatus {
@@ -259,6 +266,8 @@ model Student {
   certificates     Certificate[]
   consents         ConsentRecord[]
   absenceRequests  AbsenceRequest[]
+  documentIssues   DocumentIssue[]
+  courseInterests  StudentCourseInterest[]
 
   @@index([branchId, status])
   @@index([fullNameEn])
@@ -321,6 +330,7 @@ model Teacher {
   user          User           @relation(fields: [userId], references: [id])
   classTeachers ClassTeacher[]
   courses       Course[]
+  courseTeachers CourseTeacher[]
   createdAt     DateTime       @default(now())
 }
 
@@ -373,6 +383,7 @@ model Grade {
   students  Student[]
   classes   Class[]
   courses   Course[]
+  courseGrades CourseGrade[]
 }
 
 model Subject {
@@ -486,6 +497,9 @@ enum SessionKind {
   SPECIAL
   REVISION
   TRIAL
+  EXTRA
+  MAKEUP
+  EXAM
 }
 
 model ClassSession {
@@ -500,6 +514,7 @@ model ClassSession {
   status        SessionStatus @default(SCHEDULED)
   attendanceOpen Boolean      @default(false)
   cancelReason  String?
+  note          String? // optional description shown with one-off sessions
   rescheduledToId String?
   createdAt     DateTime      @default(now())
   class         Class         @relation(fields: [classId], references: [id])
@@ -656,29 +671,100 @@ model OnlineAttendance {
 
 // ───────────────────────── Recorded courses ─────────────────────────
 
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
 model Course {
-  id            String          @id @default(uuid())
-  slug          String          @unique
-  titleEn       String
-  titleSi       String?
-  descriptionEn String?
-  descriptionSi String?
-  thumbnailKey  String?
-  teacherId     String?
-  subjectId     String?
-  gradeId       String?
-  isPublished   Boolean         @default(false)
-  isFree        Boolean         @default(false)
-  sequential    Boolean         @default(false)
-  prerequisiteId String?
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
-  teacher       Teacher?        @relation(fields: [teacherId], references: [id])
-  subject       Subject?        @relation(fields: [subjectId], references: [id])
-  grade         Grade?          @relation(fields: [gradeId], references: [id])
-  sections      CourseSection[]
-  packageItems  CoursePackageItem[]
-  certificates  Certificate[]
+  id                    String          @id @default(uuid())
+  slug                  String          @unique
+  titleEn               String
+  titleSi               String?
+  descriptionEn         String?
+  descriptionSi         String?
+  shortDescriptionEn    String?
+  shortDescriptionSi    String?
+  fullDescriptionEn     String?
+  fullDescriptionSi     String?
+  category              String?
+  thumbnailKey          String?
+  coverKey              String?
+  teacherId             String?
+  subjectId             String?
+  gradeId               String?
+  courseFee             Int?
+  registrationFee       Int?
+  durationTextEn        String?
+  durationTextSi        String?
+  ageRange              String?
+  targetAudienceEn      String?
+  targetAudienceSi      String?
+  entryRequirementsEn   String?
+  entryRequirementsSi   String?
+  objectivesEn          Json?
+  objectivesSi          Json?
+  syllabusEn            Json?
+  syllabusSi            Json?
+  deliveryModes         Json?
+  association           String?
+  certificatesApplicable Boolean        @default(false)
+  assignmentsAvailable   Boolean        @default(false)
+  examinationsAvailable  Boolean        @default(false)
+  recordedLessonsAvailable Boolean      @default(false)
+  enrollmentOpen        Boolean         @default(false)
+  isFeatured            Boolean         @default(false)
+  seoTitleEn            String?
+  seoTitleSi            String?
+  seoDescriptionEn      String?
+  seoDescriptionSi      String?
+  status                CourseStatus    @default(DRAFT)
+  isPublished           Boolean         @default(false)
+  isFree                Boolean         @default(false)
+  sequential            Boolean         @default(false)
+  prerequisiteId        String?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+  teacher               Teacher?        @relation(fields: [teacherId], references: [id])
+  subject               Subject?        @relation(fields: [subjectId], references: [id])
+  grade                 Grade?          @relation(fields: [gradeId], references: [id])
+  sections              CourseSection[]
+  packageItems          CoursePackageItem[]
+  certificates          Certificate[]
+  courseTeachers        CourseTeacher[]
+  courseGrades          CourseGrade[]
+  courseInterests       StudentCourseInterest[]
+}
+
+model CourseTeacher {
+  courseId String
+  teacherId String
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  teacher Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, teacherId])
+}
+
+model CourseGrade {
+  courseId String
+  gradeId String
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  grade Grade @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, gradeId])
+}
+
+model StudentCourseInterest {
+  id String @id @default(uuid())
+  studentId String
+  courseId String
+  createdAt DateTime @default(now())
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, courseId])
+  @@index([courseId])
 }
 
 model CourseSection {
@@ -1217,6 +1303,104 @@ model Certificate {
   issuedById  String
   student     Student   @relation(fields: [studentId], references: [id])
   course      Course?   @relation(fields: [courseId], references: [id])
+}
+
+enum DocumentTemplateStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum DocumentIssueStatus {
+  ISSUED
+  REVOKED
+}
+
+model DocumentTemplate {
+  id          String                 @id @default(uuid())
+  name        String
+  documentType String
+  language    String                 @default("en")
+  status      DocumentTemplateStatus @default(DRAFT)
+  isDefault   Boolean                @default(false)
+  branchId    String?
+  widthMm     Float                  @default(210)
+  heightMm    Float                  @default(297)
+  orientation String                 @default("portrait")
+  definition  Json
+  createdById String
+  updatedById String
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+  deletedAt   DateTime?
+  branch      Branch?                @relation(fields: [branchId], references: [id])
+  createdBy   User                   @relation("DocumentTemplateCreatedBy", fields: [createdById], references: [id])
+  updatedBy   User                   @relation("DocumentTemplateUpdatedBy", fields: [updatedById], references: [id])
+  versions    DocumentTemplateVersion[]
+  issues      DocumentIssue[]
+
+  @@index([branchId, documentType, status])
+  @@index([documentType, isDefault])
+}
+
+model DocumentTemplateVersion {
+  id          String   @id @default(uuid())
+  templateId  String
+  version     Int
+  definition  Json
+  widthMm     Float
+  heightMm    Float
+  orientation String
+  changeNote  String?
+  createdById String
+  publishedAt DateTime @default(now())
+  template    DocumentTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  issues      DocumentIssue[]
+
+  @@unique([templateId, version])
+  @@index([templateId, publishedAt])
+}
+
+model DocumentAsset {
+  id          String   @id @default(uuid())
+  name        String
+  assetType   String
+  mimeType    String
+  size        Int
+  storageKey  String
+  branchId    String?
+  createdById String
+  createdAt   DateTime @default(now())
+  deletedAt   DateTime?
+  branch      Branch?  @relation(fields: [branchId], references: [id])
+  createdBy   User     @relation("DocumentAssetCreatedBy", fields: [createdById], references: [id])
+
+  @@index([branchId, assetType])
+}
+
+model DocumentIssue {
+  id               String             @id @default(uuid())
+  documentType     String
+  number           String?
+  status           DocumentIssueStatus @default(ISSUED)
+  verifyCode       String?            @unique
+  branchId         String?
+  studentId        String?
+  templateId       String?
+  templateVersionId String?
+  dataSnapshot     Json
+  issuedById       String
+  issuedAt         DateTime           @default(now())
+  revokedAt        DateTime?
+  revokeReason     String?
+  branch           Branch?            @relation(fields: [branchId], references: [id])
+  student          Student?           @relation(fields: [studentId], references: [id])
+  template         DocumentTemplate?  @relation(fields: [templateId], references: [id])
+  templateVersion  DocumentTemplateVersion? @relation(fields: [templateVersionId], references: [id])
+  issuedBy         User               @relation("DocumentIssueIssuedBy", fields: [issuedById], references: [id])
+
+  @@index([branchId, documentType, issuedAt])
+  @@index([studentId, documentType])
 }
 
 // ───────────────────────── Notifications ─────────────────────────
