@@ -6,6 +6,7 @@ import { CreditCard, Eye, Pencil, Printer, RotateCcw } from 'lucide-react';
 import { useLocale, useT } from '@/lib/i18n';
 import { api, errorMessage } from '@/lib/api';
 import { PortalShell, useMe, can } from '@/components/Portal';
+import { ArtworkImage } from '@/components/ArtworkImage';
 import { DataTable } from '@/components/DataTable';
 import { Dialog, useToast } from '@/components/Ui';
 
@@ -40,7 +41,7 @@ function chooseCardTemplate(templates: CardTemplate[], branchId?: string) {
     ?? published.find((item) => item.branchId === null)
     ?? null;
 }
-function printTemplateElements(student: any, template: CardTemplate, locale: string, side: 'front' | 'back' = 'front') {
+function printTemplateElements(student: any, template: CardTemplate, locale: string, artworkUnavailableLabel: string, side: 'front' | 'back' = 'front') {
   const width = safeNumber(template.widthMm, 85.6, 20, 200);
   const height = safeNumber(template.heightMm, 53.98, 20, 200);
   const elements = side === 'front' ? template.definition.elements : template.definition.backElements ?? [];
@@ -52,7 +53,7 @@ function printTemplateElements(student: any, template: CardTemplate, locale: str
     const style = `left:${x}mm;top:${y}mm;width:${w}mm;height:${h}mm;color:${safeColor(e.color, '#211831')};background:${safeColor(e.background, 'transparent')};font-size:${safeNumber(e.fontSize, 10, 5, 120)}px;font-weight:${safeNumber(e.fontWeight, 500, 100, 900)};font-family:${fontFamily};text-align:${textAlign};border:${safeNumber(e.borderWidth, 0, 0, 12)}px solid ${safeColor(e.color, '#512DA8')};opacity:${safeNumber(e.opacity, 1, 0, 1)};transform:rotate(${safeNumber(e.rotation, 0, -360, 360)}deg)`;
     if (e.kind === 'qr') return `<img class="element" style="${style}" src="${student.qrImage}" alt="Secure student QR">`;
     if (e.kind === 'photo') return `<div class="element photo-element" style="${style};display:grid;place-items:center"><span>Student photo</span>${student.photoUrl ? `<img src="${esc(student.photoUrl)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.remove()">` : ''}</div>`;
-    if ((e.kind === 'image' || e.kind === 'logo') && e.assetUrl) return `<img class="element" style="${style};object-fit:${e.objectFit ?? 'contain'}" src="${esc(e.assetUrl)}" alt="${esc(e.text || 'Card artwork')}">`;
+    if ((e.kind === 'image' || e.kind === 'logo') && e.assetUrl) return `<img class="element" style="${style};object-fit:${e.objectFit ?? 'contain'}" src="${esc(e.assetUrl)}" alt="${esc(e.text || 'Card artwork')}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><span class="element artwork-unavailable" style="${style};display:none">${esc(artworkUnavailableLabel)}</span>`;
     if (e.kind === 'logo') return `<div class="element" style="${style}">${esc(e.text || 'SIPSARA KNOWLEDGE HUB')}</div>`;
     const text = e.binding === 'student.attendanceQr' ? '' : fieldValue(e.binding, student, locale) || e.text || '';
     return `<div class="element" style="${style}">${esc(text).replace(/\n/g, '<br>')}</div>`;
@@ -65,6 +66,7 @@ function CardPreview({ student, onClose, onEdit, canEdit, canUseTemplate }: { st
   const [card, setCard] = useState<any>(null);
   const [qrImage, setQrImage] = useState('');
   const [template, setTemplate] = useState<CardTemplate | null>(null);
+  const [templateArtworkUnavailable, setTemplateArtworkUnavailable] = useState(false);
   const [side, setSide] = useState<'front' | 'back'>('front');
   const [busy, setBusy] = useState(true);
   const [err, setErr] = useState<string | null>(null);
@@ -100,7 +102,10 @@ function CardPreview({ student, onClose, onEdit, canEdit, canUseTemplate }: { st
           try {
             const templates = await api<CardTemplate[]>('/admin/documents/templates?documentType=STUDENT_ID&pageSize=100');
             const selected = chooseCardTemplate(templates.data, row.branch?.id);
-            if (active && selected) setTemplate(selected);
+            if (active && selected) {
+              setTemplate(selected);
+              setTemplateArtworkUnavailable(false);
+            }
           } catch (error) {
             // Older running APIs can render the built-in card but predate Document
             // Studio templates. Keep the verified preview usable in that case.
@@ -124,16 +129,19 @@ function CardPreview({ student, onClose, onEdit, canEdit, canUseTemplate }: { st
       setErr(t('ui.n.idCardsPopupBlocked'));
       return;
     }
-    const width = safeNumber(template?.widthMm, 85.6, 20, 200);
-    const height = safeNumber(template?.heightMm, 53.98, 20, 200);
-    const markup = template
-      ? printTemplateElements({ ...card, qrImage }, template, l, side)
+    const printableTemplate = templateArtworkUnavailable ? null : template;
+    const width = safeNumber(printableTemplate?.widthMm, 85.6, 20, 200);
+    const height = safeNumber(printableTemplate?.heightMm, 53.98, 20, 200);
+    const markup = printableTemplate
+      ? printTemplateElements({ ...card, qrImage }, printableTemplate, l, t('ui.n.idCardsArtworkMissingLabel'), side)
       : side === 'front'
         ? `<article class="card"><div class="fallback-photo">${card.photoUrl ? `<img src="${esc(card.photoUrl)}" alt="">` : '<span>Photo</span>'}</div><div><div class="brand">SIPSARA KNOWLEDGE HUB</div><div class="name">${esc(l === 'si' ? card.fullNameSi || card.fullNameEn : card.fullNameEn)}</div><div class="no">${esc(card.studentNo || '')}</div><div class="meta">${esc(l === 'si' ? card.grade?.nameSi || card.grade?.nameEn || '' : card.grade?.nameEn || '')}<br>${esc(l === 'si' ? card.branch?.nameSi || card.branch?.name || '' : card.branch?.name || '')}</div></div><img class="qr" src="${qrImage}" alt="Secure student QR"></article>`
         : `<article class="card fallback-back"><div class="brand">SIPSARA KNOWLEDGE HUB</div><div class="back-note">If found, please return this card to the institute.</div><div class="back-branch">${esc(card.branch?.name || '')}</div></article>`;
-    w.document.write(`<!doctype html><html><head><title>${esc(t('ui.n.idCardsPreview'))}</title><style>@page{size:${width}mm ${height}mm;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;color:#24104f}.card{width:${width}mm;height:${height}mm;border:1px solid #d8c5f4;border-radius:4mm;padding:4mm;display:flex;align-items:center;gap:4mm;overflow:hidden}.fallback-photo{width:17mm;height:25mm;border:1px solid #d8c5f4;background:#f5f0ff;display:grid;place-items:center;font-size:8px;color:#6a20bd;overflow:hidden;flex:none}.fallback-photo img{width:100%;height:100%;object-fit:cover}.fallback-back{display:grid;place-items:center;text-align:center;background:#fbf9ff}.back-note{font-size:11pt;color:#5c536a}.back-branch{font-size:9pt;color:#6a20bd}.template-card{position:relative;padding:0;border-radius:0}.element{position:absolute;overflow:hidden}.brand{font-size:9pt;font-weight:700;color:#6a20bd;margin-bottom:2mm}.name{font-size:13pt;font-weight:700}.no{font-size:9pt;margin-top:1mm}.meta{font-size:8pt;margin-top:2mm;color:#5c536a}.qr{width:25mm;height:25mm;margin-left:auto}</style></head><body>${markup}<script>window.onload=()=>window.print()</script></body></html>`);
+    w.document.write(`<!doctype html><html><head><title>${esc(t('ui.n.idCardsPreview'))}</title><style>@page{size:${width}mm ${height}mm;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;color:#24104f}.card{width:${width}mm;height:${height}mm;border:1px solid #d8c5f4;border-radius:4mm;padding:4mm;display:flex;align-items:center;gap:4mm;overflow:hidden}.fallback-photo{width:17mm;height:25mm;border:1px solid #d8c5f4;background:#f5f0ff;display:grid;place-items:center;font-size:8px;color:#6a20bd;overflow:hidden;flex:none}.fallback-photo img{width:100%;height:100%;object-fit:cover}.fallback-back{display:grid;place-items:center;text-align:center;background:#fbf9ff}.back-note{font-size:11pt;color:#5c536a}.back-branch{font-size:9pt;color:#6a20bd}.template-card{position:relative;padding:0;border-radius:0}.element{position:absolute;overflow:hidden}.artwork-unavailable{place-items:center;padding:2mm;text-align:center;color:#6b4b00;background:#fff8e6;border:1px dashed #D4AF37;font-size:8pt}.brand{font-size:9pt;font-weight:700;color:#6a20bd;margin-bottom:2mm}.name{font-size:13pt;font-weight:700}.no{font-size:9pt;margin-top:1mm}.meta{font-size:8pt;margin-top:2mm;color:#5c536a}.qr{width:25mm;height:25mm;margin-left:auto}</style></head><body>${markup}<script>window.onload=()=>window.print()</script></body></html>`);
     w.document.close();
   }
+
+  const previewTemplate = templateArtworkUnavailable ? null : template;
 
   return (
     <Dialog
@@ -148,29 +156,30 @@ function CardPreview({ student, onClose, onEdit, canEdit, canUseTemplate }: { st
     >
       {busy && <p>{t('ui.n.idCardsLoading')}</p>}
       {err && <div className="alert alert-bad" role="alert">{err}</div>}
+      {templateArtworkUnavailable && <div className="alert alert-bad" role="status">{t('ui.n.idCardsArtworkUnavailable')}</div>}
       {card && qrImage && <div style={{ display: 'grid', justifyItems: 'center', gap: '1rem' }}>
         <div className="row" role="group" aria-label="ID card side">
           <button type="button" className={`btn btn-sm ${side === 'front' ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={side === 'front'} onClick={() => setSide('front')}>{t('ui.n.idCardsFront')}</button>
-          <button type="button" className={`btn btn-sm ${side === 'back' ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={side === 'back'} disabled={Boolean(template && !template.definition.backElements?.length)} onClick={() => setSide('back')}>{t('ui.n.idCardsBack')}</button>
+          <button type="button" className={`btn btn-sm ${side === 'back' ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={side === 'back'} disabled={Boolean(previewTemplate && !previewTemplate.definition.backElements?.length)} onClick={() => setSide('back')}>{t('ui.n.idCardsBack')}</button>
         </div>
         <div style={{
-          width: `min(100%, ${safeNumber(template?.widthMm, 85.6, 20, 200)}mm)`,
-          aspectRatio: `${safeNumber(template?.widthMm, 85.6, 20, 200)} / ${safeNumber(template?.heightMm, 53.98, 20, 200)}`,
+          width: `min(100%, ${safeNumber(previewTemplate?.widthMm, 85.6, 20, 200)}mm)`,
+          aspectRatio: `${safeNumber(previewTemplate?.widthMm, 85.6, 20, 200)} / ${safeNumber(previewTemplate?.heightMm, 53.98, 20, 200)}`,
           border: '1px solid #d8c5f4',
           borderRadius: '4mm',
-          padding: template ? 0 : '4mm',
+          padding: previewTemplate ? 0 : '4mm',
           display: 'flex',
           alignItems: 'center',
           gap: '4mm',
           color: '#24104f',
-          background: safeColor(template?.definition.background, '#FFFFFF'),
+          background: safeColor(previewTemplate?.definition.background, '#FFFFFF'),
           boxShadow: '0 8px 26px rgba(33,24,49,.16)',
           position: 'relative',
           overflow: 'hidden',
         }}>
-          {template ? (side === 'front' ? template.definition.elements : template.definition.backElements ?? []).map((el, index) => {
-            const width = safeNumber(template.widthMm, 85.6, 20, 200);
-            const height = safeNumber(template.heightMm, 53.98, 20, 200);
+          {previewTemplate ? (side === 'front' ? previewTemplate.definition.elements : previewTemplate.definition.backElements ?? []).map((el, index) => {
+            const width = safeNumber(previewTemplate.widthMm, 85.6, 20, 200);
+            const height = safeNumber(previewTemplate.heightMm, 53.98, 20, 200);
             const x = safeNumber(el.x, 0, 0, width);
             const y = safeNumber(el.y, 0, 0, height);
             const w = safeNumber(el.w, 10, 0, width);
@@ -196,7 +205,7 @@ function CardPreview({ student, onClose, onEdit, canEdit, canUseTemplate }: { st
             };
             if (el.kind === 'qr') return <img key={index} src={qrImage} alt={t('ui.n.idCardsSecureQr')} style={{ ...style, objectFit: 'contain' }} />;
             if (el.kind === 'photo') return <div key={index} style={{ ...style, display: 'grid', placeItems: 'center' }}><span>{t('ui.n.studentPhoto')}</span>{card.photoUrl && <img src={card.photoUrl} alt="" onError={(e) => e.currentTarget.remove()} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}</div>;
-            if ((el.kind === 'image' || el.kind === 'logo') && el.assetUrl) return <img key={index} src={el.assetUrl} alt={el.text || 'Card artwork'} style={{ ...style, objectFit: el.objectFit ?? 'contain' }} />;
+            if ((el.kind === 'image' || el.kind === 'logo') && el.assetUrl) return <ArtworkImage key={index} src={el.assetUrl} alt={el.text || 'Card artwork'} unavailableLabel={t('ui.n.idCardsArtworkMissingLabel')} fit={el.objectFit ?? 'contain'} onUnavailable={() => setTemplateArtworkUnavailable(true)} style={style} />;
             if (el.kind === 'logo') return <div key={index} style={style}>{el.text || 'SIPSARA KNOWLEDGE HUB'}</div>;
             const text = fieldValue(el.binding, card, l) || el.text || '';
             return <div key={index} style={style}>{text}</div>;

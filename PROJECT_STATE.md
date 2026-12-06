@@ -1,5 +1,18 @@
 # PROJECT_STATE
 
+## 2026-12-07 durable ID-card assets and Vercel access
+
+- Added database-backed private storage for document artwork (`DocumentAsset.data`) and student photos (`StudentPhoto`), keeping authenticated, branch-scoped delivery and legacy filesystem reads. New uploads no longer depend on Render's ephemeral local disk.
+- Added the non-destructive `20261207120000_durable_private_assets` migration. It has not been applied to any database; production migration/deployment is blocked until database and Render/Vercel access are available.
+- The local `IT` template's referenced `Front_Layered.png` and `Back_Layered copy.png` are absent from local storage. The available preview artwork contains sample-only personal/QR data and was not reused. Those approved clean artwork files and any missing student photos must be re-uploaded after deployment.
+- The existing Vercel project link is present in `.vercel/project.json`; the connected Vercel account reports zero teams, so no project settings or deployments were changed. Production HTTP/network, logs, authenticated browser rendering, and restart persistence remain unverified.
+- Verified: Prisma schema validation; API typecheck and production build; eight focused API tests; web typecheck. `pnpm test:e2e` was not run because `TEST_DATABASE_URL` is unset. Prisma client generation hit Windows `EPERM` while renaming the query-engine DLL; do not generate or test against `skh_dev`.
+
+## 2026-12-06 ID-card preview artwork recovery
+
+- Fixed missing private ID-card artwork behavior: the designer now shows an explicit unavailable-artwork placeholder, and the student preview/print action falls back to the live-data branded layout when a saved card image cannot load.
+- The current local `IT` template references `Front_Layered.png` and `Back_Layered copy.png`, but those private files are missing from storage. Re-upload the approved artwork through Document Studio to restore that exact design; existing student data and QR credentials are unaffected.
+
 ## 2026-12-06 official course catalogue
 
 - Updated the footer branding logo to an explicit 72×48 px display size with accessible alt text.

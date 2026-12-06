@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, Plus, Printer, Redo2, Save, Send, Trash2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { PortalShell, useMe, can } from "@/components/Portal";
+import { ArtworkImage } from "@/components/ArtworkImage";
 import { api, errorMessage } from "@/lib/api";
 import { useLocale, useT } from "@/lib/i18n";
 import { Dialog, Input, Select, useToast } from "@/components/Ui";
@@ -601,12 +602,12 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
         const textAlign = ["left", "center", "right"].includes(e.textAlign ?? "") ? e.textAlign : "left";
         const style = `left:${x}mm;top:${y}mm;width:${width}mm;height:${height}mm;color:${cssColor(e.color, "#211831")};background:${cssColor(e.background, "transparent")};font-size:${bounded(e.fontSize, 12, 5, 120)}px;font-weight:${bounded(e.fontWeight, 500, 100, 900)};font-family:${fontFamily};text-align:${textAlign};border:${bounded(e.borderWidth, 0, 0, 12)}px solid ${cssColor(e.color, "#512DA8")};opacity:${bounded(e.opacity, 1, 0, 1)};transform:rotate(${bounded(e.rotation, 0, -360, 360)}deg)`;
       if (e.kind === "qr" && previewQr) return `<img class="e" style="${style}" src="${previewQr}" alt="Secure QR">`;
-        if ((e.kind === "image" || e.kind === "photo") && e.assetUrl) return `<img class="e photo" style="${style};object-fit:${e.objectFit ?? "contain"}" src="${escapeHtml(e.assetUrl)}" alt="Uploaded artwork">`;
+        if ((e.kind === "image" || e.kind === "photo") && e.assetUrl) return `<img class="e photo" style="${style};object-fit:${e.objectFit ?? "contain"}" src="${escapeHtml(e.assetUrl)}" alt="Uploaded artwork" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><span class="e artwork-unavailable" style="${style};display:none">${escapeHtml(t("ui.n.idCardsArtworkMissingLabel"))}</span>`;
         if (e.kind === "photo" && studentPhotoUrl) return `<div class="e photo" style="${style}"><span>Student photo</span><img src="${escapeHtml(studentPhotoUrl)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.remove()"></div>`;
       const content = resolveBinding(e.binding, previewStudent, locale) ?? e.text ?? (e.binding ? `{{${e.binding}}}` : "");
         return `<div class="e${e.kind === "photo" ? " photo" : ""}" style="${style}">${e.kind === "photo" ? "Student photo" : escapeHtml(content).replace(/\n/g, "<br>")}</div>`;
     }).join("");
-      w.document.write(`<html><head><title>${escapeHtml(template.name)}</title><style>@page{size:${template.widthMm}mm ${template.heightMm}mm;margin:0}*{box-sizing:border-box}body{margin:0}.sheet{width:${template.widthMm}mm;height:${template.heightMm}mm;position:relative;background:${cssColor(template.definition.background, "#fff")}}.e{position:absolute;overflow:hidden}.photo{display:grid;place-items:center}</style></head><body><div class="sheet">${contents}</div><script>window.onload=()=>window.print()</script></body></html>`);
+      w.document.write(`<html><head><title>${escapeHtml(template.name)}</title><style>@page{size:${template.widthMm}mm ${template.heightMm}mm;margin:0}*{box-sizing:border-box}body{margin:0}.sheet{width:${template.widthMm}mm;height:${template.heightMm}mm;position:relative;background:${cssColor(template.definition.background, "#fff")}}.e{position:absolute;overflow:hidden}.photo{display:grid;place-items:center}.artwork-unavailable{place-items:center;padding:2mm;text-align:center;color:#6b4b00;background:#fff8e6;border:1px dashed #D4AF37;font-size:8pt}</style></head><body><div class="sheet">${contents}</div><script>window.onload=()=>window.print()</script></body></html>`);
     w.document.close();
   }
   function downloadPdf() {
@@ -798,7 +799,7 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
                   {el.kind === "qr" ? previewQr
                     ? <img src={previewQr} alt="Real secure attendance QR preview" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
                     : <span style={{ fontSize: 10, textAlign: "center", padding: 4 }}>Secure QR is generated from authorized record data</span>
-                    : (el.kind === "image" || el.kind === "photo") && el.assetUrl ? <img src={el.assetUrl} alt={el.text || "Uploaded artwork"} style={{ width: "100%", height: "100%", objectFit: el.objectFit ?? "contain" }} />
+                    : (el.kind === "image" || el.kind === "photo") && el.assetUrl ? <ArtworkImage src={el.assetUrl} alt={el.text || "Uploaded artwork"} unavailableLabel={t("ui.n.idCardsArtworkMissingLabel")} fit={el.objectFit ?? "contain"} style={{ width: "100%", height: "100%" }} />
                     : el.kind === "photo" ? (studentPhotoUrl
                       ? <img src={studentPhotoUrl} alt="Student photograph" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                       : <span style={{ fontSize: 10, textAlign: "center", padding: 4 }}>{el.text || "Student photo"}</span>)

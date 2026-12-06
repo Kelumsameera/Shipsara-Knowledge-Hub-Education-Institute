@@ -55,4 +55,13 @@ export function sendPrivateInline(res: Response, key: string, name: string, mime
   res.set({ 'Content-Type': mime, 'Content-Length': String(size), 'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(safeName(name))}`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
   createReadStream(file).pipe(res);
 }
+export function readPrivateBytes(key: string) {
+  const file = path.resolve(STORAGE_ROOT, key);
+  if (!file.startsWith(STORAGE_ROOT + path.sep)) throw Errors.notFound();
+  try { return readFileSync(file); } catch { throw Errors.notFound(); }
+}
+export function sendPrivateInlineBytes(res: Response, data: Uint8Array, name: string, mime = 'application/octet-stream') {
+  res.set({ 'Content-Type': mime, 'Content-Length': String(data.byteLength), 'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(safeName(name))}`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
+  res.send(Buffer.from(data));
+}
 export const mimeOf = (name: string) => ({ pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' } as Record<string, string>)[name.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream';
