@@ -2,6 +2,9 @@
 
 ## 2026-12-06 official course catalogue
 
+- Installed the five approved institute course banners under `apps/web/public/course-banners/` and assigned matching private `coverKey`/`thumbnailKey` records in `storage/course-images/` for Computer Basics with Basic Spoken English, Basic Spoken English, School ICT, Little Coder and MS Office & Multimedia.
+- Browser verification confirmed all five banner assets return HTTP 200 with `image/png`; the public course catalogue and detail cards use the approved images.
+
 - Renamed the existing `computer-basics` course to `Computer Basics with Basic Spoken English` (`මූලික පරිගණක සහ මූලික කථන ඉංග්‍රීසි පාඨමාලාව`) while preserving the `computer-basics` slug and keeping Basic Spoken English separate.
 
 - Applied migration `20261206153000_official_course_catalogue` to add editable course metadata, course/grade and course/teacher associations, and student course interests.
