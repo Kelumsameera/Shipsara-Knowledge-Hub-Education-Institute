@@ -323,7 +323,10 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
   useEffect(() => {
     if (!loaded || !requestedType || template) return;
     const available = templates.filter((row) => row.documentType === requestedType && row.status !== "ARCHIVED");
-    const match = available.find((row) => row.isDefault) ?? available[0];
+    const official = requestedType === "STUDENT_ID"
+      ? available.find((row) => row.name === "Sipsara Branded Student ID - Horizontal")
+      : undefined;
+    const match = official ?? available.find((row) => row.isDefault) ?? available[0];
     if (match) openTemplate(match);
     else setCreate(true);
   }, [loaded, requestedType, templates, template]);
