@@ -728,3 +728,24 @@
 .sb::after { bottom: -195px; left: -130px; border-width: 8px; }
 .sb-logout { padding-bottom: .5rem; }
 .sb-logout button { font-size: .95rem; }
+
+@media (max-width: 700px) {
+  .sipsara-site-bar .brand span { font-size: .98rem; line-height: 1.2; }
+  .sipsara-site-bar .brand span small { font-size: .64rem; line-height: 1.2; }
+  .sipsara-site-actions .btn:not(.sipsara-lang) {
+    width: 40px;
+    min-width: 40px;
+    padding: .35rem;
+    font-size: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .sipsara-site-actions .btn:not(.sipsara-lang) { font-size: 0; }
+}
+
+@media (max-width: 380px) {
+  .sipsara-site-bar .brand img { width: 46px; }
+  .sipsara-site-bar .brand span { font-size: .82rem; }
+  .sipsara-site-bar .brand span small { font-size: .58rem; }
+}
