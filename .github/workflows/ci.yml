@@ -2,8 +2,14 @@ name: CI
 on:
   push: { branches: [main] }
   pull_request:
+  workflow_dispatch:
 
-concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -35,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
+        with: { node-version: 24, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: Build shared packages
         run: |
@@ -46,6 +52,8 @@ jobs:
           pnpm --filter @skh/api typecheck
           pnpm --filter @skh/worker typecheck
           pnpm --filter @skh/web typecheck
+      - name: Lint
+        run: pnpm lint
       - name: Unit tests
         run: pnpm -r test
       - name: Build
