@@ -8,7 +8,7 @@ import { ClassList, PublicClass } from '@/components/ClassList';
 
 interface Teacher { id: string; fullName: string; fullNameSi: string | null; bio: string | null; bioSi: string | null; qualifications: string | null; classTeachers: { class: { nameEn: string; nameSi: string | null } }[] }
 interface Catalog { branches: { id: string; name: string; nameSi: string | null; address: string | null; phone: string | null; email: string | null }[] }
-interface PublicSettings { 'institute.contact'?: { whatsapp?: string } }
+interface PublicSettings { 'institute.contact'?: { phone?: string; whatsapp?: string; address?: string; facebook?: string; instagram?: string; youtube?: string; tiktok?: string } }
 interface Announcement { id: string; titleEn: string; titleSi: string | null; bodyEn: string; bodySi: string | null; isEmergency: boolean }
 interface HomePage { titleEn: string; titleSi: string | null; bodyEn: string; bodySi: string | null }
 interface PublicCourse { id: string; slug: string; titleEn: string; titleSi: string | null; category: string | null; shortDescriptionEn: string | null; shortDescriptionSi: string | null; descriptionEn: string | null; descriptionSi: string | null; thumbnailKey: string | null; coverKey: string | null; isFeatured: boolean; enrollmentOpen: boolean }
@@ -27,8 +27,8 @@ export default async function Home() {
   const [classes, teachers, catalog, news, homePage, settings, courses] = await Promise.all([
     publicGet<PublicClass[]>('/classes'), publicGet<Teacher[]>('/teachers'), publicGet<Catalog>('/catalog'), publicGet<Announcement[]>('/announcements'), publicGet<HomePage>('/pages/home'), publicGet<PublicSettings>('/settings'), publicGet<PublicCourse[]>('/courses', 30),
   ]);
-  const whatsapp = settings?.['institute.contact']?.whatsapp;
-  const jsonLd = { '@context': 'https://schema.org', '@type': 'EducationalOrganization', name: 'Sipsara Knowledge Hub', alternateName: 'සිප්සර', slogan: 'හීන විතරක් අරන් එන්න', logo: '/brand/logo.png' };
+  const contact = { address: '275, Kudalunuka, Yawela, Mahiyanganaya, Sri Lanka', phone: '+94775031015', whatsapp: '+94772895859', ...(settings?.['institute.contact'] ?? {}) };
+  const jsonLd = { '@context': 'https://schema.org', '@type': 'EducationalOrganization', name: 'Sipsara Knowledge Hub', alternateName: 'සිප්සරා', slogan: 'හීන විතරක් අරන් එන්න', logo: '/brand/logo.png', address: contact.address, telephone: contact.phone };
   return (
     <>
       <SiteHeader locale={locale} home />
@@ -159,10 +159,10 @@ export default async function Home() {
               {(catalog?.branches ?? []).map((b) => (
                 <address key={b.id} className="panel" style={{ fontStyle: 'normal' }}>
                   <h3>{si ? b.nameSi || b.name : b.name}</h3>
-                  {b.address && <p>{b.address}</p>}
-                  {(b.phone || whatsapp) && <p>
-                    {b.phone && <a href={`tel:${b.phone}`}>{b.phone}</a>}
-                    {whatsapp && <> · <a href={`https://wa.me/${whatsapp.replace(/\D/g, '')}`}>WhatsApp {whatsapp}</a></>}
+                  {(b.address || contact.address) && <p>{b.address || contact.address}</p>}
+                  {(b.phone || contact.phone || contact.whatsapp) && <p>
+                    {b.phone || contact.phone ? <a href={`tel:${b.phone || contact.phone}`}>{b.phone || contact.phone}</a> : null}
+                    {contact.whatsapp && <> · <a href={`https://wa.me/${contact.whatsapp.replace(/\D/g, '')}`}>WhatsApp {contact.whatsapp}</a></>}
                   </p>}
                   {b.email && <p><a href={`mailto:${b.email}`}>{b.email}</a></p>}
                 </address>

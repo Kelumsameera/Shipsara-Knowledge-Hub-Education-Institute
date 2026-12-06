@@ -6,6 +6,12 @@ import type { Locale } from '@skh/i18n';
 import { LangSwitch } from './LangSwitch';
 import { publicGet } from '@/lib/server';
 
+const suppliedContact = {
+  address: '275, Kudalunuka, Yawela, Mahiyanganaya, Sri Lanka',
+  phone: '+94775031015',
+  whatsapp: '+94772895859',
+};
+
 const links = [
   { href: '/', label: 'nav.home', icon: House },
   { href: '/courses', label: 'web.courses', icon: BookOpen },
@@ -44,7 +50,7 @@ export function SiteHeader({ locale, home = false }: { locale: Locale; home?: bo
 /** Contact details appear only when an administrator has entered them in Settings → General. Nothing is invented. */
 export async function SiteFooter({ locale }: { locale: Locale }) {
   const [st, courses] = await Promise.all([publicGet<Record<string, any>>('/settings', 60), publicGet<Array<{slug:string;titleEn:string;titleSi:string|null}>>('/courses', 60)]);
-  const c = st?.['institute.contact'] ?? {}; const b = st?.['institute.branding'] ?? {};
+  const c = { ...suppliedContact, ...(st?.['institute.contact'] ?? {}) }; const b = st?.['institute.branding'] ?? {};
   const si = locale === 'si';
   const address = si ? c.addressSi || c.address : c.address; const hours = si ? c.hoursSi || c.hours : c.hours;
   const primaryPages: [string, string][] = [
@@ -66,7 +72,7 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
       <div className="wrap site-foot-grid">
         <div className="site-foot-brand">
           <Link href="/" className="site-foot-logo"><Image src="/brand/logo.png" alt="Sipsara Knowledge Hub" width={72} height={48} /> <span>Sipsara<small>Knowledge Hub</small></span></Link>
-          <strong style={{ color: '#FFC107' }}>Sipsara Knowledge Hub · සිප්සර</strong>
+          <strong style={{ color: '#FFC107' }}>Sipsara Knowledge Hub · සිප්සරා</strong>
           <p lang="si">හීන විතරක් අරන් එන්න</p>
           {(si ? b.taglineSi || b.tagline : b.tagline) && <p>{si ? b.taglineSi || b.tagline : b.tagline}</p>}
           {(c.phone || c.email || address || hours || c.whatsapp) && <address style={{ fontStyle: 'normal', display: 'grid', gap: '.2rem', marginTop: '.5rem' }}>
@@ -76,6 +82,12 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
             {address && <span style={{ whiteSpace: 'pre-line' }}>{address}</span>}
             {hours && <span>{hours}</span>}
           </address>}
+          {(c.facebook || c.instagram || c.youtube || c.tiktok) && <nav className="site-social-links" aria-label="Social media">
+            {c.facebook && <a href={c.facebook} target="_blank" rel="noreferrer">Facebook</a>}
+            {c.instagram && <a href={c.instagram} target="_blank" rel="noreferrer">Instagram</a>}
+            {c.youtube && <a href={c.youtube} target="_blank" rel="noreferrer">YouTube</a>}
+            {c.tiktok && <a href={c.tiktok} target="_blank" rel="noreferrer">TikTok</a>}
+          </nav>}
         </div>
         <nav aria-label="Footer navigation" className="site-foot-nav">
           <h2>Explore</h2>

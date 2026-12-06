@@ -20,7 +20,7 @@ const sinhala = localFont({ src: [
 
 const defaultMetadata: Metadata = {
   metadataBase: new URL(process.env.PUBLIC_WEB_URL ?? 'http://localhost:3000'),
-  title: { default: 'Sipsara Knowledge Hub | සිප්සර', template: '%s | Sipsara Knowledge Hub' },
+  title: { default: 'Sipsara Knowledge Hub | සිප්සරා', template: '%s | Sipsara Knowledge Hub' },
   description: 'හීන විතරක් අරන් එන්න — Physical, online and recorded classes for school students in Sri Lanka.',
   icons: { icon: '/brand/logo.png', apple: '/brand/logo.png' },
   openGraph: { siteName: 'Sipsara Knowledge Hub', images: ['/brand/logo.png'], locale: 'si_LK', type: 'website' },

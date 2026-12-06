@@ -23,6 +23,10 @@ export const SETTING_SCHEMAS = {
       addressSi: z.string().trim().max(300).optional(),
       hours: z.string().trim().max(200).optional(),
       hoursSi: z.string().trim().max(200).optional(),
+      facebook: z.string().trim().url().or(z.literal("")).optional(),
+      instagram: z.string().trim().url().or(z.literal("")).optional(),
+      youtube: z.string().trim().url().or(z.literal("")).optional(),
+      tiktok: z.string().trim().url().or(z.literal("")).optional(),
     })
     .strict(),
   "institute.branding": z
