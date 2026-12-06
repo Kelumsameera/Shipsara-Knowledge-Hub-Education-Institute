@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useT, pick } from '@/lib/i18n';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { PortalShell } from '@/components/Portal';
+import Link from 'next/link';
+import { PortalShell, useMe, can } from '@/components/Portal';
 import { useLoad, State, AttendanceChip } from '@/components/Views';
 import { fmtTime } from '@/lib/format';
 import { readQueue, writeQueue, QueuedScan } from '@/lib/offlineQueue';
@@ -10,7 +11,7 @@ import { readQueue, writeQueue, QueuedScan } from '@/lib/offlineQueue';
 declare global { interface Window { BarcodeDetector?: any } }
 
 function Scanner() {
-  const t = useT(); const l = useLocale();
+  const t = useT(); const l = useLocale(); const me = useMe();
   const { data: sessions, loading, error, reload } = useLoad<any[]>('/attendance/sessions/active');
   const [sid, setSid] = useState(''); const [dir, setDir] = useState<'IN' | 'OUT'>('IN'); const [input, setInput] = useState('');
   const [result, setResult] = useState<{ kind: 'ok' | 'warn' | 'bad'; text: string } | null>(null);
@@ -33,11 +34,12 @@ function Scanner() {
   }, [t, loadRoster]);
   useEffect(() => { window.addEventListener('online', sync); const i = setInterval(sync, 30_000); sync(); return () => { window.removeEventListener('online', sync); clearInterval(i); }; }, [sync]);
 
-  const submit = useCallback(async (raw: string) => {
+  const submit = useCallback(async (raw: string, d0?: 'IN' | 'OUT') => {
+    const direction = d0 ?? dir;
     const code = raw.trim(); if (!code || !sid || busy.current) return;
     busy.current = true;
     const isQr = /^(D1|C1)\./.test(code);
-    const ev: QueuedScan = { sessionId: sid, ...(isQr ? { qr: code } : { studentNo: code.toUpperCase() }), direction: dir, idempotencyKey: crypto.randomUUID(), deviceTime: new Date().toISOString() };
+    const ev: QueuedScan = { sessionId: sid, ...(isQr ? { qr: code } : { studentNo: code.toUpperCase() }), direction, idempotencyKey: crypto.randomUUID(), deviceTime: new Date().toISOString() };
     try {
       const r = await api('/attendance/scan', { method: 'POST', body: ev });
       const d = r.data;
@@ -74,13 +76,23 @@ function Scanner() {
     return () => { stop = true; stream?.getTracks().forEach((tr) => tr.stop()); };
   }, [camera, submit, t]);
 
+  async function markAbsent(studentId: string) {
+    const reason = prompt(t('web.absentReason'))?.trim();
+    if (!reason || reason.length < 3) return;
+    try { await api(`/attendance/sessions/${sid}/correct`, { method: 'POST', body: { studentId, status: 'ABSENT', reason } }); loadRoster(); }
+    catch (e) { setResult({ kind: 'bad', text: errorMessage(e, t) }); }
+  }
+
   async function toggleOpen(open: boolean) {
     try { await api(`/attendance/sessions/${sid}/${open ? 'open' : 'close'}`, { method: 'POST' }); reload(); loadRoster(); }
     catch (e) { setResult({ kind: 'bad', text: errorMessage(e, t) }); }
   }
 
   return (
-    <State loading={loading} error={error} empty={!sessions?.length} emptyText={t('web.noSessions')}>
+    <State loading={loading} error={error} empty={!sessions?.length} emptyText={<div className="panel" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '.6rem' }}>
+      <strong>{t('web.noSessions')}</strong><span className="muted">{t('web.noSessionsHint')}</span>
+      {can(me, 'classes.manage') && <Link className="btn btn-primary" href="/admin/timetable">{t('web.openTimetable')}</Link>}
+    </div>}>
       <div className="stack">
         {queued > 0 && <div className="alert alert-warn" role="status">{t('web.offlineQueued', { n: queued })}</div>}
         <div className="panel">
@@ -116,10 +128,20 @@ function Scanner() {
         {sid && (
           <div className="panel">
             <h2 style={{ fontSize: 'var(--fs-4)' }}>{t('web.roster')} ({roster.filter((r) => r.attendance).length}/{roster.length})</h2>
+            {session?.attendanceOpen
+              ? <p className="muted" style={{ marginTop: 0 }}><b>{t('web.manualMark')}:</b> {t('web.manualMarkHint')}</p>
+              : <p className="muted" style={{ marginTop: 0 }}>{t('web.openToMark')}</p>}
             <ul className="list">{roster.map((r) => (
-              <li key={r.id} className="row" style={{ justifyContent: 'space-between' }}>
+              <li key={r.id} className="row" style={{ justifyContent: 'space-between', gap: '.5rem' }}>
                 <span>{r.preferredName ?? (l === 'si' ? r.fullNameSi || r.fullNameEn : r.fullNameEn)} <span className="muted">{r.studentNo}</span></span>
-                {r.attendance ? <AttendanceChip status={r.attendance.status} /> : <span className="chip">{t('web.notInClass')}</span>}
+                <span className="row" style={{ gap: '.4rem', alignItems: 'center' }}>
+                  {r.attendance ? <AttendanceChip status={r.attendance.status} /> : <span className="chip">{t('web.notInClass')}</span>}
+                  {session?.attendanceOpen && r.studentNo && <>
+                    <button type="button" className="btn btn-sm btn-primary" onClick={() => submit(r.studentNo, 'IN')}>{t('actions.checkIn')}</button>
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => submit(r.studentNo, 'OUT')}>{t('actions.checkOut')}</button>
+                    {can(me, 'attendance.correct') && <button type="button" className="btn btn-sm btn-danger" onClick={() => markAbsent(r.id)}>{t('web.markAbsent')}</button>}
+                  </>}
+                </span>
               </li>))}</ul>
           </div>
         )}

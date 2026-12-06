@@ -9,6 +9,10 @@ export interface ClassInput {
   mode: 'PHYSICAL' | 'ONLINE' | 'HYBRID'; capacity: number; monthlyFee: number; medium: 'SINHALA' | 'ENGLISH' | 'TAMIL';
   isActive?: boolean; isPublic?: boolean; descriptionEn?: string | null; descriptionSi?: string | null; teacherIds?: string[];
 }
+export type SessionKindInput = 'REGULAR' | 'SPECIAL' | 'REVISION' | 'TRIAL' | 'EXTRA' | 'MAKEUP' | 'EXAM';
+/** Colombo date range starting today, `days` long (inclusive). */
+export const SessionHorizon = { next: (days: number): [string, string] => { const now = Date.now(); return [colomboDate(new Date(now)), colomboDate(new Date(now + days * 86_400_000))]; } };
+const localToUtcEnd = (date: string) => localToUtc(date, '23:59');
 export interface ScheduleInput { classroomId?: string | null; dayOfWeek: number; startTime: string; endTime: string; validFrom: Date; validUntil?: Date | null }
 
 const isTeacher = (a: AuthContext) => a.role === 'TEACHER' || a.role === 'ASSISTANT_TEACHER';
@@ -32,7 +36,7 @@ export class ClassesService {
         include: {
           subject: { select: { nameEn: true, nameSi: true } }, grade: { select: { nameEn: true, nameSi: true } }, branch: { select: { name: true } },
           teachers: { select: { isPrimary: true, teacher: { select: { id: true, fullName: true } } } },
-          schedules: { select: { dayOfWeek: true, startTime: true, endTime: true } },
+          schedules: { select: { dayOfWeek: true, startTime: true, endTime: true, validUntil: true } },
           _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } },
         },
       }),
@@ -134,14 +138,43 @@ export class ClassesService {
   }
 
   // ── Schedules (recurring rules) ──
-  async addSchedule(auth: AuthContext, classId: string, s: ScheduleInput, force = false) {
+  async addSchedule(auth: AuthContext, classId: string, s: ScheduleInput, force = false, generate = true) {
     const cls = await this.access.assertClass(auth, classId, 'schedules.manage');
     const conflicts = await this.scheduleConflicts(classId, s);
     if (conflicts.length && !force) throw Errors.badRequest('SCHEDULE_CONFLICT', conflicts);
     if (conflicts.some((c) => c.type !== 'STUDENT')) throw Errors.badRequest('SCHEDULE_CONFLICT', conflicts); // only student clashes may be overridden
     const row = await this.db.schedule.create({ data: { classId, ...s } });
     await audit(this.db, auth, 'schedule.created', 'Schedule', row.id, s, cls.branchId);
-    return { schedule: row, warnings: conflicts };
+    // Same horizon as the worker (21 days), so the class shows on the timetable at once.
+    const generated = generate ? await this.generateSessions(classId, ...SessionHorizon.next(21), row.id) : null;
+    return { schedule: row, warnings: conflicts, generated };
+  }
+
+  /**
+   * Edit a weekly slot. `future`: 'update' replaces future untouched sessions of this slot with the new times;
+   * 'keep' leaves already-generated sessions as they are (only later generation uses the new times).
+   * Sessions that started, have attendance, or were changed by hand are never touched.
+   */
+  async updateSchedule(auth: AuthContext, scheduleId: string, s: ScheduleInput, future: 'update' | 'keep', force = false) {
+    const cur = await this.db.schedule.findUnique({ where: { id: scheduleId } });
+    if (!cur) throw Errors.notFound();
+    const cls = await this.access.assertClass(auth, cur.classId, 'schedules.manage');
+    const conflicts = await this.scheduleConflicts(cur.classId, s, scheduleId);
+    if (conflicts.some((c) => c.type !== 'STUDENT') || (conflicts.length && !force)) throw Errors.badRequest('SCHEDULE_CONFLICT', conflicts);
+    let removed = 0;
+    const row = await this.db.$transaction(async (tx) => {
+      const u = await tx.schedule.update({ where: { id: scheduleId }, data: s });
+      if (future === 'update') removed = (await tx.classSession.deleteMany({ where: this.untouchedFuture(scheduleId) })).count;
+      await audit(tx, auth, 'schedule.updated', 'Schedule', scheduleId, { before: cur, after: s, future, removed }, cls.branchId);
+      return u;
+    });
+    const generated = future === 'update' ? await this.generateSessions(cur.classId, ...SessionHorizon.next(21), scheduleId) : null;
+    return { schedule: row, warnings: conflicts, removed, generated };
+  }
+
+  /** Future sessions of a slot that nobody has touched: not started, still SCHEDULED, no attendance, no Zoom meeting. */
+  private untouchedFuture(scheduleId: string): Prisma.ClassSessionWhereInput {
+    return { scheduleId, startsAt: { gt: new Date() }, status: 'SCHEDULED', attendanceOpen: false, attendanceEvents: { none: {} }, zoomMeeting: null };
   }
 
   /** Classroom and teacher clashes block; student clashes (enrolled in another class at the same time) warn. */
@@ -170,40 +203,95 @@ export class ClassesService {
     return out;
   }
 
-  async removeSchedule(auth: AuthContext, scheduleId: string) {
+  /**
+   * End a weekly slot. The rule is kept (validUntil = today) so past sessions keep their link and history.
+   * future: 'remove' deletes untouched future sessions (default, nobody is notified because nothing was announced),
+   * 'keep' leaves generated sessions on the timetable, 'cancel' cancels them with a reason and notifies families.
+   */
+  async removeSchedule(auth: AuthContext, scheduleId: string, future: 'remove' | 'keep' | 'cancel' = 'remove', reason?: string) {
     const s = await this.db.schedule.findUnique({ where: { id: scheduleId } });
     if (!s) throw Errors.notFound();
-    await this.access.assertClass(auth, s.classId, 'schedules.manage');
-    // End the rule instead of deleting it so past sessions keep their link; drop future untouched sessions.
+    const cls = await this.access.assertClass(auth, s.classId, 'schedules.manage');
+    if (future === 'cancel' && (!reason || reason.trim().length < 3)) throw Errors.badRequest('REASON_REQUIRED');
+    // Last valid day = yesterday, so the hourly generator cannot re-create today's later session after it was removed.
+    const yesterday = new Date(new Date(`${colomboDate(new Date())}T00:00:00Z`).getTime() - 86_400_000);
+    let affected = 0;
     await this.db.$transaction(async (tx) => {
-      await tx.schedule.update({ where: { id: scheduleId }, data: { validUntil: new Date() } });
-      await tx.classSession.deleteMany({ where: { scheduleId, startsAt: { gt: new Date() }, status: 'SCHEDULED', attendanceEvents: { none: {} } } });
-      await audit(tx, auth, 'schedule.ended', 'Schedule', scheduleId);
+      await tx.schedule.update({ where: { id: scheduleId }, data: { validUntil: yesterday } });
+      if (future === 'remove') affected = (await tx.classSession.deleteMany({ where: this.untouchedFuture(scheduleId) })).count;
+      if (future === 'cancel') {
+        const rows = await tx.classSession.findMany({ where: { scheduleId, startsAt: { gt: new Date() }, status: { in: ['SCHEDULED', 'READY'] } }, select: { id: true } });
+        for (const r of rows) {
+          await tx.classSession.update({ where: { id: r.id }, data: { status: 'CANCELLED', cancelReason: reason!.trim(), attendanceOpen: false } });
+          await emit(tx, 'class.cancelled', { sessionId: r.id }, `class.cancelled:${r.id}`);
+        }
+        affected = rows.length;
+      }
+      await audit(tx, auth, 'schedule.ended', 'Schedule', scheduleId, { future, affected, reason }, cls.branchId);
     });
+    return { future, affected };
   }
 
   /** Create sessions from all of a class's weekly rules for a date range. Idempotent (unique scheduleId+startsAt). */
-  async generateSessions(classId: string, fromDate: string, toDate: string) {
-    const cls = await this.db.class.findUniqueOrThrow({ where: { id: classId }, include: { schedules: true } });
+  async generateSessions(classId: string, fromDate: string, toDate: string, scheduleId?: string) {
+    const cls = await this.db.class.findUniqueOrThrow({ where: { id: classId }, include: { schedules: scheduleId ? { where: { id: scheduleId } } : true } });
     const hol = await this.db.holiday.findMany({ where: { date: { gte: new Date(fromDate), lte: new Date(toDate) }, OR: [{ branchId: null }, { branchId: cls.branchId }] } });
     const holidays = new Set(hol.map((h) => h.date.toISOString().slice(0, 10)));
-    let created = 0;
+    let created = 0, duplicates = 0, skippedHolidays = 0;
     for (const s of cls.schedules) {
       const occ = occurrences(s, fromDate, toDate, holidays);
+      skippedHolidays += occurrences(s, fromDate, toDate, new Set()).length - occ.length;
+      // Idempotent: unique (scheduleId, startsAt) makes repeats and concurrent runs no-ops.
       const r = await this.db.classSession.createMany({
         data: occ.map((o) => ({ classId, scheduleId: s.id, classroomId: s.classroomId, startsAt: o.startsAt, endsAt: o.endsAt })),
         skipDuplicates: true,
       });
-      created += r.count;
+      created += r.count; duplicates += occ.length - r.count;
     }
-    return { created };
+    return { created, duplicates, skippedHolidays, schedules: cls.schedules.length, from: fromDate, to: toDate };
   }
 
-  async generateForClass(auth: AuthContext, classId: string, fromDate: string, toDate: string) {
+  /**
+   * Scheduling health of every class in scope: weekly slots still in effect and upcoming sessions (next 21 days).
+   * Used to find classes missing from the timetable. Nothing is invented for classes without slots.
+   */
+  async schedulingStatus(auth: AuthContext) {
+    const [from, to] = SessionHorizon.next(21);
+    const today = new Date(`${from}T00:00:00Z`);
+    const classes = await this.db.class.findMany({
+      where: { ...branchFilter(auth), ...(isTeacher(auth) ? { teachers: { some: { teacherId: auth.teacherId ?? '-' } } } : {}) },
+      select: {
+        id: true, code: true, nameEn: true, nameSi: true, isActive: true, mode: true,
+        schedules: { select: { id: true, validFrom: true, validUntil: true } },
+        _count: { select: { sessions: { where: { startsAt: { gte: new Date(), lte: localToUtcEnd(to) }, status: { notIn: ['CANCELLED', 'RESCHEDULED'] } } } } },
+      },
+      orderBy: { code: 'asc' }, take: 1000,
+    });
+    return classes.map((c) => {
+      const active = c.schedules.filter((s) => !s.validUntil || s.validUntil >= today);
+      const state = !c.isActive ? 'INACTIVE' : !c.schedules.length ? 'NO_SCHEDULE' : !active.length ? 'SCHEDULE_ENDED' : c._count.sessions === 0 ? 'NO_SESSIONS' : 'OK';
+      return { id: c.id, code: c.code, nameEn: c.nameEn, nameSi: c.nameSi, mode: c.mode, isActive: c.isActive, schedules: c.schedules.length, activeSchedules: active.length, upcomingSessions: c._count.sessions, state };
+    });
+  }
+
+  /** Bulk: generate the next 21 days for every active class in scope that has slots in effect. */
+  async generateMissing(auth: AuthContext) {
+    const rows = (await this.schedulingStatus(auth)).filter((c) => c.isActive && c.activeSchedules > 0);
+    const [from, to] = SessionHorizon.next(21);
+    let created = 0;
+    for (const c of rows) created += (await this.generateSessions(c.id, from, to)).created;
+    await audit(this.db, auth, 'sessions.generated_bulk', 'Class', undefined, { classes: rows.length, created, from, to });
+    return { classes: rows.length, created, from, to };
+  }
+
+  async generateForClass(auth: AuthContext, classId: string, fromDate: string, toDate: string, scheduleId?: string) {
     await this.access.assertClass(auth, classId, 'schedules.manage');
     if (toDate < fromDate) throw Errors.badRequest('END_BEFORE_START');
     if ((new Date(toDate).getTime() - new Date(fromDate).getTime()) / 86_400_000 > 186) throw Errors.badRequest('RANGE_TOO_LARGE');
-    return this.generateSessions(classId, fromDate, toDate);
+    if (scheduleId && !(await this.db.schedule.findFirst({ where: { id: scheduleId, classId } }))) throw Errors.notFound();
+    const res = await this.generateSessions(classId, fromDate, toDate, scheduleId);
+    await audit(this.db, auth, 'sessions.generated', 'Class', classId, res);
+    return res;
   }
 
   // ── Sessions ──
@@ -248,14 +336,21 @@ export class ClassesService {
   }
 
   /** One-off special, revision or trial class. */
-  async createSession(auth: AuthContext, classId: string, s: { date: string; startTime: string; endTime: string; classroomId?: string | null; kind: 'SPECIAL' | 'REVISION' | 'TRIAL' | 'REGULAR' }) {
+  async createSession(auth: AuthContext, classId: string, s: { date: string; startTime: string; endTime: string; classroomId?: string | null; kind: SessionKindInput; note?: string | null; notify?: boolean }) {
     const cls = await this.access.assertClass(auth, classId, 'sessions.manage');
     const startsAt = localToUtc(s.date, s.startTime), endsAt = localToUtc(s.date, s.endTime);
     if (endsAt <= startsAt) throw Errors.badRequest('END_BEFORE_START');
     const clashes = await this.sessionClashes(classId, s.classroomId, startsAt, endsAt);
     if (clashes.length) throw Errors.badRequest('SCHEDULE_CONFLICT', clashes);
-    const row = await this.db.classSession.create({ data: { classId, classroomId: s.classroomId, startsAt, endsAt, kind: s.kind } });
-    await audit(this.db, auth, 'session.created', 'ClassSession', row.id, s, cls.branchId);
+    // Earlier today is allowed (a class that already happened can still be recorded); earlier days are not.
+    if (s.date < colomboDate(new Date())) throw Errors.badRequest('SESSION_IN_PAST');
+    const row = await this.db.$transaction(async (tx) => {
+      const r = await tx.classSession.create({ data: { classId, classroomId: s.classroomId, startsAt, endsAt, kind: s.kind, note: s.note ?? null } });
+      // Families are told about one-off classes unless the administrator chose not to.
+      if (s.notify !== false) await emit(tx, 'class.added', { sessionId: r.id }, `class.added:${r.id}`);
+      await audit(tx, auth, 'session.created', 'ClassSession', r.id, s, cls.branchId);
+      return r;
+    });
     return row;
   }
 

@@ -4,13 +4,15 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import {
   GraduationCap, UserPlus, Presentation, Users, CalendarDays, LogIn, LogOut, Repeat, Wallet, AlertCircle, MailWarning, FileText,
-  ScanLine, School, Video, CreditCard, Receipt, TrendingUp, TrendingDown, CheckCircle2, type LucideIcon,
+  ScanLine, School, Video, CreditCard, Receipt, TrendingUp, TrendingDown, CheckCircle2, Palette, X, Check, PanelLeft, PanelLeftClose, type LucideIcon,
 } from 'lucide-react';
 import { useLocale, useT, pick } from '@/lib/i18n';
 import { money, fmtTime, modeKey } from '@/lib/format';
 import { PortalShell, useMe, can } from '@/components/Portal';
 import { useLoad } from '@/components/Views';
 import { errorMessage } from '@/lib/api';
+import { THEMES } from '@/lib/prefs';
+import { usePrefs } from '@/lib/theme';
 
 const skel = (h: number) => <div className="skel" style={{ height: h }} />;
 const Charts = {
@@ -24,8 +26,8 @@ function Kpi({ icon: Icon, tone, value, label, sub, href, trend }: { icon: Lucid
   const body = (<>
     <span className={`ico ${tone ?? ''}`} aria-hidden><Icon size={20} /></span>
     <span style={{ minWidth: 0 }}>
-      <span className="v" style={{ display: 'block' }}>{value}</span>
       <span className="l" style={{ display: 'block' }}>{label}</span>
+      <span className="v" style={{ display: 'block' }}>{value}</span>
       {(sub || trend != null) && <span className="sub" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
         {trend != null && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: trend >= 0 ? 'var(--success)' : 'var(--danger)', fontWeight: 650 }}>
           {trend >= 0 ? <TrendingUp size={13} aria-hidden /> : <TrendingDown size={13} aria-hidden />}{trend >= 0 ? '+' : ''}{trend}%</span>}
@@ -69,14 +71,19 @@ function Dashboard({ days }: { days: number }) {
 
   return (
     <>
-      <div className="kpis" aria-busy={loading}>
-        {loading ? Array.from({ length: 8 }, (_, i) => <div key={i} className="skel" style={{ height: 96 }} />) : (<>
+      <div className="kpis dashboard-primary-kpis" aria-busy={loading}>
+        {loading ? Array.from({ length: 4 }, (_, i) => <div key={i} className="skel" style={{ height: 96 }} />) : (<>
           <Kpi icon={GraduationCap} value={s.activeStudents} label={t('web.statStudents')} sub={t('ui.k.newRegs', { n: s.newRegistrations30d })} href="/admin/students" trend={change(d.registrationsByMonth, 'count')} />
+          <Kpi icon={CalendarDays} value={s.todayClasses} label={t('web.statToday')} href="/admin/attendance" />
           <Kpi icon={UserPlus} tone="gold" value={s.pendingApprovals} label={t('web.statApplicants')} href="/admin/admissions" />
+          <Kpi icon={LogIn} tone="ok" value={s.attendanceToday.checkedIn} label={t('web.statInClass')} href="/admin/attendance" />
+        </>)}
+      </div>
+      {!loading && <details className="dashboard-extra-metrics">
+        <summary>{t('ui.d.moreMetrics')}</summary>
+        <div className="kpis">
           <Kpi icon={Presentation} value={s.teachers} label={t('web.statTeachers')} />
           <Kpi icon={Users} value={s.parents} label={t('web.statParents')} />
-          <Kpi icon={CalendarDays} value={s.todayClasses} label={t('web.statToday')} href="/admin/attendance" />
-          <Kpi icon={LogIn} tone="ok" value={s.attendanceToday.checkedIn} label={t('web.statInClass')} href="/admin/attendance" />
           <Kpi icon={LogOut} tone={s.attendanceToday.missingCheckout ? 'warn' : ''} value={s.attendanceToday.missingCheckout} label={t('web.missingCheckout')} href="/admin/attendance" />
           <Kpi icon={FileText} value={d.upcomingExamCount} label={t('ui.k.upcomingExams')} />
           {fin && <>
@@ -85,8 +92,12 @@ function Dashboard({ days }: { days: number }) {
             <Kpi icon={Repeat} value={subsActive} label={t('ui.k.activeSubs')} />
           </>}
           {can(me, 'notifications.send') && <Kpi icon={MailWarning} tone={s.notifications.failed30d ? 'bad' : ''} value={s.notifications.failed30d} label={t('ui.k.failed')} href="/admin/notifications" />}
-        </>)}
-      </div>
+        </div>
+      </details>}
+      <section className="dashboard-quick" aria-labelledby="dashboard-quick-title">
+        <h2 id="dashboard-quick-title">{t('ui.d.quick')}</h2>
+        <QuickActions />
+      </section>
 
       <div className="dash">
         <Card title={t('ui.c.attendance')} className="w8">
@@ -176,6 +187,32 @@ function Dashboard({ days }: { days: number }) {
   );
 }
 
+function DashboardHero() {
+  const t = useT(); const me = useMe();
+  return <section className="dashboard-hero" aria-label={t('nav.dashboard')}>
+    <div className="dashboard-hero-copy"><span className="hero-kicker">SIPSARA KNOWLEDGE HUB</span><h2>{t('ui.d.welcome', { name: me.displayName })}</h2><p>{t('auth.subtitle')}</p></div>
+    <div className="dashboard-hero-art" aria-hidden="true" />
+  </section>;
+}
+
+function DashboardSettings() {
+  const t = useT();
+  const { prefs, update } = usePrefs();
+  const [closed, setClosed] = useState(false);
+  const accents = ['#6d28d9', '#f5b301', '#ec4899', '#2563eb', '#22c55e', '#20b8c5'];
+  if (closed) return <button type="button" className="dashboard-settings-reopen" onClick={() => setClosed(false)}><Palette size={16} aria-hidden />{t('ui.d.openSettings')}</button>;
+  const themeLabels: Record<string, string> = { light: t('ui.d.themeLight'), dark: t('ui.d.themeDark'), system: t('ui.d.themeSystem') };
+  const radiusLabels = { small: t('ui.d.radiusSmall'), medium: t('ui.d.radiusMedium'), large: t('ui.d.radiusLarge') };
+  return <aside className="dashboard-settings" aria-label={t('ui.d.settingsPanel')}>
+    <div className="dashboard-settings-head"><span><Palette size={19} aria-hidden /><b>{t('ui.d.settingsPanel')}</b></span><button type="button" className="icon-btn" aria-label={t('dt.close')} onClick={() => setClosed(true)}><X size={17} /></button></div>
+    <p className="dashboard-settings-intro">{t('ui.d.settingsIntro')}</p>
+    <div className="dashboard-setting"><b>{t('ui.d.theme')}</b><div className="theme-pills">{THEMES.slice(0, 3).map((theme) => <button key={theme} type="button" className={prefs.theme === theme ? 'selected' : ''} onClick={() => update({ theme })}>{prefs.theme === theme && <Check size={13} />}<span>{themeLabels[theme] ?? theme}</span></button>)}</div></div>
+    <div className="dashboard-setting"><b>{t('ui.d.sidebarStyle')}</b><div className="theme-pills two"><button type="button" className={!prefs.sidebarCollapsed ? 'selected' : ''} onClick={() => update({ sidebarCollapsed: false })}><PanelLeft size={15} />{t('ui.d.expanded')}</button><button type="button" className={prefs.sidebarCollapsed ? 'selected' : ''} onClick={() => update({ sidebarCollapsed: true })}><PanelLeftClose size={15} />{t('ui.d.collapsed')}</button></div></div>
+    <div className="dashboard-setting"><b>{t('ui.d.accentColor')}</b><div className="accent-picks">{accents.map((color) => <button key={color} type="button" aria-label={color} className={prefs.accentColour === color || (!prefs.accentColour && color === accents[0]) ? 'selected' : ''} style={{ background: color }} onClick={() => update({ accentColour: color })}>{(prefs.accentColour === color || (!prefs.accentColour && color === accents[0])) && <Check size={15} />}</button>)}</div></div>
+    <div className="dashboard-setting"><b>{t('ui.d.cardRadius')}</b><div className="theme-pills three">{(['small', 'medium', 'large'] as const).map((radius) => <button key={radius} type="button" className={prefs.radius === radius ? 'selected' : ''} onClick={() => update({ radius })}>{prefs.radius === radius && <Check size={13} />}{radiusLabels[radius]}</button>)}</div></div>
+  </aside>;
+}
+
 function QuickActions() {
   const t = useT(); const me = useMe();
   // Only actions whose screens exist, filtered by permission.
@@ -185,7 +222,7 @@ function QuickActions() {
   ];
   const list = qa.filter(([, , , p]) => can(me, p));
   if (!list.length) return null;
-  return <div className="qa" aria-label={t('ui.d.quick')}>{list.map(([h, k, Icon]) => <Link key={k} href={h}><Icon size={15} aria-hidden />{t(k)}</Link>)}</div>;
+  return <div className="qa" aria-label={t('ui.d.quick')}>{list.map(([h, k, Icon]) => <Link key={k} href={h}><Icon size={24} strokeWidth={1.6} aria-hidden /><span>{t(k)}</span></Link>)}</div>;
 }
 
 function Welcome({ days, setDays }: { days: number; setDays: (n: number) => void }) {
@@ -198,17 +235,16 @@ function Welcome({ days, setDays }: { days: number; setDays: (n: number) => void
       <div className="seg" role="group" aria-label={t('ui.d.lastDays', { n: days })}>
         {[7, 14, 30, 90].map((n) => <button key={n} type="button" aria-pressed={days === n} onClick={() => setDays(n)}>{t('ui.d.lastDays', { n })}</button>)}
       </div>
-      <div style={{ flexBasis: '100%' }}><QuickActions /></div>
     </div>
   );
 }
 
 function Page() {
   const [days, setDays] = useState(14);
-  return (<><Welcome days={days} setDays={setDays} /><Dashboard days={days} /></>);
+  return <div className="dashboard-layout"><div><DashboardHero /><Welcome days={days} setDays={setDays} /><Dashboard days={days} /></div><DashboardSettings /></div>;
 }
 export default function AdminDashboard() {
   const t = useT();
-  return <PortalShell title={t('nav.dashboard')} subtitle={<WelcomeName />}><Page /></PortalShell>;
+  return <PortalShell title={t('nav.dashboard')} subtitle={<WelcomeName />} showPageHead={false}><Page /></PortalShell>;
 }
 function WelcomeName() { const t = useT(); const me = useMe(); return <>{t('ui.d.welcome', { name: me.displayName })}</>; }

@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Sipsara Knowledge Hub",
+    "slug": "sipsara-knowledge-hub",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "scheme": "sipsara",
+    "assetBundlePatterns": ["**/*"],
+    "plugins": [["expo-camera", { "cameraPermission": "Allow Sipsara to scan attendance QR codes." }], "expo-notifications"],
+    "android": { "package": "lk.sipsara.knowledgehub" },
+    "ios": { "bundleIdentifier": "lk.sipsara.knowledgehub" }
+  }
+}

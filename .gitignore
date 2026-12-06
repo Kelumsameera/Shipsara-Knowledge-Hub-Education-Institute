@@ -13,4 +13,7 @@ scripts/devdb/data
 storage/
 .next-prod/
 .next-build/
+.next-build-*/
 .vscode/
+.dev-logs/
+.neon

@@ -1,6 +1,7 @@
 // LMS E2E: authoring, private video upload, entitlement via package subscription, sequential locks,
 // signed Range streaming, progress, automatic completion certificate and public verification.
-const API = process.env.API ?? 'http://localhost:4000/api/v1';
+import { isolatedApi } from './_guard.mjs';
+const API = await isolatedApi();
 const ORIGIN = API.replace(/\/api\/v1$/, '');
 let pass = 0, fail = 0;
 const check = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${n} ${c ? '' : x}`); };

@@ -1,5 +1,6 @@
 // Announcements: audience targeting, class scope, emergency SMS via outbox, permissions.
-const API = process.env.API ?? 'http://localhost:4000/api/v1';
+import { isolatedApi } from './_guard.mjs';
+const API = await isolatedApi();
 let pass = 0, fail = 0;
 const check = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${n} ${c ? '' : x}`); };
 async function call(method, path, token, body) {

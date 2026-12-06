@@ -5,9 +5,15 @@ import { Crud } from '@/components/Crud';
 import { useMe, can } from '@/components/Portal';
 
 export default function Page() {
+  const t = useT();
+  return <PortalShell title={t('ui.n.teachers')}><Teachers /></PortalShell>;
+}
+
+/** Rendered inside PortalShell so the signed-in user (useMe) is available. */
+function Teachers() {
   const t = useT(); const l = useLocale(); const me = useMe(); const pay = can(me, 'finance.read');
   const models: [string, string][] = ['FIXED_SALARY', 'PER_CLASS', 'PER_STUDENT', 'COMMISSION', 'REVENUE_SHARE'].map((m) => [m, t(`adm.pay.${m}`)]);
-  return <PortalShell title={t('ui.n.teachers')}><Crud id="teachers" title={t('ui.n.teachers')} path="/teachers" managePerm="teachers.manage" canDelete={false}
+  return <Crud id="teachers" title={t('ui.n.teachers')} path="/teachers" managePerm="teachers.manage" canDelete={false}
     columns={[
       { key: 'name', header: t('dt.name'), cell: (r) => l === 'si' ? r.fullNameSi || r.fullName : r.fullName, sortable: true },
       { key: 'contact', header: t('adm.contact'), cell: (r) => r.user?.email ?? r.user?.phone ?? '—' },
@@ -21,5 +27,5 @@ export default function Page() {
       { name: 'email', label: t('ui.p.email'), type: 'email', editable: false, hint: t('adm.inviteHint') }, { name: 'phone', label: t('ui.p.phone'), type: 'tel', editable: false, hint: '+947XXXXXXXX' },
       { name: 'qualifications', label: t('adm.qualifications'), hint: t('adm.qualHint') }, { name: 'bio', label: t('adm.bio') },
       { name: 'paymentModel', label: t('adm.payModel'), type: 'select', options: models }, { name: 'isPublic', label: t('adm.publicHint'), type: 'checkbox' },
-    ]} /></PortalShell>;
+    ]} />;
 }

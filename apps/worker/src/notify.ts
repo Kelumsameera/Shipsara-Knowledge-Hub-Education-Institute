@@ -12,6 +12,7 @@ export const CATEGORY: Record<string, { category: string; urgent: boolean }> = {
   CLASS_REMINDER: { category: 'SCHEDULE', urgent: false },
   CLASS_CANCELLED: { category: 'SCHEDULE', urgent: true },
   CLASS_RESCHEDULED: { category: 'SCHEDULE', urgent: true },
+  CLASS_ADDED: { category: 'SCHEDULE', urgent: false },
   REGISTRATION_APPROVED: { category: 'ACCOUNT', urgent: true },
   INVITE_STUDENT: { category: 'ACCOUNT', urgent: true },
   INVITE_PARENT: { category: 'ACCOUNT', urgent: true },

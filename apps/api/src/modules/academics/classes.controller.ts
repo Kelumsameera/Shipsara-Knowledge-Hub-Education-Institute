@@ -15,8 +15,11 @@ const classSchema = z.object({
   isActive: z.boolean().optional(), isPublic: z.boolean().optional(), descriptionEn: z.string().max(4000).optional().nullable(), descriptionSi: z.string().max(4000).optional().nullable(),
   teacherIds: z.array(z.string().uuid()).max(10).optional(),
 });
-const scheduleSchema = z.object({ classroomId: z.string().uuid().optional().nullable(), dayOfWeek: z.number().int().min(0).max(6), startTime: hm, endTime: hm, validFrom: z.coerce.date(), validUntil: z.coerce.date().optional().nullable(), force: z.boolean().default(false) })
-  .refine((s) => s.endTime > s.startTime, { message: 'END_BEFORE_START' });
+const scheduleBase = z.object({ classroomId: z.string().uuid().optional().nullable(), dayOfWeek: z.number().int().min(0).max(6), startTime: hm, endTime: hm, validFrom: z.coerce.date(), validUntil: z.coerce.date().optional().nullable(), force: z.boolean().default(false) });
+const validRule = (s: { startTime: string; endTime: string; validFrom: Date; validUntil?: Date | null }) => s.endTime > s.startTime && (!s.validUntil || s.validUntil >= s.validFrom);
+const scheduleSchema = scheduleBase.extend({ generate: z.boolean().default(true) }).refine(validRule, { message: 'END_BEFORE_START' });
+const scheduleUpdate = scheduleBase.extend({ future: z.enum(['update', 'keep']).default('update') }).refine(validRule, { message: 'END_BEFORE_START' });
+const sessionKind = z.enum(['REGULAR', 'SPECIAL', 'REVISION', 'TRIAL', 'EXTRA', 'MAKEUP', 'EXAM']);
 const range = z.object({ from: z.coerce.date(), to: z.coerce.date(), classId: z.string().uuid().optional(), branchId: z.string().uuid().optional() });
 const teacherSchema = z.object({
   fullName: z.string().trim().min(2).max(120), fullNameSi: z.string().max(120).optional().nullable(), email: z.string().email().optional().nullable(), phone: lkPhone.optional().nullable(),
@@ -47,19 +50,37 @@ export class ClassesController {
 
   @Post('classes/:id/schedules') @RequirePermissions('schedules.manage')
   async addSchedule(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(scheduleSchema)) b: any) {
-    const { force, ...s } = b; return { data: await this.svc.addSchedule(a, id, s, force) };
+    const { force, generate, ...s } = b; return { data: await this.svc.addSchedule(a, id, s, force, generate) };
   }
 
+  @Patch('schedules/:id') @RequirePermissions('schedules.manage')
+  async updateSchedule(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(scheduleUpdate)) b: any) {
+    const { force, future, ...s } = b; return { data: await this.svc.updateSchedule(a, id, s, future, force) };
+  }
+
+  /** Ends the slot; untouched future sessions are removed (kept for history if anything happened in them). */
   @Delete('schedules/:id') @HttpCode(204) @RequirePermissions('schedules.manage')
-  removeSchedule(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.svc.removeSchedule(a, id); }
+  async removeSchedule(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) { await this.svc.removeSchedule(a, id, 'remove'); }
+
+  /** Ends the slot with an explicit choice for its future sessions: remove, keep, or cancel (with reason, families notified). */
+  @Post('schedules/:id/end') @HttpCode(200) @RequirePermissions('schedules.manage')
+  async endSchedule(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ future: z.enum(['remove', 'keep', 'cancel']), reason: z.string().trim().max(300).optional() }))) b: { future: 'remove' | 'keep' | 'cancel'; reason?: string }) {
+    return { data: await this.svc.removeSchedule(a, id, b.future, b.reason) };
+  }
+
+  @Get('scheduling/status') @RequirePermissions('classes.read')
+  async schedulingStatus(@Auth() a: AuthContext) { return { data: await this.svc.schedulingStatus(a) }; }
+
+  @Post('scheduling/generate-missing') @HttpCode(200) @RequirePermissions('schedules.manage')
+  async generateMissing(@Auth() a: AuthContext) { return { data: await this.svc.generateMissing(a) }; }
 
   @Post('classes/:id/sessions/generate') @RequirePermissions('schedules.manage')
-  async generate(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ from: ymd, to: ymd }))) b: { from: string; to: string }) {
-    return { data: await this.svc.generateForClass(a, id, b.from, b.to) };
+  async generate(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ from: ymd, to: ymd, scheduleId: z.string().uuid().optional() }))) b: { from: string; to: string; scheduleId?: string }) {
+    return { data: await this.svc.generateForClass(a, id, b.from, b.to, b.scheduleId) };
   }
 
   @Post('classes/:id/sessions') @RequirePermissions('sessions.manage')
-  async createSession(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ date: ymd, startTime: hm, endTime: hm, classroomId: z.string().uuid().optional().nullable(), kind: z.enum(['REGULAR', 'SPECIAL', 'REVISION', 'TRIAL']).default('SPECIAL') }))) b: any) {
+  async createSession(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ date: ymd, startTime: hm, endTime: hm, classroomId: z.string().uuid().optional().nullable(), kind: sessionKind.default('EXTRA'), note: z.string().trim().max(300).optional().nullable(), notify: z.boolean().default(true) }))) b: any) {
     return { data: await this.svc.createSession(a, id, b) };
   }
 

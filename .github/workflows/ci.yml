@@ -18,6 +18,7 @@ jobs:
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://skh:skh_ci@localhost:5432/skh_ci
+      TEST_DATABASE_URL: postgresql://skh:skh_ci@localhost:5432/skh_test
       PORT: 4000
       WEB_ORIGIN: http://localhost:3000
       # CI-only throwaway values; never reuse outside CI.
@@ -47,23 +48,12 @@ jobs:
           pnpm --filter @skh/web typecheck
       - name: Unit tests
         run: pnpm -r test
-      - name: Migrate and seed
-        run: pnpm db:deploy && pnpm db:seed
       - name: Build
         run: pnpm --filter @skh/api build && pnpm --filter @skh/worker build && pnpm --filter @skh/web build
-      - name: Start API and worker
-        run: |
-          (cd apps/api && node dist/main.js > ../../api.log 2>&1 &)
-          (cd apps/worker && node dist/main.js > ../../worker.log 2>&1 &)
-          for i in $(seq 1 60); do curl -sf localhost:4000/api/v1/health/ready && break; sleep 1; done
       - name: E2E
-        env: { WORKER_LOG: worker.log }
-        run: |
-          node tests/e2e/smoke.mjs
-          node tests/e2e/academics.mjs
-          node tests/e2e/notifications.mjs
-          node tests/e2e/finance.mjs
-          node tests/e2e/lms.mjs
+        env:
+          TMPDIR: ${{ runner.temp }}
+        run: pnpm test:e2e smoke academics notifications finance lms
       - if: failure()
         uses: actions/upload-artifact@v4
-        with: { name: logs, path: "*.log" }
+        with: { name: logs, path: "${{ runner.temp }}/skh-e2e-*/*.log" }

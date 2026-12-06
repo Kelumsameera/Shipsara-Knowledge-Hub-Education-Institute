@@ -127,3 +127,9 @@ Last updated: 2026-12-06
 - `apps/api/.env` holds LOCAL TEST PayHere values (not a real merchant) used by tests/e2e/finance.mjs.
 - Without SMS/email credentials, deliveries are recorded as DEV_LOGGED — nothing is sent externally.
 - E2E runs leave test-owned classes/sessions (prefixes NT-, ZM-, AH-, SM-, SC-, UI-; their weekly times are ended) in the dev database; they are fictional.
+# Neon cloud database status (2026-12-06)
+
+- Neon production branch was verified with the existing Prisma schema and all nine migrations were applied with `prisma migrate deploy`; no database reset or demo seed was run.
+- Local `skh_dev` remains the recovery/source database. Neon uses the pooled runtime URL and the unpooled URL is reserved for Prisma migrations/administrative operations.
+- Neon was not bulk-loaded with ambiguous operational/test records. The non-demo seed was attempted idempotently but interrupted during slow cloud execution after partial permission insertion; roles, catalogue, CMS and genuine account transfer remain pending review.
+

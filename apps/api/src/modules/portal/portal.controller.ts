@@ -57,7 +57,7 @@ export class PublicController {
 
   @Public() @Get('settings')
   async settings() {
-    const rows = await this.db.systemSetting.findMany({ where: { key: { in: ['institute.contact', 'institute.branding'] } } });
+    const rows = await this.db.systemSetting.findMany({ where: { key: { in: ['institute.contact', 'institute.branding', 'institute.seo'] } } });
     return { data: Object.fromEntries(rows.map((r) => [r.key, r.value])) };
   }
 }

@@ -241,6 +241,24 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
     }
   },
 
+  /** A one-off session (extra, revision, makeup, exam…) was added to the timetable. */
+  'class.added': async (tx, p) => {
+    const cls = await className(tx, { sessionId: p.sessionId });
+    const s = cls.session!;
+    if (s.status === 'CANCELLED' || s.startsAt.getTime() < Date.now()) return;
+    const enrolled = await tx.enrollment.findMany({ where: { classId: s.classId, status: 'ACTIVE' } });
+    for (const e of enrolled) {
+      for (const g of await guardiansOf(tx, e.studentId)) {
+        const u = g.guardian.user!, l = u.locale as Locale;
+        await notify(tx, {
+          userId: u.id, event: 'CLASS_ADDED', dedupeKey: `added:${p.sessionId}:${u.id}`,
+          vars: { className: l === 'si' ? cls.si : cls.en, date: dateFor(s.startsAt, l), time: timeFor(s.startsAt.toISOString(), l) },
+          channels: [{ channel: 'SMS', target: g.guardian.phone }, ...(await pushTargets(tx, u.id))],
+        });
+      }
+    }
+  },
+
   'class.rescheduled': async (tx, p) => {
     const cls = await className(tx, { sessionId: p.sessionId });
     const target = await tx.classSession.findUniqueOrThrow({ where: { id: p.newSessionId } });

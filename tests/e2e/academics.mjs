@@ -1,5 +1,6 @@
 // Academic structure & timetable E2E against running API + worker.
-const API = process.env.API ?? 'http://localhost:4000/api/v1';
+import { isolatedApi } from './_guard.mjs';
+const API = await isolatedApi();
 let pass = 0, fail = 0;
 const check = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${n} ${c ? '' : x}`); };
 async function call(method, path, token, body) {
@@ -54,7 +55,18 @@ check('sessions start 16:00 Colombo = 10:30Z', sess[0]?.startsAt?.endsWith('T10:
 // Enrol the seeded student (parent@ is guardian) so cancellation reaches the parent.
 const seeded = (await call('GET', '/students?q=SKH-2026-000001', admin)).body.data[0];
 check('enrol seeded student', (await call('POST', `/students/${seeded.id}/enrollments`, admin, { classId: c1id })).status === 201);
-const extra = (await call('GET', '/students?status=ACTIVE&pageSize=5', admin)).body.data.filter((s) => s.id !== seeded.id);
+const extra = [];
+for (const index of [1, 2]) {
+  const application = await call('POST', '/students/apply', null, {
+    branchId, fullNameEn: `Academics Fixture ${tag} ${index}`, dateOfBirth: '2011-03-18',
+    guardian: { fullName: 'Academics Fixture Guardian', phone: `07${String(crypto.getRandomValues(new Uint32Array(1))[0] % 100000000).padStart(8, '0')}`, relation: 'GUARDIAN' },
+    consentDataProcessing: true,
+  });
+  if (application.status !== 201) throw new Error('Could not create E2E student');
+  const approved = await call('POST', `/students/${application.body.data.id}/approve`, admin);
+  if (approved.status !== 201) throw new Error('Could not approve E2E student');
+  extra.push(application.body.data);
+}
 const e2 = await call('POST', `/students/${extra[0].id}/enrollments`, admin, { classId: c1id });
 const e3 = await call('POST', `/students/${extra[1].id}/enrollments`, admin, { classId: c1id });
 check('capacity 2 → third student waitlisted', e2.body?.data?.status === 'ACTIVE' && e3.body?.data?.status === 'WAITLISTED', JSON.stringify([e2.body, e3.body]));

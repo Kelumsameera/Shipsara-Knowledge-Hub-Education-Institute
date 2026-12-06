@@ -1,8 +1,9 @@
 // Workflow A + B with notifications: approval → invitation → parent account → enrolment → check-in/out → parent alerts.
 // Requires running API and worker; WORKER_LOG points at the worker's stdout (dev adapters print messages there).
 import { readFileSync } from 'fs';
-import { workerLog, colomboAt } from './_fixtures.mjs';
-const API = process.env.API ?? 'http://localhost:4000/api/v1';
+import { workerLog, colomboTodayWindow } from './_fixtures.mjs';
+import { isolatedApi } from './_guard.mjs';
+const API = await isolatedApi();
 const LOG = workerLog();
 let pass = 0, fail = 0;
 const check = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${n} ${c ? '' : x}`); };
@@ -22,8 +23,7 @@ const tag = Date.now().toString(36).toUpperCase().slice(-5);
 const subjectId = (await call('GET', '/academics/subjects', admin)).body.data[0].id;
 const ncls = await call('POST', '/classes', admin, { code: `NT-${tag}`, nameEn: `Notify Class ${tag}`, nameSi: 'දැනුම්දීම් පන්තිය', branchId, subjectId, capacity: 30, monthlyFee: 0, mode: 'PHYSICAL' });
 if (ncls.status !== 201) { console.error('class create failed', JSON.stringify(ncls.body)); process.exit(1); }
-const st = colomboAt(-40); let en = colomboAt(80); if (en.date !== st.date) en = { date: st.date, time: '23:59' };
-const nses = await call('POST', `/classes/${ncls.body.data.id}/sessions`, admin, { date: st.date, startTime: st.time, endTime: en.time });
+const nses = await call('POST', `/classes/${ncls.body.data.id}/sessions`, admin, colomboTodayWindow(40, 80));
 if (nses.status !== 201) { console.error('session create failed', JSON.stringify(nses.body)); process.exit(1); }
 const session = (await call('GET', '/attendance/sessions/active', scanner)).body.data.find((x) => x.id === nses.body.data.id);
 if (!session) { console.error('test session not reported active'); process.exit(1); }

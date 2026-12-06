@@ -1,6 +1,7 @@
 // Working-branch view: the x-branch header may only NARROW the signed scope; it can never widen it.
 import { inviteTokenFor } from './_fixtures.mjs';
-const API = process.env.API ?? 'http://localhost:4000/api/v1';
+import { isolatedApi } from './_guard.mjs';
+const API = await isolatedApi();
 let pass = 0, fail = 0;
 const check = (n, c, x = '') => { c ? pass++ : fail++; console.log(`${c ? 'PASS' : 'FAIL'}  ${n} ${c ? '' : x}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
