@@ -1,16 +1,15 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
+import { readFileSync } from 'node:fs';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@skh/database';
 import { z } from 'zod';
 import { paginationSchema } from '@skh/validation';
 import { Auth, AuthContext, Errors, PrismaService, RequirePermissions, ZodPipe, assertBranch, audit, branchFilter } from '../../common/core';
-import { STORAGE_ROOT, acceptUpload, discard, mimeOf, privateUpload, sendPrivateInline } from '../../common/files';
+import { acceptUpload, discard, privateUpload, readPrivateBytes, sendPrivateInline, sendPrivateInlineBytes } from '../../common/files';
 
 const definitionSchema = z.object({
   elements: z.array(z.record(z.unknown())).max(500),
@@ -51,11 +50,12 @@ export class DocumentsController {
   @RequirePermissions('documents.template.edit')
   @UseInterceptors(FileInterceptor('file', privateUpload('document-assets', 8 * 1024 * 1024, ASSET_TYPES)))
   async uploadAsset(@Auth() a: AuthContext, @UploadedFile() file?: { path: string; mimetype: string; size: number; originalname: string }) {
-    const storageKey = acceptUpload(file, 'document-assets');
+    acceptUpload(file, 'document-assets');
     const branchId = a.branchIds === null ? null : a.branchIds.length === 1 ? a.branchIds[0] : null;
     try {
-      const asset = await this.db.documentAsset.create({ data: { name: file!.originalname.slice(0, 160), assetType: 'IMAGE', mimeType: file!.mimetype, size: file!.size, storageKey, branchId, createdById: a.userId } });
+      const asset = await this.db.documentAsset.create({ data: { name: file!.originalname.slice(0, 160), assetType: 'IMAGE', mimeType: file!.mimetype, size: file!.size, data: readFileSync(file!.path), storageKey: null, branchId, createdById: a.userId } });
       await audit(this.db, a, 'document.asset.uploaded', 'DocumentAsset', asset.id, { name: asset.name, mimeType: asset.mimeType }, branchId ?? undefined);
+      discard(file);
       return { data: { id: asset.id, name: asset.name, assetType: asset.assetType, mimeType: asset.mimeType, size: asset.size, branchId: asset.branchId, url: `/api/v1/admin/documents/assets/${asset.id}/file` } };
     } catch (error) { discard(file); throw error; }
   }
@@ -63,15 +63,26 @@ export class DocumentsController {
   @Get('assets/:id/file')
   @RequirePermissions('documents.view')
   async assetFile(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
-    const asset = await this.db.documentAsset.findFirst({ where: { id, deletedAt: null, ...(a.branchIds === null ? {} : { OR: [{ branchId: null }, { branchId: { in: a.branchIds } }] }) } });
+    const asset = await this.db.documentAsset.findFirst({
+      where: { id, deletedAt: null, ...(a.branchIds === null ? {} : { OR: [{ branchId: null }, { branchId: { in: a.branchIds } }] }) },
+      select: { name: true, mimeType: true, data: true, storageKey: true },
+    });
     if (!asset) throw Errors.notFound();
+    if (asset.data) {
+      sendPrivateInlineBytes(res, asset.data, asset.name, asset.mimeType);
+      return;
+    }
+    if (!asset.storageKey) throw Errors.notFound();
     sendPrivateInline(res, asset.storageKey, asset.name, asset.mimeType);
   }
 
   @Delete('assets/:id')
   @RequirePermissions('documents.template.edit')
   async archiveAsset(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
-    const asset = await this.db.documentAsset.findFirst({ where: { id, deletedAt: null, ...(a.branchIds === null ? {} : { OR: [{ branchId: null }, { branchId: { in: a.branchIds } }] }) } });
+    const asset = await this.db.documentAsset.findFirst({
+      where: { id, deletedAt: null, ...(a.branchIds === null ? {} : { OR: [{ branchId: null }, { branchId: { in: a.branchIds } }] }) },
+      select: { id: true, branchId: true },
+    });
     if (!asset) throw Errors.notFound();
     await this.db.documentAsset.update({ where: { id }, data: { deletedAt: new Date() } });
     await audit(this.db, a, 'document.asset.archived', 'DocumentAsset', id, {}, asset.branchId ?? undefined);
@@ -83,14 +94,22 @@ export class DocumentsController {
   @RequirePermissions('documents.view')
   async studentPdf(@Auth() a: AuthContext, @Param('templateId', ParseUUIDPipe) templateId: string, @Param('studentId', ParseUUIDPipe) studentId: string, @Query('side') side: 'front' | 'back' | 'both' = 'both', @Res() res: Response) {
     const template = await this.db.documentTemplate.findFirst({ where: { id: templateId, deletedAt: null, ...branchFilter(a) } });
-    const student = await this.db.student.findFirst({ where: { id: studentId, status: 'ACTIVE', deletedAt: null, ...branchFilter(a) }, select: { id: true, branchId: true, studentNo: true, fullNameEn: true, fullNameSi: true, preferredName: true, qrSecret: true, photoKey: true, grade: { select: { nameEn: true, nameSi: true } }, branch: { select: { name: true, nameSi: true } } } });
+    const student = await this.db.student.findFirst({ where: { id: studentId, status: 'ACTIVE', deletedAt: null, ...branchFilter(a) }, select: { id: true, branchId: true, studentNo: true, fullNameEn: true, fullNameSi: true, preferredName: true, qrSecret: true, photoKey: true, photo: { select: { data: true, mimeType: true } }, grade: { select: { nameEn: true, nameSi: true } }, branch: { select: { name: true, nameSi: true } } } });
     if (!template || !student) throw Errors.notFound();
     assertBranch(a, student.branchId);
     if (template.branchId && template.branchId !== student.branchId) throw Errors.notFound();
     const definition = template.definition as { elements?: Array<Record<string, unknown>>; backElements?: Array<Record<string, unknown>>; background?: string };
     const assetIds = [...(definition.elements ?? []), ...(definition.backElements ?? [])].map((e) => typeof e.assetId === 'string' ? e.assetId : null).filter((id): id is string => !!id);
-    const assets = assetIds.length ? await this.db.documentAsset.findMany({ where: { id: { in: assetIds }, deletedAt: null, ...(a.branchIds === null ? {} : { OR: [{ branchId: null }, { branchId: { in: a.branchIds } }] }) }, select: { id: true, storageKey: true, mimeType: true } }) : [];
-    const assetById = new Map(assets.map((asset) => [asset.id, asset]));
+    const assets = assetIds.length ? await this.db.documentAsset.findMany({ where: { id: { in: assetIds }, deletedAt: null, ...(a.branchIds === null ? {} : { OR: [{ branchId: null }, { branchId: { in: a.branchIds } }] }) }, select: { id: true, storageKey: true, mimeType: true, data: true } }) : [];
+    const assetBytesById = new Map(assets.map((asset) => [
+      asset.id,
+      asset.data ?? (asset.storageKey ? readPrivateBytes(asset.storageKey) : null),
+    ]));
+    const studentPhoto = student.photo
+      ? Buffer.from(student.photo.data)
+      : student.photoKey
+        ? readPrivateBytes(student.photoKey.replace(/\.\w+$/, ""))
+        : null;
     const mm = (v: unknown, fallback: number) => Number.isFinite(Number(v)) ? Number(v) : fallback;
     const pt = (v: number) => v * 72 / 25.4;
     const width = pt(template.widthMm), height = pt(template.heightMm);
@@ -126,12 +145,11 @@ export class DocumentsController {
       if (kind === 'qr') {
         const png = await QRCode.toBuffer(`C1.${student.qrSecret}`, { type: 'png', width: Math.max(128, Math.round(w * 4)), margin: 1, color: { dark: '#000000', light: '#FFFFFF' } });
         doc.image(png, x, y, { width: w, height: h });
-      } else if ((kind === 'image' || kind === 'photo') && typeof raw.assetId === 'string' && assetById.has(raw.assetId)) {
-        const asset = assetById.get(raw.assetId)!;
-        try { doc.image(readFileSync(path.join(STORAGE_ROOT, asset.storageKey)), x, y, { fit: [w, h], align: 'center', valign: 'center' }); } catch { /* missing private asset falls back to an empty placeholder */ }
-      } else if (kind === 'photo' && student.photoKey) {
-        const key = student.photoKey.replace(/\.\w+$/, '');
-        try { doc.image(readFileSync(path.join(STORAGE_ROOT, key)), x, y, { fit: [w, h], align: 'center', valign: 'center' }); } catch { /* missing private asset falls back to an empty placeholder */ }
+      } else if ((kind === 'image' || kind === 'photo') && typeof raw.assetId === 'string' && assetBytesById.has(raw.assetId)) {
+        const bytes = assetBytesById.get(raw.assetId);
+        if (bytes) doc.image(Buffer.from(bytes), x, y, { fit: [w, h], align: 'center', valign: 'center' });
+      } else if (kind === 'photo' && studentPhoto) {
+        doc.image(studentPhoto, x, y, { fit: [w, h], align: 'center', valign: 'center' });
       } else if (kind === 'rectangle' || kind === 'circle' || kind === 'line') {
         doc.save().lineWidth(Math.max(0, pt(mm(raw.borderWidth, kind === 'line' ? 1 : 0.3)))).fillColor(color).strokeColor(color);
         if (kind === 'circle') doc.circle(x + w / 2, y + h / 2, Math.min(w, h) / 2).stroke();

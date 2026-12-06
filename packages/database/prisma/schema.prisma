@@ -250,6 +250,7 @@ model Student {
   deletedAt        DateTime?
 
   user             User?         @relation(fields: [userId], references: [id])
+  photo            StudentPhoto?
   branch           Branch        @relation(fields: [branchId], references: [id])
   grade            Grade?        @relation(fields: [gradeId], references: [id])
   guardians        StudentGuardian[]
@@ -271,6 +272,15 @@ model Student {
 
   @@index([branchId, status])
   @@index([fullNameEn])
+}
+
+model StudentPhoto {
+  studentId String   @id
+  data      Bytes
+  mimeType  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
 }
 
 model Guardian {
@@ -1367,7 +1377,8 @@ model DocumentAsset {
   assetType   String
   mimeType    String
   size        Int
-  storageKey  String
+  storageKey  String?
+  data        Bytes?
   branchId    String?
   createdById String
   createdAt   DateTime @default(now())

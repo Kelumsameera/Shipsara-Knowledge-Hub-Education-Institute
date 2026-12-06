@@ -1,5 +1,6 @@
 import { getSetting } from "../../common/settings";
 import { Injectable } from "@nestjs/common";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Prisma } from "@skh/database";
 import { DEFAULTS } from "@skh/config";
@@ -21,6 +22,8 @@ import { consentDecisionOrder } from "../../common/recording-consent";
 import {
   acceptUpload,
   discard,
+  mimeOf,
+  readPrivateBytes,
   STORAGE_ROOT,
   type Upload,
 } from "../../common/files";
@@ -499,6 +502,7 @@ export class StudentsService {
         branch: { select: { id: true, name: true, nameSi: true } },
         grade: true,
         photoKey: true,
+        photo: { select: { studentId: true } },
         // Contact details only for staff and the family.
         ...(auth.role === "TEACHER" || auth.role === "ASSISTANT_TEACHER"
           ? {}
@@ -535,18 +539,18 @@ export class StudentsService {
         },
       },
     });
-    const { photoKey, ...data } = student;
+    const { photoKey, photo, ...data } = student;
     return {
       ...data,
-      hasPhoto: Boolean(photoKey),
-      photoUrl: photoKey ? `/api/v1/students/${id}/photo` : null,
+      hasPhoto: Boolean(photoKey || photo),
+      photoUrl: photoKey || photo ? `/api/v1/students/${id}/photo` : null,
     };
   }
 
   async updatePhoto(auth: AuthContext, id: string, file?: Upload) {
     const student = await this.access.assertStudent(auth, id, "manage");
-    const key = acceptUpload(file, STUDENT_PHOTO_DIR);
-    const photoKey = `${key}.${file!.mimetype.split("/")[1]}`;
+    acceptUpload(file, STUDENT_PHOTO_DIR);
+    const data = readFileSync(file!.path);
     try {
       const previousKey = await this.db.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT id FROM "Student" WHERE id = ${id} FOR UPDATE`;
@@ -554,14 +558,20 @@ export class StudentsService {
           where: { id },
           select: { photoKey: true },
         });
-        await tx.student.update({ where: { id }, data: { photoKey } });
+        await tx.studentPhoto.upsert({
+          where: { studentId: id },
+          create: { studentId: id, data, mimeType: file!.mimetype },
+          update: { data, mimeType: file!.mimetype },
+        });
+        await tx.student.update({ where: { id }, data: { photoKey: null } });
         await audit(tx, auth, "student.photo_changed", "Student", id, {}, student.branchId);
         return current.photoKey;
       });
       if (previousKey) discard(storedPhotoFile(previousKey));
+      discard(file);
       return { hasPhoto: true };
     } catch (error) {
-      discard(storedPhotoFile(photoKey));
+      discard(file);
       throw error;
     }
   }
@@ -572,24 +582,28 @@ export class StudentsService {
       await tx.$executeRaw`SELECT id FROM "Student" WHERE id = ${id} FOR UPDATE`;
       const current = await tx.student.findUniqueOrThrow({
         where: { id },
-        select: { photoKey: true },
+        select: { photoKey: true, photo: { select: { studentId: true } } },
       });
-      if (!current.photoKey) throw Errors.notFound();
+      if (!current.photoKey && !current.photo) throw Errors.notFound();
+      await tx.studentPhoto.deleteMany({ where: { studentId: id } });
       await tx.student.update({ where: { id }, data: { photoKey: null } });
       await audit(tx, auth, "student.photo_removed", "Student", id, {}, student.branchId);
       return current.photoKey;
     });
-    discard(storedPhotoFile(previousKey));
+    if (previousKey) discard(storedPhotoFile(previousKey));
   }
 
   async getPhoto(auth: AuthContext, id: string) {
     await this.access.assertStudent(auth, id, "view");
     const student = await this.db.student.findUniqueOrThrow({
       where: { id },
-      select: { photoKey: true },
+      select: { photoKey: true, photo: { select: { data: true, mimeType: true } } },
     });
-    if (!student.photoKey) throw Errors.notFound();
-    return student.photoKey;
+    if (student.photo) return { data: student.photo.data, mimeType: student.photo.mimeType };
+    const photoKey = student.photoKey;
+    if (!photoKey) throw Errors.notFound();
+    const key = photoKey.replace(/\.\w+$/, "");
+    return { data: readPrivateBytes(key), mimeType: mimeOf(photoKey) };
   }
 
   async update(

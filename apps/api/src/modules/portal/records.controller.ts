@@ -7,7 +7,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { paginationSchema } from '@skh/validation';
 import { Auth, AuthContext, Errors, PrismaService, RequirePermissions, ZodPipe, assertBranch, audit, branchFilter, emit, nextDocumentNumber, randomToken } from '../../common/core';
-import { sendPrivateInline, mimeOf } from '../../common/files';
+import { sendPrivateInline, sendPrivateInlineBytes, mimeOf } from '../../common/files';
 
 const uuid = z.string().uuid();
 const studentSel = { select: { id: true, studentNo: true, fullNameEn: true, fullNameSi: true, branchId: true } } as const;
@@ -107,7 +107,7 @@ export class IdCardsController {
     const s = await this.db.student.findFirst({
       where: { id, status: 'ACTIVE', deletedAt: null, ...branchFilter(a) },
       select: {
-        id: true, branchId: true, studentNo: true, fullNameEn: true, fullNameSi: true, preferredName: true, qrSecret: true, photoKey: true,
+        id: true, branchId: true, studentNo: true, fullNameEn: true, fullNameSi: true, preferredName: true, qrSecret: true, photoKey: true, photo: { select: { studentId: true } },
         branch: { select: { id: true, name: true, nameSi: true } },
         grade: { select: { nameEn: true, nameSi: true } },
       },
@@ -115,16 +115,21 @@ export class IdCardsController {
     if (!s) throw Errors.notFound();
     assertBranch(a, s.branchId);
     await audit(this.db, a, 'idcard.previewed', 'Student', id, {}, s.branchId);
-    const { qrSecret, branchId, photoKey, ...card } = s;
+    const { qrSecret, branchId, photoKey, photo, ...card } = s;
     void branchId;
-    return { data: { ...card, hasPhoto: !!photoKey, photoUrl: photoKey ? `/api/v1/admin/id-cards/${id}/photo` : null, qr: `C1.${qrSecret}` } };
+    return { data: { ...card, hasPhoto: !!(photoKey || photo), photoUrl: photoKey || photo ? `/api/v1/admin/id-cards/${id}/photo` : null, qr: `C1.${qrSecret}` } };
   }
 
   @Get(':id/photo') @RequirePermissions('students.manage')
   async photo(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
-    const s = await this.db.student.findFirst({ where: { id, status: 'ACTIVE', deletedAt: null, ...branchFilter(a) }, select: { branchId: true, photoKey: true } });
-    if (!s?.photoKey) throw Errors.notFound();
+    const s = await this.db.student.findFirst({ where: { id, status: 'ACTIVE', deletedAt: null, ...branchFilter(a) }, select: { branchId: true, photoKey: true, photo: { select: { data: true, mimeType: true } } } });
+    if (!s || (!s.photo && !s.photoKey)) throw Errors.notFound();
     assertBranch(a, s.branchId);
+    if (s.photo) {
+      sendPrivateInlineBytes(res, s.photo.data, 'student-photo', s.photo.mimeType);
+      return;
+    }
+    if (!s.photoKey) throw Errors.notFound();
     const ext = s.photoKey.split('.').pop()!.toLowerCase();
     sendPrivateInline(res, s.photoKey.replace(/\.\w+$/, ''), `student-photo.${ext}`, mimeOf(`x.${ext}`));
   }

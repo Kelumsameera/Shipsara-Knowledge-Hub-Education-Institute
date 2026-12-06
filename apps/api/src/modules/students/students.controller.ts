@@ -35,6 +35,7 @@ import {
   mimeOf,
   privateUpload,
   sendPrivateInline,
+  sendPrivateInlineBytes,
 } from "../../common/files";
 import { StudentsService } from "./students.service";
 
@@ -116,14 +117,8 @@ export class StudentsController {
     @Param("id", ParseUUIDPipe) id: string,
     @Res() res: Response,
   ) {
-    const key = await this.svc.getPhoto(a, id);
-    const ext = key.split(".").pop()!;
-    sendPrivateInline(
-      res,
-      key.replace(/\.\w+$/, ""),
-      `student-photo.${ext}`,
-      mimeOf(`photo.${ext}`),
-    );
+    const photo = await this.svc.getPhoto(a, id);
+    sendPrivateInlineBytes(res, photo.data, "student-photo", photo.mimeType);
   }
 
   @Patch(":id")

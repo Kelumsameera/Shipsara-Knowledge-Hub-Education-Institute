@@ -1,3 +1,7 @@
+import { existsSync, unlinkSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { AuthContext, PrismaService } from "../src/common/core";
 import type { AccessService } from "../src/common/access.service";
@@ -44,5 +48,69 @@ describe("student photo access", () => {
 
     await expect(service.getPhoto(auth, "outside-scope")).rejects.toThrow("FORBIDDEN");
     expect(findUniqueOrThrow).not.toHaveBeenCalled();
+  });
+
+  it("returns durable photo bytes only after checking student access", async () => {
+    const data = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+    const { service, assertStudent, findUniqueOrThrow } = setup({
+      photoKey: null,
+      photo: { data, mimeType: "image/png" },
+    });
+
+    await expect(service.getPhoto(auth, "student-id")).resolves.toEqual({
+      data,
+      mimeType: "image/png",
+    });
+    expect(assertStudent).toHaveBeenCalledWith(auth, "student-id", "view");
+    expect(findUniqueOrThrow).toHaveBeenCalledWith({
+      where: { id: "student-id" },
+      select: { photoKey: true, photo: { select: { data: true, mimeType: true } } },
+    });
+  });
+
+  it("persists an uploaded photo in the database and removes the temporary file", async () => {
+    const data = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const filePath = path.join(tmpdir(), `skh-photo-${randomUUID()}.png`);
+    writeFileSync(filePath, data);
+    const studentPhotoUpsert = vi.fn().mockResolvedValue({});
+    const studentUpdate = vi.fn().mockResolvedValue({});
+    const tx = {
+      $executeRaw: vi.fn(),
+      student: {
+        findUniqueOrThrow: vi.fn().mockResolvedValue({ photoKey: null }),
+        update: studentUpdate,
+      },
+      studentPhoto: { upsert: studentPhotoUpsert },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+    };
+    const db = {
+      $transaction: vi.fn((work: (transaction: typeof tx) => Promise<unknown>) => work(tx)),
+    } as unknown as PrismaService;
+    const access = {
+      assertStudent: vi.fn().mockResolvedValue({ id: "student-id", branchId: "branch-id" }),
+    } as unknown as AccessService;
+
+    try {
+      const result = await new StudentsService(db, access).updatePhoto(auth, "student-id", {
+        path: filePath,
+        mimetype: "image/png",
+        size: data.byteLength,
+        originalname: "student.png",
+      });
+
+      expect(result).toEqual({ hasPhoto: true });
+      expect(studentPhotoUpsert).toHaveBeenCalledWith({
+        where: { studentId: "student-id" },
+        create: { studentId: "student-id", data, mimeType: "image/png" },
+        update: { data, mimeType: "image/png" },
+      });
+      expect(studentUpdate).toHaveBeenCalledWith({
+        where: { id: "student-id" },
+        data: { photoKey: null },
+      });
+      expect(existsSync(filePath)).toBe(false);
+    } finally {
+      if (existsSync(filePath)) unlinkSync(filePath);
+    }
   });
 });
