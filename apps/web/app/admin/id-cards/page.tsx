@@ -10,7 +10,7 @@ import { DataTable } from '@/components/DataTable';
 import { Dialog, useToast } from '@/components/Ui';
 
 type Student = { id: string; studentNo: string | null; fullNameEn: string; fullNameSi: string | null; preferredName: string | null; branch: { id?: string; name: string; nameSi: string | null }; grade: { nameEn: string; nameSi: string | null } | null };
-type CardElement = { kind: string; x: number; y: number; w: number; h: number; text?: string; binding?: string; color?: string; background?: string; fontSize?: number; fontWeight?: number; borderWidth?: number; opacity?: number; rotation?: number; fontFamily?: string; textAlign?: 'left' | 'center' | 'right' };
+type CardElement = { kind: string; x: number; y: number; w: number; h: number; text?: string; binding?: string; assetId?: string; assetUrl?: string; objectFit?: 'cover' | 'contain'; color?: string; background?: string; fontSize?: number; fontWeight?: number; borderWidth?: number; opacity?: number; rotation?: number; fontFamily?: string; textAlign?: 'left' | 'center' | 'right' };
 type CardTemplate = { branchId: string | null; isDefault: boolean; status: string; widthMm: number; heightMm: number; definition: { elements: CardElement[]; backElements?: CardElement[]; background?: string } };
 
 function esc(v: unknown) { return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!)); }
@@ -50,6 +50,8 @@ function printTemplateElements(student: any, template: CardTemplate, locale: str
     const style = `left:${x}mm;top:${y}mm;width:${w}mm;height:${h}mm;color:${safeColor(e.color, '#211831')};background:${safeColor(e.background, 'transparent')};font-size:${safeNumber(e.fontSize, 10, 5, 120)}px;font-weight:${safeNumber(e.fontWeight, 500, 100, 900)};font-family:${fontFamily};text-align:${textAlign};border:${safeNumber(e.borderWidth, 0, 0, 12)}px solid ${safeColor(e.color, '#512DA8')};opacity:${safeNumber(e.opacity, 1, 0, 1)};transform:rotate(${safeNumber(e.rotation, 0, -360, 360)}deg)`;
     if (e.kind === 'qr') return `<img class="element" style="${style}" src="${student.qrImage}" alt="Secure student QR">`;
     if (e.kind === 'photo') return `<div class="element photo-element" style="${style};display:grid;place-items:center"><span>Student photo</span>${student.photoUrl ? `<img src="${esc(student.photoUrl)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.remove()">` : ''}</div>`;
+    if ((e.kind === 'image' || e.kind === 'logo') && e.assetUrl) return `<img class="element" style="${style};object-fit:${e.objectFit ?? 'contain'}" src="${esc(e.assetUrl)}" alt="${esc(e.text || 'Card artwork')}">`;
+    if (e.kind === 'logo') return `<div class="element" style="${style}">${esc(e.text || 'SIPSARA KNOWLEDGE HUB')}</div>`;
     const text = e.binding === 'student.attendanceQr' ? '' : fieldValue(e.binding, student, locale) || e.text || '';
     return `<div class="element" style="${style}">${esc(text).replace(/\n/g, '<br>')}</div>`;
   }).join('')}</article>`;
@@ -192,6 +194,8 @@ function CardPreview({ student, onClose, onEdit, canEdit, canUseTemplate }: { st
             };
             if (el.kind === 'qr') return <img key={index} src={qrImage} alt={t('ui.n.idCardsSecureQr')} style={{ ...style, objectFit: 'contain' }} />;
             if (el.kind === 'photo') return <div key={index} style={{ ...style, display: 'grid', placeItems: 'center' }}><span>{t('ui.n.studentPhoto')}</span>{card.photoUrl && <img src={card.photoUrl} alt="" onError={(e) => e.currentTarget.remove()} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />}</div>;
+            if ((el.kind === 'image' || el.kind === 'logo') && el.assetUrl) return <img key={index} src={el.assetUrl} alt={el.text || 'Card artwork'} style={{ ...style, objectFit: el.objectFit ?? 'contain' }} />;
+            if (el.kind === 'logo') return <div key={index} style={style}>{el.text || 'SIPSARA KNOWLEDGE HUB'}</div>;
             const text = fieldValue(el.binding, card, l) || el.text || '';
             return <div key={index} style={style}>{text}</div>;
           }) : side === 'front' ? <>
