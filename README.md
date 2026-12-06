@@ -122,6 +122,14 @@ pnpm start
 
 Use `pnpm android` or `pnpm ios` when the matching emulator and native toolchain are installed. The mobile app includes student/parent views, staff QR scanning, push-token registration, and an offline attendance queue.
 
+## Render API deployment
+
+The repository includes [`render.yaml`](render.yaml) for the production API service. In Render, choose **New > Blueprint**, connect this GitHub repository, and select the `main` branch. Render will use the Blueprint to build and health-check the NestJS API.
+
+Set the `DATABASE_URL`, `WEB_ORIGIN`, `API_PUBLIC_URL`, and `APP_ENCRYPTION_KEY` values in Render's environment settings. Add provider credentials only through Render's encrypted environment settings. Do not place secrets in `render.yaml` or commit them to Git.
+
+The API health endpoint is `/api/v1/health/live`. Run database migrations as a controlled release step before directing production traffic; do not run demo seeds in Render.
+
 ## Production deployment
 
 Use separate production credentials and environment variables for the web, API, worker, database, Redis, storage, and third-party providers. Configure HTTPS, secure CORS origins, encrypted private storage, strong application secrets, and a reachable `API_PUBLIC_URL`.

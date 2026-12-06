@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: sipsara-knowledge-hub-api
+    runtime: node
+    plan: starter
+    region: singapore
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm --filter @skh/database generate && pnpm --filter @skh/api build
+    startCommand: pnpm --filter @skh/api start
+    healthCheckPath: /api/v1/health/live
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: DATABASE_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: API_PUBLIC_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: APP_ENCRYPTION_KEY
+        sync: false
+      - key: QR_SIGNING_SECRET
+        generateValue: true
