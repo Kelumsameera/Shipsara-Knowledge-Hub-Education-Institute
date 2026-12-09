@@ -72,6 +72,22 @@ export async function runStorageTest(store: ObjectStore, webOrigin: string | und
     const b = Buffer.from(await r.arrayBuffer());
     if (r.status !== 206 || !b.equals(body.subarray(10, 20))) throw new Error(`HTTP_${r.status}`);
   }, 'SIGNED_URL_FAILED');
+  // The provider must reject altered and expired presigned links; otherwise a leaked link would be permanent.
+  await step('signature', async () => {
+    const u = new URL(await store.signGet(key, { expiresSec: 60 }));
+    const sig = u.searchParams.get('X-Amz-Signature') ?? '';
+    u.searchParams.set('X-Amz-Signature', (sig[0] === '0' ? '1' : '0') + sig.slice(1));
+    const r = await fetch(u, { signal: AbortSignal.timeout(15_000) });
+    if (r.ok) throw new Error('TAMPERED_URL_ACCEPTED');
+    return `HTTP ${r.status}`;
+  }, 'SIGNATURE_NOT_ENFORCED');
+  await step('expiry', async () => {
+    const u = await store.signGet(key, { expiresSec: 1 });
+    await new Promise((res) => setTimeout(res, 2500));
+    const r = await fetch(u, { signal: AbortSignal.timeout(15_000) });
+    if (r.ok) throw new Error('EXPIRED_URL_ACCEPTED');
+    return `HTTP ${r.status}`;
+  }, 'EXPIRY_NOT_ENFORCED');
   await step('private', async () => {
     const r = await fetch(store.publicUrl(key), { signal: AbortSignal.timeout(15_000) }).catch(() => null);
     if (r && r.ok) throw new Error('PUBLIC_READ_ALLOWED');

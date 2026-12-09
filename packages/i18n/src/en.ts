@@ -1191,7 +1191,7 @@ export const en = {
     recordingCloud: "Cloud recording",
     testBtn: "Test connection",
     test: {
-      WRITE_FAILED: "Could not write to the bucket", READ_FAILED: "Could not read back from the bucket", RANGE_FAILED: "Partial reads (needed for video seeking) failed", SIGNED_URL_FAILED: "Signed links (needed for playback) failed", BUCKET_PUBLIC: "The bucket allows public reading. Make it private first.", SIGNATURE_NOT_ENFORCED: "The storage accepted a tampered link", MULTIPART_FAILED: "Large-file upload test failed", CORS_MISSING: "Browser uploads are blocked: add the CORS rule for this website to the bucket", CLEANUP_FAILED: "Test passed but its test file could not be removed",
+      WRITE_FAILED: "Could not write to the bucket", READ_FAILED: "Could not read back from the bucket", RANGE_FAILED: "Partial reads (needed for video seeking) failed", SIGNED_URL_FAILED: "Signed links (needed for playback) failed", BUCKET_PUBLIC: "The bucket allows public reading. Make it private first.", EXPIRY_NOT_ENFORCED: "The storage accepted an expired link", SIGNATURE_NOT_ENFORCED: "The storage accepted a tampered link", MULTIPART_FAILED: "Large-file upload test failed", CORS_MISSING: "Browser uploads are blocked: add the CORS rule for this website to the bucket", CLEANUP_FAILED: "Test passed but its test file could not be removed",
       CONNECTED: "Connection test passed",
       REJECTED: "The provider rejected these credentials",
       UNREACHABLE: "Could not reach the provider",
