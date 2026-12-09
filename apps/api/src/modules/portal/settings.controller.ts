@@ -289,7 +289,7 @@ export class SettingsController {
               .createTransport({
                 host: i.config.host,
                 port: Number(i.config.port ?? 587),
-                secure: String(i.config.secure) === "true",
+                secure: /^(true|yes|1)$/i.test(String(i.config.secure ?? "").trim()) || Number(i.config.port) === 465,
                 auth: i.config.user
                   ? { user: i.config.user, pass: i.secrets.pass }
                   : undefined,
