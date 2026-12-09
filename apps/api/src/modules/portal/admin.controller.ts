@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { sendCriticalSoon } from '../../common/dispatch';
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import type { Prisma } from '@skh/database';
@@ -68,14 +69,16 @@ export class AccessAdminController {
     const clash = await this.db.user.findFirst({ where: { OR: [b.email ? { email: b.email } : {}, b.phone ? { phone: b.phone } : {}].filter((x) => Object.keys(x).length) } });
     if (clash) throw Errors.conflict('CONTACT_IN_USE');
     const token = randomToken();
-    return { data: await this.db.$transaction(async (tx) => {
+    const invited = await this.db.$transaction(async (tx) => {
       const user = await tx.user.create({ data: { displayName: b.displayName, email: b.email ?? null, phone: b.phone ?? null, status: 'INVITED', locale: 'si', roles: { create: { roleId: roleRow.id, branchId: b.branchId ?? null } } }, select: { id: true, displayName: true, status: true } });
       await tx.staff.create({ data: { userId: user.id, fullName: b.displayName, position: b.position, branchId: b.branchId ?? null } });
       await tx.verificationToken.create({ data: { userId: user.id, purpose: 'INVITATION', tokenHash: sha256(token), target: b.phone ?? b.email, expiresAt: new Date(Date.now() + 7 * 86_400_000) } });
       await emit(tx, 'user.invited', { userId: user.id, token });
       await audit(tx, a, 'user.invited', 'User', user.id, { roleKey: b.roleKey, branchId: b.branchId, email: b.email, phone: b.phone }, b.branchId ?? undefined);
       return user;
-    }) };
+    });
+    sendCriticalSoon(this.db, invited.id);
+    return { data: invited };
   }
 
   @Post('users/:id/status') @HttpCode(204) @RequirePermissions('users.manage')

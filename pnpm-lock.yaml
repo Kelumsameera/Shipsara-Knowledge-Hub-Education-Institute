@@ -60,6 +60,9 @@ importers:
       '@skh/validation':
         specifier: workspace:*
         version: link:../../packages/validation
+      '@skh/worker':
+        specifier: workspace:*
+        version: link:../worker
       '@types/pdfkit':
         specifier: ^0.17.7
         version: 0.17.7
@@ -170,6 +173,9 @@ importers:
       '@neon/auth':
         specifier: ^0.8.2
         version: 0.8.2(@prisma/client@6.19.3(prisma@6.19.3(typescript@5.9.3))(typescript@5.9.3))(kysely@0.29.9)(mongodb@7.10.0)(nanostores@1.5.5)(next@15.5.29(@babel/core@7.29.17(supports-color@8.1.1))(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(prisma@6.19.3(typescript@5.9.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@3.2.7(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.27.0)(supports-color@8.1.1)(terser@5.51.4))
+      '@skh/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@skh/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
@@ -182,6 +188,9 @@ importers:
       next:
         specifier: ^15.5.29
         version: 15.5.29(@babel/core@7.29.17(supports-color@8.1.1))(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      nodemailer:
+        specifier: ^10.6.3
+        version: 10.6.3
       qrcode:
         specifier: ^1.5.4
         version: 1.5.4
@@ -198,6 +207,9 @@ importers:
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
+      '@types/nodemailer':
+        specifier: ^8.0.2
+        version: 8.0.2
       '@types/qrcode':
         specifier: ^1.5.6
         version: 1.5.6
@@ -247,6 +259,9 @@ importers:
 
   packages/config:
     devDependencies:
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
       typescript:
         specifier: ^5.8.0
         version: 5.9.3

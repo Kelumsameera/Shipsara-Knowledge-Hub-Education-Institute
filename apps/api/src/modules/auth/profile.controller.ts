@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { sendCriticalSoon } from '../../common/dispatch';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -101,6 +102,7 @@ export class ProfileController {
       await emit(tx, 'auth.contact_verify', { userId: a.userId, tokenId: t.id, kind: b.kind, value, code });
       await audit(tx, a, 'profile.contact_change_requested', 'User', a.userId, { kind: b.kind });
     });
+    sendCriticalSoon(this.db, a.userId);
     return { data: { kind: b.kind, target: value, expiresInMinutes: CODE_MINUTES } };
   }
 

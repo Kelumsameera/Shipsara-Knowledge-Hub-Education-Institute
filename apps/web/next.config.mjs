@@ -1,7 +1,7 @@
 const API = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
 /** @type {import('next').NextConfig} */
 export default {
-  transpilePackages: ['@skh/i18n', '@skh/validation'],
+  transpilePackages: ['@skh/i18n', '@skh/validation', '@skh/config'],
   // Same-origin API: browser calls /api/v1/*, so HttpOnly auth cookies work without CORS.
   async rewrites() { return [{ source: '/api/v1/:path*', destination: `${API}/api/v1/:path*` }]; },
   async headers() {
