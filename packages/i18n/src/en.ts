@@ -172,6 +172,7 @@ export const en = {
     noQrInImage: "No QR code was found in that photo. Try a clearer, closer photo.",
     scanCheckedIn: "Checked in",
     scanCheckedOut: "Checked out",
+    closeMenu: "Close menu",
     chatWhatsapp: "Chat on WhatsApp",
     cAddress: "Address",
     cPhone: "Phone",
