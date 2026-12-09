@@ -1577,6 +1577,10 @@ export function PortalShell({
               <kbd>Ctrl K</kbd>
             </button>
             <BranchSelector me={me} />
+            <Link href="/" className="icon-btn site-home-btn" aria-label={t("ui.viewWebsite")} title={t("ui.viewWebsite")}>
+              <Home size={18} aria-hidden />
+              <span className="site-home-label">{t("ui.viewWebsite")}</span>
+            </Link>
             <LanguageSwitcher />
             <ThemeToggle />
             <NotificationPopover />

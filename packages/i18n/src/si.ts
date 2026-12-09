@@ -1501,6 +1501,7 @@ export const si: DeepString<typeof en> = {
     collapse: "මෙනුව හකුළන්න",
     expand: "මෙනුව විහිදන්න",
     openMenu: "මෙනුව විවෘත කරන්න",
+    viewWebsite: "වෙබ් අඩවිය බලන්න",
     closeMenu: "මෙනුව වසන්න",
     search: "සොයන්න",
     searchPlaceholder: "සිසුන්, පන්ති, පිටු සොයන්න…",

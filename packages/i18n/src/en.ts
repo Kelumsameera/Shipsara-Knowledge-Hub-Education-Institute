@@ -1527,6 +1527,7 @@ export const en = {
     collapse: "Collapse menu",
     expand: "Expand menu",
     openMenu: "Open menu",
+    viewWebsite: "View website",
     closeMenu: "Close menu",
     search: "Search",
     searchPlaceholder: "Search students, classes, pages…",
