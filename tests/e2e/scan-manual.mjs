@@ -49,7 +49,7 @@ check('second manual check-in is a duplicate', dup.status === 200 && dup.body.da
 check('parent cannot mark manually', (await call('POST', '/attendance/scan', parent, { sessionId, studentNo, direction: 'IN', idempotencyKey: uuid(), deviceTime: new Date() })).status === 403);
 const out = await call('POST', '/attendance/scan', scanner, { sessionId, studentNo, direction: 'OUT', idempotencyKey: uuid(), deviceTime: new Date() });
 // Within MIN_STAY (2 min) a check-out is treated as an accidental double scan, by design.
-check('immediate manual check-out is held back as a double scan', out.status === 200 && out.body.data.status === 'DUPLICATE' && out.body.data.attendanceStatus === 'CHECKED_IN', out.raw);
+check('immediate manual check-out is held back with a minimum-stay warning (not a duplicate)', out.status === 200 && out.body.data.status === 'TOO_SOON' && out.body.data.attendanceStatus === 'CHECKED_IN' && !!out.body.data.checkOutAllowedAt, out.raw);
 const roster = (await call('GET', `/attendance/sessions/${sessionId}/roster`, admin)).body.data;
 check('roster shows the manual check-in', roster.find((r) => r.id === sid)?.attendance?.status === 'CHECKED_IN', JSON.stringify(roster));
 check('mark absent needs a reason', (await call('POST', `/attendance/sessions/${sessionId}/correct`, admin, { studentId: sid, status: 'ABSENT', reason: '' })).status === 400);
