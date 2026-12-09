@@ -727,3 +727,10 @@ a.kpi:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)
 .health-dl > div { display: flex; justify-content: space-between; gap: .75rem; flex-wrap: wrap; border-bottom: 1px solid var(--line, rgba(0,0,0,.08)); padding-bottom: .3rem; }
 .health-dl dt { color: var(--muted, #667); }
 .health-dl dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; text-align: end; }
+
+/* Key/value lists (profile, records): stack label over value on phones so long emails never wrap one letter per line. */
+.kv dd { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) {
+  .kv { grid-template-columns: minmax(0, 1fr) !important; row-gap: .15rem; }
+  .kv dt { margin-top: .6rem; }
+}

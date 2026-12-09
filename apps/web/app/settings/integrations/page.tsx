@@ -198,7 +198,7 @@ function Integration({ x, onSaved }: { x: any; onSaved: (v: any) => void }) {
           {t("st.sandboxLabel")}
         </label>
         <div className="row">
-          <button className="btn btn-primary btn-sm" disabled={busy}>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
             {t("actions.save")}
           </button>
           <button

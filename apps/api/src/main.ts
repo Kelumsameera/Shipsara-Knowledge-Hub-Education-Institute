@@ -22,5 +22,12 @@ async function bootstrap() {
   }
   app.enableShutdownHooks();
   await app.listen(env.PORT, '0.0.0.0');
+  // No separate paid worker is required: unless disabled, the API runs the worker loops itself whenever no
+  // dedicated worker is heart-beating (see startEmbeddedWorker). Tests disable it with EMBEDDED_WORKER=false.
+  if (process.env.EMBEDDED_WORKER !== 'false' && env.NODE_ENV !== 'test') {
+    const { startEmbeddedWorker } = await import('@skh/worker/dist/main');
+    const w = startEmbeddedWorker();
+    app.getHttpServer().once('close', () => void w.stop());
+  }
 }
 bootstrap();

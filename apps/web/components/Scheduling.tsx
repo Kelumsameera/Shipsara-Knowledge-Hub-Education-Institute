@@ -99,8 +99,8 @@ export function NewClassDialog({ onClose, onDone }: { onClose: () => void; onDon
 
   return <Dialog open wide onClose={onClose} title={t('sch.newClass')} footer={<>
     <button type="button" className="btn btn-ghost" onClick={onClose}>{t('actions.cancel')}</button>
-    <button form="new-class" className="btn btn-ghost" value="create" disabled={busy}>{t('sch.createClass')}</button>
-    <button form="new-class" className="btn btn-primary" value="generate" disabled={busy || !slots.length}><CalendarPlus size={16} aria-hidden />{t('sch.createAndGenerate')}</button>
+    <button type="submit" form="new-class" className="btn btn-ghost" value="create" disabled={busy}>{t('sch.createClass')}</button>
+    <button type="submit" form="new-class" className="btn btn-primary" value="generate" disabled={busy || !slots.length}><CalendarPlus size={16} aria-hidden />{t('sch.createAndGenerate')}</button>
   </>}>
     <form id="new-class" onSubmit={submit}>
       {err && <div className="alert alert-bad" role="alert">{err}</div>}
@@ -164,7 +164,7 @@ function SlotForm({ cls, slot, rooms, onDone, onCancel }: { cls: any; slot?: any
       : <label className="check"><input type="checkbox" name="generate" defaultChecked /> {t('sch.autoGenerate')}</label>}
     <div className="row" style={{ gap: '.5rem', marginTop: '.75rem' }}>
       <button type="button" className="btn btn-ghost" onClick={onCancel}>{t('actions.cancel')}</button>
-      <button className="btn btn-primary" disabled={busy}>{t('sch.saveSlot')}</button>
+      <button type="submit" className="btn btn-primary" disabled={busy}>{t('sch.saveSlot')}</button>
     </div>
   </form>;
 }
@@ -193,7 +193,7 @@ function EndSlotForm({ slot, pause = false, onDone, onCancel }: { slot: any; pau
     {(pause || future === 'cancel') && <Textarea name="reason" label={t(pause ? 'sch.pauseReason' : 'sch.reason')} required minLength={3} maxLength={300} />}
     <div className="row" style={{ gap: '.5rem', marginTop: '.75rem' }}>
       <button type="button" className="btn btn-ghost" onClick={onCancel}>{t('actions.cancel')}</button>
-      <button className={`btn ${pause ? 'btn-primary' : 'btn-danger'}`} disabled={busy}>{t(pause ? 'sch.pause' : 'sch.endSlot')}</button>
+      <button type="submit" className={`btn ${pause ? 'btn-primary' : 'btn-danger'}`} disabled={busy}>{t(pause ? 'sch.pause' : 'sch.endSlot')}</button>
     </div>
   </form>;
 }
@@ -222,7 +222,7 @@ function GenerateForm({ cls, onDone }: { cls: any; onDone: () => void }) {
       <Input name="to" type="date" label={t('sch.to')} required defaultValue={addDays(today(), 27)} />
       <Select name="scheduleId" label={t('sch.slots')} options={[['', t('sch.allSlots')], ...active.map((s: any) => [s.id, `${day(s.dayOfWeek, l)} ${time12(s.startTime, l)}–${time12(s.endTime, l)}`] as [string, string])]} />
     </div>
-    <button className="btn btn-primary" disabled={busy || !active.length}>{t('sch.generate')}</button>
+    <button type="submit" className="btn btn-primary" disabled={busy || !active.length}>{t('sch.generate')}</button>
   </form>;
 }
 
@@ -260,7 +260,7 @@ export function ExtraSessionForm({ cls, classes, onDone, onCancel }: { cls?: any
     <label className="check"><input type="checkbox" name="notify" defaultChecked /> {t('sch.notify')}</label>
     <div className="row" style={{ gap: '.5rem', marginTop: '.75rem' }}>
       {onCancel && <button type="button" className="btn btn-ghost" onClick={onCancel}>{t('actions.cancel')}</button>}
-      <button className="btn btn-primary" disabled={busy}>{t('sch.addSession')}</button>
+      <button type="submit" className="btn btn-primary" disabled={busy}>{t('sch.addSession')}</button>
     </div>
   </form>;
 }

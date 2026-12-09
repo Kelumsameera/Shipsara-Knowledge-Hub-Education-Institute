@@ -67,11 +67,11 @@ export default async function CoursesPage() {
                     </div>
                   )}
                   {(course.certificatesApplicable || course.assignmentsAvailable || course.examinationsAvailable || course.recordedLessonsAvailable) && (
-                    <div className="course-card-features" aria-label={si ? 'à¶´à·„à·ƒà·”à¶šà¶¸à·Š' : 'Course features'}>
-                      {course.certificatesApplicable && <span>{si ? 'Certificate' : 'Certificate'}</span>}
-                      {course.assignmentsAvailable && <span>{si ? 'Assignments' : 'Assignments'}</span>}
-                      {course.examinationsAvailable && <span>{si ? 'Exams' : 'Exams'}</span>}
-                      {course.recordedLessonsAvailable && <span>{si ? 'Recorded' : 'Recorded'}</span>}
+                    <div className="course-card-features" aria-label={si ? 'පහසුකම්' : 'Course features'}>
+                      {course.certificatesApplicable && <span>{si ? 'සහතිකය' : 'Certificate'}</span>}
+                      {course.assignmentsAvailable && <span>{si ? 'පැවරුම්' : 'Assignments'}</span>}
+                      {course.examinationsAvailable && <span>{si ? 'විභාග' : 'Exams'}</span>}
+                      {course.recordedLessonsAvailable && <span>{si ? 'පටිගත පාඩම්' : 'Recorded'}</span>}
                     </div>
                   )}
                   {course.association && <p className="muted" style={{ fontSize: '.85rem' }}>{si ? 'ක්‍රමලේඛ සම්බන්ධතාව:' : 'Program association:'} {course.association}</p>}

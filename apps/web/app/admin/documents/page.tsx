@@ -162,7 +162,7 @@ function CreateTemplate({ onClose, onCreated, defaultType }: { onClose: () => vo
     }
   }
   return (
-    <Dialog open onClose={onClose} title="Create document template" footer={<><button className="btn btn-ghost" onClick={onClose}>Cancel</button><button form="document-template" className="btn btn-primary" disabled={busy}>{busy ? "Creating…" : "Create"}</button></>}>
+    <Dialog open onClose={onClose} title="Create document template" footer={<><button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button><button type="submit" form="document-template" className="btn btn-primary" disabled={busy}>{busy ? "Creating…" : "Create"}</button></>}>
       {err && <div className="alert alert-bad">{err}</div>}
       <form id="document-template" onSubmit={submit}>
         <Input name="name" label="Template name" required minLength={2} />

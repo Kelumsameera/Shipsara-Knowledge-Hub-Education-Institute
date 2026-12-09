@@ -130,7 +130,7 @@ function Board({ studentId }: { studentId?: string }) {
             minLength={1}
             maxLength={5000}
           />
-          <button className="btn btn-primary" disabled={busy}>
+          <button type="submit" className="btn btn-primary" disabled={busy}>
             {busy ? t("web.loading") : t("sp.create")}
           </button>
         </form>
@@ -249,7 +249,7 @@ function Board({ studentId }: { studentId?: string }) {
                     accept="application/pdf,image/png,image/jpeg,image/webp,.docx"
                   />
                 </label>
-                <button className="btn btn-primary" disabled={replyBusy}>
+                <button type="submit" className="btn btn-primary" disabled={replyBusy}>
                   <Send size={15} aria-hidden />
                   {t("sp.send")}
                 </button>
