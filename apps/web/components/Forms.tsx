@@ -78,7 +78,7 @@ export function AuthShell({ title, subtitle, children, wide }: { title: string; 
         .reg-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:1rem}
         .reg-steps{flex-wrap:nowrap;gap:.4rem;overflow-x:auto}
         .reg-steps .chip{white-space:nowrap;font-size:.8rem;flex:none}
-        @media (max-width:520px){.reg-steps{flex-wrap:wrap;overflow:visible}.reg-steps .chip{flex:1 1 calc(50% - .4rem);justify-content:center}}
+        @media (max-width:520px){.reg-steps{flex-wrap:wrap;overflow:visible}.reg-steps .chip{flex:1 1 calc(50% - .4rem);min-width:0;justify-content:center;text-align:center;white-space:normal;line-height:1.25;padding:.3rem .5rem}}
         .auth-shell.auth-wide{padding-left:40vw}
         @media (max-width:860px){.reg-grid{grid-template-columns:1fr}
           .auth-shell,.auth-shell.auth-wide{display:block;padding:calc(56vw - 30px) .75rem 1.25rem;background:url('/brand/login-hero.png') center top/100% auto no-repeat scroll,linear-gradient(#efe6fb,#f7f2ff)}
