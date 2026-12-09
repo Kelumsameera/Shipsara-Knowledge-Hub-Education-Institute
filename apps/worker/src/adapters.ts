@@ -1,3 +1,4 @@
+import { resolveContact } from '@skh/config';
 import { randomUUID } from 'node:crypto';
 import { createDecipheriv } from 'node:crypto';
 import type { PrismaClient } from '@skh/database';
@@ -18,7 +19,7 @@ export interface Adapter { send(target: string, subject: string | null, body: st
 
 /** GSM-7 messages: 160 chars / 153 per part. Unicode (Sinhala): 70 / 67 per part. */
 export function smsSegments(text: string): number {
-  const unicode = /[^\x00-\x7F]/.test(text);
+  const unicode = /[\u0080-￿]/.test(text);
   const [single, multi] = unicode ? [70, 67] : [160, 153];
   const len = [...text].length;
   return len <= single ? 1 : Math.ceil(len / multi);
@@ -43,7 +44,7 @@ class NotifyLkAdapter implements Adapter {
   async send(target: string, _s: string | null, body: string): Promise<SendResult> {
     const to = target.replace(/^\+/, '');
     const qs = new URLSearchParams({ user_id: this.userId, api_key: this.apiKey, sender_id: this.senderId, to, message: body });
-    if (/[^\x00-\x7F]/.test(body)) qs.set('type', 'unicode');
+    if (/[\u0080-￿]/.test(body)) qs.set('type', 'unicode');
     const r = await fetch(`https://app.notify.lk/api/v1/send?${qs}`, { method: 'GET', signal: AbortSignal.timeout(15_000) });
     const json = (await r.json().catch(() => ({}))) as { status?: string; data?: unknown; message?: string };
     if (r.status >= 400 && r.status < 500) throw new PermanentError(`notify.lk ${r.status}: ${json.message ?? ''}`);
@@ -157,9 +158,8 @@ export async function loadAdapters(db: PrismaClient): Promise<Record<'EMAIL' | '
   const base = buildAdapters();
   try {
     const row = await db.systemSetting.findUnique({ where: { key: 'institute.contact' } });
-    const v = (row?.value ?? {}) as Record<string, unknown>;
-    const str = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim() : undefined);
-    footer = { address: str(v.address), phone: str(v.phone), email: str(v.email) };
+    const c = resolveContact(row?.value);
+    footer = { address: c.address, phone: c.phone, email: c.email };
   } catch { /* keep previous footer */ }
   try {
     const rows = await db.integrationConfig.findMany({ where: { kind: { in: ['SMS', 'SMTP', 'EMAIL_RELAY'] }, isEnabled: true, secretsEnc: { not: null } } });

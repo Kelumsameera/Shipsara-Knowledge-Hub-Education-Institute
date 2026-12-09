@@ -8,7 +8,8 @@
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "admin:create": "ts-node src/cli/create-admin.ts"
+    "admin:create": "ts-node src/cli/create-admin.ts",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@nestjs/common": "^11.2.12",

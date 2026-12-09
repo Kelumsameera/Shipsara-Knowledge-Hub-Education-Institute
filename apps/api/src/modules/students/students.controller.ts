@@ -32,9 +32,7 @@ import {
 } from "../../common/core";
 import {
   Upload,
-  mimeOf,
   privateUpload,
-  sendPrivateInline,
   sendPrivateInlineBytes,
 } from "../../common/files";
 import { StudentsService } from "./students.service";

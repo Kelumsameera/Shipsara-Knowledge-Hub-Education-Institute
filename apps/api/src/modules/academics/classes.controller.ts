@@ -24,6 +24,7 @@ const range = z.object({ from: z.coerce.date(), to: z.coerce.date(), classId: z.
 const teacherSchema = z.object({
   fullName: z.string().trim().min(2).max(120), fullNameSi: z.string().max(120).optional().nullable(), email: z.string().email().optional().nullable(), phone: lkPhone.optional().nullable(),
   bio: z.string().max(3000).optional().nullable(), bioSi: z.string().max(3000).optional().nullable(), qualifications: z.string().max(2000).optional().nullable(),
+  subjects: z.string().max(300).optional().nullable(), subjectsSi: z.string().max(300).optional().nullable(),
   isPublic: z.boolean().optional(), paymentModel: z.enum(['FIXED_SALARY', 'PER_CLASS', 'PER_STUDENT', 'COMMISSION', 'REVENUE_SHARE']).optional(), paymentRate: z.number().int().min(0).optional().nullable(),
   branchId: z.string().uuid().optional().nullable(),
 });

@@ -12,8 +12,9 @@
     "migrate:deploy": "prisma migrate deploy",
     "seed": "ts-node prisma/seed.ts",
     "seed:demo": "ts-node prisma/seed.ts --demo",
-    "validate": "prisma validate"
-    ,"mongo:indexes": "ts-node -e \"import { mongoDb, ensureMongoIndexes } from './src'; const db = await mongoDb(); await ensureMongoIndexes(db); console.log('MongoDB indexes ready');\""
+    "validate": "prisma validate",
+    "mongo:indexes": "ts-node -e \"import { mongoDb, ensureMongoIndexes } from './src'; const db = await mongoDb(); await ensureMongoIndexes(db); console.log('MongoDB indexes ready');\"",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@prisma/client": "^6.8.0",

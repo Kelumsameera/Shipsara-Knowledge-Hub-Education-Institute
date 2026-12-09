@@ -369,6 +369,8 @@ model Teacher {
   bioSi         String?
   photoKey      String?
   qualifications String? // entered by institute, never invented
+  subjects      String? // subjects taught, as entered by the institute
+  subjectsSi    String?
   isPublic      Boolean        @default(false)
   paymentModel  TeacherPaymentModel @default(PER_CLASS)
   paymentRate   Int? // minor units or basis points depending on model

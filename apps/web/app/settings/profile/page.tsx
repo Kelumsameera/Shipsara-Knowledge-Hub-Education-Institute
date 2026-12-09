@@ -68,7 +68,6 @@ function Profile() {
           <h2 id="pf-h" className="sr-only">{t('ui.s.profile')}</h2>
           <div className="row" style={{ gap: '1rem', marginBottom: '1rem', alignItems: 'center' }}>
             {p.hasPhoto
-              // eslint-disable-next-line @next/next/no-img-element
               ? <img src={`/api/v1/auth/profile/photo?v=${k}`} alt="" width={72} height={72} style={{ borderRadius: '50%', objectFit: 'cover' }} />
               : <span className="avatar" style={{ width: 72, height: 72, fontSize: '1.4rem' }} aria-hidden>{p.displayName.split(/\s+/).slice(0, 2).map((w: string) => w[0]).join('').toUpperCase()}</span>}
             <div style={{ flex: 1, minWidth: 0 }}><b style={{ fontSize: '1.15rem' }}>{p.displayName}</b>{me && <div className="muted" style={{ fontSize: '.85rem' }}>{role(me.activeRole)}</div>}

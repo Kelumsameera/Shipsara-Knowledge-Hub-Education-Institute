@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { t } from '@skh/i18n';
 import { getLocale, publicGet } from '@/lib/server';
 import { SiteHeader, SiteFooter } from '@/components/SiteChrome';
 

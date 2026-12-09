@@ -35,7 +35,6 @@ import {
   DOC_TYPES,
   mimeOf,
   privateUpload,
-  sendPrivate,
 } from "../../common/files";
 
 const MAX_ATTACHMENT = Number(

@@ -5,7 +5,7 @@ import { t } from '@skh/i18n';
 import { getLocale, publicGet } from '@/lib/server';
 import { SiteHeader, SiteFooter } from '@/components/SiteChrome';
 
-interface Teacher { id: string; fullName: string; fullNameSi: string | null; bio: string | null; bioSi: string | null; qualifications: string | null; classTeachers: { class: { nameEn: string; nameSi: string | null } }[] }
+interface Teacher { id: string; fullName: string; fullNameSi: string | null; bio: string | null; bioSi: string | null; qualifications: string | null; subjects?: string | null; subjectsSi?: string | null; photoKey?: string | null; classTeachers: { class: { nameEn: string; nameSi: string | null } }[] }
 
 export async function generateMetadata(): Promise<Metadata> {
   const si = (await getLocale()) === 'si';
@@ -32,9 +32,12 @@ export default async function TeachersPage() {
               const name = si ? tr.fullNameSi || tr.fullName : tr.fullName; const bio = si ? tr.bioSi || tr.bio : tr.bio;
               return (
                 <article key={tr.id} className="panel teacher-card">
-                  <div className="teacher-avatar" aria-hidden>{initials(tr.fullName)}</div>
+                  {tr.photoKey
+                    ? <img className="teacher-avatar teacher-photo" src={`/api/v1/public/teachers/${tr.id}/photo?k=${encodeURIComponent(tr.photoKey)}`} alt={name} width={96} height={96} loading="lazy" />
+                    : <div className="teacher-avatar" aria-hidden>{initials(tr.fullName)}</div>}
                   <h2>{name}</h2>
                   {tr.qualifications && <p className="teacher-qual"><GraduationCap size={16} aria-hidden />{tr.qualifications}</p>}
+                  {(si ? tr.subjectsSi || tr.subjects : tr.subjects) && <p className="teacher-subjects">{si ? tr.subjectsSi || tr.subjects : tr.subjects}</p>}
                   {bio && <p>{bio}</p>}
                   {tr.classTeachers.length > 0 && <ul className="teacher-classes">{tr.classTeachers.map((c, i) => <li key={i}>{si ? c.class.nameSi || c.class.nameEn : c.class.nameEn}</li>)}</ul>}
                 </article>

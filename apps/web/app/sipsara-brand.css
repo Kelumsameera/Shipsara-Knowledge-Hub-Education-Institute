@@ -874,3 +874,6 @@
 [data-theme='dark'] .cms-note { background: rgba(255,193,7,.1); }
 [data-theme='dark'] .teacher-classes li { background: rgba(201,182,255,.14); color: #E4D9FF; }
 .cms-pending > .btn, .cms-pending > .row { justify-self: start; }
+.teacher-photo { object-fit: cover; padding: 0; width: 96px; height: 96px; }
+.teacher-subjects { margin: 0; font-weight: 600; color: #512DA8; }
+[data-theme='dark'] .teacher-subjects { color: #C9B6FF; }

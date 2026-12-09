@@ -55,7 +55,7 @@ function Questions({ e, reload }: { e: any; reload: () => void }) {
   );
 }
 
-function Marking({ e, reload }: { e: any; reload: () => void }) {
+function Marking({ e }: { e: any; reload: () => void }) {
   const t = useT(); const toast = useToast();
   const { data, loading, error, reload: r2 } = useLoad<any[]>(`/exams/${e.id}/marking`);
   const [vals, setVals] = useState<Record<string, { m: string; f: string }>>({});

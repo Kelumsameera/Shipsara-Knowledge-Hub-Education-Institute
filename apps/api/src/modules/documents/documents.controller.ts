@@ -3,7 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { readFileSync } from 'node:fs';
 import PDFDocument from 'pdfkit';
-import { cardElementText, hiddenCardFields, resolveCardField } from '@skh/config';
+import { cardElementText, hiddenCardFields } from '@skh/config';
 import { CARD_STUDENT_SELECT, loadInstituteContact, toCardData } from '../../common/cardData';
 import QRCode from 'qrcode';
 import { ApiTags } from '@nestjs/swagger';
@@ -130,7 +130,6 @@ export class DocumentsController {
     doc.pipe(res);
     const cardData = toCardData(student, await loadInstituteContact(this.db));
     const hidden = hiddenCardFields(definition);
-    const value = (binding: string | undefined) => resolveCardField(binding, cardData, 'en', hidden) ?? '';
     const colour = (v: unknown, fallback: string) => typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v) ? v : fallback;
     for (const page of pages) {
       doc.addPage({ size: [width, height], margin: 0 });

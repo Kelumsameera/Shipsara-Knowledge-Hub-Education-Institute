@@ -8,14 +8,16 @@ import { Dialog, Input, Select, useConfirm, useToast } from './Ui';
 import { useMe, can } from './Portal';
 
 export type Field = {
-  name: string; label: string; type?: 'text' | 'number' | 'date' | 'select' | 'checkbox' | 'email' | 'tel' | 'list';
+  name: string; label: string; type?: 'text' | 'number' | 'date' | 'select' | 'checkbox' | 'email' | 'tel' | 'list' | 'textarea';
   options?: [string, string][]; required?: boolean; hint?: string; editable?: boolean;
 };
 
 /** Generic list + create/edit dialog + delete for simple records. The API validates and authorises. */
-export function Crud({ id, path, columns, fields, managePerm, filters, title, toRow, client = true, canDelete = true, canEdit = true, writePath }: {
+export function Crud({ id, path, columns, fields, managePerm, filters, title, toRow, client = true, canDelete = true, canEdit = true, writePath, extra }: {
   id: string; path: string; columns: Column<any>[]; fields: Field[]; managePerm: string; filters?: Filter[]; title: string;
   toRow?: (r: any) => Record<string, any>; client?: boolean; canDelete?: boolean; canEdit?: boolean; writePath?: string;
+  /** Extra editor content for an existing row (e.g. a photo uploader); onChange reloads the list. */
+  extra?: (row: any, onChange: () => void) => React.ReactNode;
 }) {
   const t = useT(); const me = useMe(); const toast = useToast(); const { ask, node } = useConfirm();
   const [edit, setEdit] = useState<any | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [k, setK] = useState(0);
@@ -65,9 +67,11 @@ export function Crud({ id, path, columns, fields, managePerm, filters, title, to
           const disabled = !!edit.id && f.editable === false;
           if (f.type === 'select') return <Select key={f.name} name={f.name} label={f.label} required={f.required} disabled={disabled} defaultValue={v(f)} options={[['', '—'], ...(f.options ?? [])]} hint={f.hint} />;
           if (f.type === 'checkbox') return <label key={f.name} className="opt-row" style={{ gap: '.5rem', justifyContent: 'flex-start' }}><input type="checkbox" name={f.name} defaultChecked={!!edit[f.name]} disabled={disabled} style={{ width: 'auto', minHeight: 0 }} />{f.label}</label>;
+          if (f.type === 'textarea') return <div key={f.name} className="field" style={{ gridColumn: '1 / -1' }}><label htmlFor={`${id}-${f.name}`}>{f.label}</label><textarea id={`${id}-${f.name}`} name={f.name} rows={4} defaultValue={v(f)} disabled={disabled} />{f.hint && <small className="muted">{f.hint}</small>}</div>;
           return <Input key={f.name} name={f.name} label={f.label} required={f.required} disabled={disabled} hint={f.hint} defaultValue={v(f)}
             type={f.type === 'list' ? 'text' : f.type ?? 'text'} />;
         })}</div>
+        {edit.id && extra?.(edit, () => setK((x) => x + 1))}
       </form>}
     </Dialog>
     {node}

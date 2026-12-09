@@ -1,5 +1,20 @@
 # PROJECT_STATE
 
+## 2026-12-09 (final) website, email, lint and worker pass — read first
+
+Live: web https://sipsara-knowledge-hub.vercel.app (`vercel deploy --prod --yes` from repo root); API on Render (auto-deploys `main`, does NOT run migrations — run them from packages/database with the root .env and filter output so the URL never prints; on Neon P1002 lock timeouts set `PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=1`).
+
+Done this pass:
+- Email: all triggers through the outbox (registration received/declined, exam scheduled, invoice issued, fee reminder, subscription active/expiring, recording ready, contact message + acknowledgement, password changed); applicants without accounts via `notifyAddress` (Notification.userId nullable). Critical events dispatched immediately by the API (`sendEventSoon`), so they work while the worker is idle. Admin `/admin/email` dashboard (summary, retry, SMTP test to the configured/own address only).
+- Public site: CMS pages with SEO title/description per language + header image (`20261214090000_cms_page_seo`), headings/lists/notes/links rendering, FAQ accordion; new `/contact` and `/teachers`; nav/footer use them. About + FAQ published; Privacy/Terms/Refunds/Safety are complete DRAFTS (unpublished) with `[ADMIN REVIEW]` markers only for institute decisions. Scripts: `scripts/cms-initial-pages.mjs` (create-if-missing), `scripts/cms-policies.mjs` (upgrades a draft only if it is still the untouched first draft).
+- Teachers: admin can edit subjects (EN/SI), bio (EN/SI), qualifications, public visibility and upload/remove a photo (DB-stored, `teacher-photos/*`; public photo only when profile is public). Migration `20261215090000_teacher_subjects`.
+- Contact form: `POST /public/contact` (Zod, honeypot, 3/min throttle, 10/IP-day and 3/email-day caps) → `ContactMessage` + outbox; admin inbox `/admin/messages` (cms.manage) with mark handled/reopen (audited); ipHash never returned.
+- Contact details: one resolver `resolveContact()` in packages/config used by the website, email footer and ID-card data (saved Settings → General values win; institute-supplied defaults fill empty fields; phone and WhatsApp stay separate).
+- ESLint 9 flat config (`eslint.config.mjs`): typescript-eslint, react-hooks, Next.js rules; `pnpm lint` at root and in each package; CI already runs it. 0 errors; 5 react-hooks/exhaustive-deps warnings deliberately left (changing them alters effect timing).
+- Worker: runs embedded in the API. Root cause of stale heartbeats: the Render API instance spins down when idle (52 s cold start observed), which pauses all in-process jobs. Fixed: standby loops re-check every 2 s so outbox/scheduler run immediately on wake. Truly continuous jobs need an always-on instance (owner decision, paid).
+
+Blocked on the owner: Gmail App Password (then send a test from /admin/email), review/publish the 4 policy drafts, confirm phone vs WhatsApp numbers, rotate the Neon password, set NODE_ENV=production on Render (code already treats RENDER=true as deployed), Render always-on plan if continuous background jobs are required, GitHub Actions billing lock (CI does not start).
+
 ## 2026-12-09 (latest) storage, security and email pass — read first
 
 - Production migrations applied: `20261211090000_user_photo`, `20261212090000_stored_file` (both additive). No backup was taken first (additive only).

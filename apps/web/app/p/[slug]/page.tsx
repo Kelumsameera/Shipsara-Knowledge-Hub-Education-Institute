@@ -106,7 +106,6 @@ export default async function CmsPage({ params }: { params: Promise<{ slug: stri
               {lead && <p className="cms-lead"><Inline text={lead.text} /></p>}
             </div>
             {page?.heroImage && (
-              // eslint-disable-next-line @next/next/no-img-element
               <img className="cms-hero-img" src={page.heroImage} alt="" loading="eager" />
             )}
           </div>

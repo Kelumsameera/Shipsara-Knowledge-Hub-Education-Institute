@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { Auth, AuthContext, Errors, PrismaService, ZodPipe, audit, emit } from '../../common/core';
 import { AccessService } from '../../common/access.service';
 import { persistFile, sendStored } from '../../common/stored';
-import { Upload, acceptUpload, discard, privateUpload, safeName, sendPrivate, mimeOf } from '../../common/files';
+import { Upload, acceptUpload, discard, privateUpload, safeName, mimeOf } from '../../common/files';
 
 const uuid = z.string().uuid();
 const MAX = Number(process.env.MAX_UPLOAD_BYTES ?? 10 * 1024 * 1024);

@@ -136,7 +136,8 @@ async function expireSubscriptions() {
 let active = true;
 async function loop(name: string, fn: () => Promise<number | void>, idleMs: number) {
   while (!stopping) {
-    if (!active) { await new Promise((r) => setTimeout(r, idleMs)); continue; }
+    // Re-check soon while on standby, so work starts right after this process becomes active (e.g. Render wake-up).
+    if (!active) { await new Promise((r) => setTimeout(r, Math.min(idleMs, 2000))); continue; }
     let busy = false;
     try { busy = ((await fn()) ?? 0) > 0; } catch (e) { console.error(`${name} loop error:`, (e as Error).message); }
     if (!busy) await new Promise((r) => setTimeout(r, idleMs));
