@@ -41,45 +41,65 @@ export interface CreatedMeeting {
   isDev: boolean;
 }
 
+const ZOOM_TIMEOUT_MS = 15_000;
+const ZOOM_RETRIES = 2;
+/** Access tokens shared across requests (keyed by account+client), renewed a minute before expiry. */
+const tokenCache = new Map<string, { value: string; exp: number }>();
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 /** Real Zoom: Server-to-Server OAuth app (account credentials grant). */
-class ZoomApi {
-  private token: { value: string; exp: number } | null = null;
-  constructor(private s: ZoomSecrets) {}
+export class ZoomApi {
+  constructor(private s: ZoomSecrets, private fetchImpl: typeof fetch = fetch) {}
+  private get key() { return `${this.s.accountId}:${this.s.clientId}`; }
   private async auth() {
-    if (this.token && this.token.exp > Date.now() + 60_000)
-      return this.token.value;
-    const r = await fetch(
+    const cached = tokenCache.get(this.key);
+    if (cached && cached.exp > Date.now() + 60_000) return cached.value;
+    const r = await this.fetchImpl(
       `https://zoom.us/oauth/token?grant_type=account_credentials&account_id=${encodeURIComponent(this.s.accountId)}`,
       {
         method: "POST",
         headers: {
           authorization: `Basic ${Buffer.from(`${this.s.clientId}:${this.s.clientSecret}`).toString("base64")}`,
         },
+        signal: AbortSignal.timeout(ZOOM_TIMEOUT_MS),
       },
     );
-    if (!r.ok) throw new Error(`ZOOM_AUTH_${r.status}`);
+    if (!r.ok) { tokenCache.delete(this.key); throw new Error(`ZOOM_AUTH_${r.status}`); }
     const j = (await r.json()) as { access_token: string; expires_in: number };
-    this.token = {
-      value: j.access_token,
-      exp: Date.now() + j.expires_in * 1000,
-    };
+    tokenCache.set(this.key, { value: j.access_token, exp: Date.now() + j.expires_in * 1000 });
     return j.access_token;
   }
+  /** Timeout per request; retries 429/5xx/network errors with backoff; renews the token once on 401. */
   async call<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const r = await fetch(`https://api.zoom.us/v2${path}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${await this.auth()}`,
-        "content-type": "application/json",
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (r.status === 204) return undefined as T;
-    if (!r.ok)
-      throw new Error(
-        `ZOOM_${method}_${r.status}: ${(await r.text()).slice(0, 200)}`,
-      );
-    return (await r.json()) as T;
+    let renewed = false;
+    for (let attempt = 0; ; attempt++) {
+      let r: Response;
+      try {
+        r = await this.fetchImpl(`https://api.zoom.us/v2${path}`, {
+          method,
+          headers: {
+            authorization: `Bearer ${await this.auth()}`,
+            "content-type": "application/json",
+          },
+          body: body ? JSON.stringify(body) : undefined,
+          signal: AbortSignal.timeout(ZOOM_TIMEOUT_MS),
+        });
+      } catch (e) {
+        if (attempt < ZOOM_RETRIES) { await sleep(500 * 2 ** attempt); continue; }
+        throw new Error(`ZOOM_${method}_NETWORK: ${(e as Error).message}`);
+      }
+      if (r.status === 401 && !renewed) { renewed = true; tokenCache.delete(this.key); continue; }
+      if ((r.status === 429 || r.status >= 500) && attempt < ZOOM_RETRIES) {
+        const wait = Number(r.headers.get("retry-after")) * 1000 || 500 * 2 ** attempt;
+        await sleep(Math.min(wait, 5_000)); continue;
+      }
+      if (r.status === 204) return undefined as T;
+      if (!r.ok)
+        throw new Error(
+          `ZOOM_${method}_${r.status}: ${(await r.text()).slice(0, 200)}`,
+        );
+      return (await r.json()) as T;
+    }
   }
   async create(m: MeetingSpec): Promise<CreatedMeeting> {
     const j = await this.call<{

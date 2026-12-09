@@ -87,7 +87,7 @@ describe("Zoom host link recording mode", () => {
       });
       await expect(service.hostUrl("meeting-id")).resolves.toBe(startUrl);
       expect(requests).toEqual(["GET", "PATCH", "GET"]);
-      expect(fetchStub.mock.calls[2][1].body).toBe(
+      expect(fetchStub.mock.calls.find((c) => c[1].method === "PATCH")![1].body).toBe(
         JSON.stringify({ settings: { auto_recording: mode } }),
       );
     },
