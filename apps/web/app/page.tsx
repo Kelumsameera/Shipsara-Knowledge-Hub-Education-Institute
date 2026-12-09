@@ -5,7 +5,7 @@ import { t } from '@skh/i18n';
 import { getLocale, publicGet } from '@/lib/server';
 import { SiteHeader, SiteFooter, ContactList, SocialLinks } from '@/components/SiteChrome';
 import { WhatsappIcon } from '@/components/SocialIcons';
-import { contactFrom, directionsLink, mapEmbed, waLink } from '@/lib/contact';
+import { contactFrom, directionsLink, waLink } from '@/lib/contact';
 import { ClassList, PublicClass } from '@/components/ClassList';
 
 interface Teacher { id: string; fullName: string; fullNameSi: string | null; bio: string | null; bioSi: string | null; qualifications: string | null; classTeachers: { class: { nameEn: string; nameSi: string | null } }[] }
@@ -29,7 +29,7 @@ export default async function Home() {
   const [classes, teachers, catalog, news, homePage, settings, courses] = await Promise.all([
     publicGet<PublicClass[]>('/classes'), publicGet<Teacher[]>('/teachers'), publicGet<Catalog>('/catalog'), publicGet<Announcement[]>('/announcements'), publicGet<HomePage>('/pages/home'), publicGet<PublicSettings>('/settings'), publicGet<PublicCourse[]>('/courses', 30),
   ]);
-  const contact = contactFrom(settings); const embed = mapEmbed(contact); const dir = directionsLink(contact);
+  const contact = contactFrom(settings); const dir = directionsLink(contact);
   const jsonLd = { '@context': 'https://schema.org', '@type': 'EducationalOrganization', name: 'Sipsara Knowledge Hub', alternateName: 'සිප්සරා', slogan: 'හීන විතරක් අරන් එන්න', logo: '/brand/logo.png', address: contact.address, telephone: contact.phone };
   return (
     <>
@@ -158,7 +158,7 @@ export default async function Home() {
           <div className="wrap">
             <h2 id="contact-title">{t(locale, 'web.contactTitle')}</h2>
             <p className="muted" style={{ marginTop: 0 }}>{t(locale, 'web.contactLead')}</p>
-            <div className="contact-grid">
+            <div className="contact-grid contact-grid-single">
               <div className="panel contact-card">
                 <ContactList c={contact} locale={locale} />
                 {(catalog?.branches ?? []).length > 1 && <div className="contact-branches">
@@ -170,7 +170,6 @@ export default async function Home() {
                 </div>
                 <SocialLinks c={contact} className="site-social site-social-light" />
               </div>
-              {embed && <div className="contact-map"><iframe src={embed} title={t(locale, 'web.mapTitle')} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen /></div>}
             </div>
           </div>
         </section>
