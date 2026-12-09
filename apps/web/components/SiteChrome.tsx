@@ -2,7 +2,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { BookOpen, Clock, House, Info, Layers, Mail, MapPin, Navigation, Phone, Search, UsersRound } from 'lucide-react';
 import { FacebookIcon, InstagramIcon, TiktokIcon, WhatsappIcon, YoutubeIcon } from './SocialIcons';
-import { contactFrom, directionsLink, socials, waLink, type Contact } from '@/lib/contact';
+import { contactFrom, directionsLink, mapEmbed, socials, waLink, type Contact } from '@/lib/contact';
 import { t } from '@skh/i18n';
 import type { Locale } from '@skh/i18n';
 import { LangSwitch } from './LangSwitch';
@@ -100,9 +100,22 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
     ['/p/refunds', 'web.fRefunds'],
     ['/p/safety', 'web.fSafety'],
   ];
-  const dir = directionsLink(c);
+  const dir = directionsLink(c); const embed = mapEmbed(c); const wa = waLink(c);
+  const address = si ? c.addressSi || c.address : c.address;
   return (
     <footer className="site-foot">
+      {embed && <div className="wrap site-foot-visit">
+        <div className="site-foot-visit-text">
+          <span className="site-foot-eyebrow"><MapPin size={16} aria-hidden />{t(locale, 'web.fVisit')}</span>
+          <h2>{t(locale, 'web.fVisitTitle')}</h2>
+          {address && <p style={{ whiteSpace: 'pre-line' }}>{address}</p>}
+          <div className="site-foot-visit-actions">
+            {dir && <a className="btn site-foot-dir" href={dir} target="_blank" rel="noopener noreferrer"><Navigation size={16} aria-hidden />{t(locale, 'web.getDirections')}</a>}
+            {wa && <a className="btn btn-wa" href={wa} target="_blank" rel="noopener noreferrer"><WhatsappIcon size={17} />{t(locale, 'web.chatWhatsapp')}</a>}
+          </div>
+        </div>
+        <div className="site-foot-map"><iframe src={embed} title={t(locale, 'web.mapTitle')} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen /></div>
+      </div>}
       <div className="wrap site-foot-grid">
         <div className="site-foot-brand">
           <Link href="/" className="site-foot-logo"><Image src="/brand/logo.png" alt="Sipsara Knowledge Hub" width={72} height={48} /> <span>Sipsara<small>Knowledge Hub</small></span></Link>
@@ -125,7 +138,6 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
         <div className="site-foot-nav">
           <h2>{t(locale, 'nav.contact')}</h2>
           <address><ContactList c={c} locale={locale} /></address>
-          {dir && <a className="btn btn-sm site-foot-dir" href={dir} target="_blank" rel="noopener noreferrer"><Navigation size={16} aria-hidden />{t(locale, 'web.getDirections')}</a>}
         </div>
       </div>
       <div className="wrap site-foot-bottom">
