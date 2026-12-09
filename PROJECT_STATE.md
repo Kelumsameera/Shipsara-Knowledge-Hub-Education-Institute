@@ -13,7 +13,9 @@ Done this pass:
 - ESLint 9 flat config (`eslint.config.mjs`): typescript-eslint, react-hooks, Next.js rules; `pnpm lint` at root and in each package; CI already runs it. 0 errors; 5 react-hooks/exhaustive-deps warnings deliberately left (changing them alters effect timing).
 - Worker: runs embedded in the API. Root cause of stale heartbeats: the Render API instance spins down when idle (52 s cold start observed), which pauses all in-process jobs. Fixed: standby loops re-check every 2 s so outbox/scheduler run immediately on wake. Truly continuous jobs need an always-on instance (owner decision, paid).
 
-Blocked on the owner: Gmail App Password (then send a test from /admin/email), review/publish the 4 policy drafts, confirm phone vs WhatsApp numbers, rotate the Neon password, set NODE_ENV=production on Render (code already treats RENDER=true as deployed), Render always-on plan if continuous background jobs are required, GitHub Actions billing lock (CI does not start).
+Verified live (commit 6762271): migration `20261215090000_teacher_subjects` applied; policy drafts upgraded (still unpublished); all public routes 200; public teachers API returns `subjects`; live contact form stored one test message ("System Test (please ignore)", from the institute address) and dispatched both emails immediately, but they were DEV_LOGGED because SMTP is still in sandbox; honeypot submission silently dropped. Regression: 21 E2E suites (incl. new `website` 24/24), unit api 57/worker 24/validation 10/i18n 2, ESLint 0 errors, typechecks clean, all builds pass.
+
+Blocked on the owner: SMTP is in sandbox — untick Test mode and enter the Gmail App Password (then send a test from /admin/email), review/publish the 4 policy drafts, confirm phone vs WhatsApp numbers, rotate the Neon password, set NODE_ENV=production on Render (code already treats RENDER=true as deployed), Render always-on plan if continuous background jobs are required, GitHub Actions billing lock (CI does not start).
 
 ## 2026-12-09 (latest) storage, security and email pass — read first
 
