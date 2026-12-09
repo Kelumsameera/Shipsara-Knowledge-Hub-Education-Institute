@@ -92,7 +92,7 @@ export class LmsController {
   async create(@Auth() a: AuthContext, @Body(new ZodPipe(courseBody)) b: z.infer<typeof courseBody>) {
     if (a.role === 'TEACHER' || a.role === 'ASSISTANT_TEACHER') b.teacherId = a.teacherId ?? null; // teachers author their own courses
     try {
-      const status = b.status ?? 'DRAFT';
+      const status = b.status ?? (b.isPublished ? 'PUBLISHED' : 'DRAFT');
       const data: Prisma.CourseUncheckedCreateInput = {
         ...b,
         objectivesEn: b.objectivesEn === undefined ? undefined : b.objectivesEn === null ? Prisma.JsonNull : b.objectivesEn,

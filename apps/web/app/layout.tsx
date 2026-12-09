@@ -1,3 +1,4 @@
+import { SITE_URL } from '@/lib/siteUrl';
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { getLocale, publicGet } from '@/lib/server';
@@ -19,7 +20,7 @@ const sinhala = localFont({ src: [
   ], variable: '--font-sinhala', display: 'swap' });
 
 const defaultMetadata: Metadata = {
-  metadataBase: new URL(process.env.PUBLIC_WEB_URL ?? 'http://localhost:3000'),
+  metadataBase: new URL(SITE_URL),
   title: { default: 'Sipsara Knowledge Hub | සිප්සරා', template: '%s | Sipsara Knowledge Hub' },
   description: 'හීන විතරක් අරන් එන්න — Physical, online and recorded classes for school students in Sri Lanka.',
   icons: { icon: '/brand/logo.png', apple: '/brand/logo.png' },
