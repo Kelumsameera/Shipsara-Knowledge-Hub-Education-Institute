@@ -1,5 +1,14 @@
 # PROJECT_STATE
 
+## 2026-12-09 (latest) storage, security and email pass — read first
+
+- Production migrations applied: `20261211090000_user_photo`, `20261212090000_stored_file` (both additive). No backup was taken first (additive only).
+- Durable storage: `StoredFile` (apps/api/src/common/stored.ts) holds assignment attachments, submissions, support attachments, course resources and course images; legacy disk files still served while present. Student photos, user photos and document assets were already in the DB. Lesson videos (≤2 GB) remain on Render disk — needs object storage (owner decision). Course thumbnails uploaded before this were already lost from Render disk: re-upload them.
+- Removed `/auth/signup` and `@neon/auth` (bypassed admission approval). zod 4 in API/validation. pnpm-workspace overrides patch postcss and effect. Remaining non-mobile advisory: deepmerge-ts inside Prisma CLI (build-time).
+- Email: Render → signed HMAC relay → Vercel Nodemailer already in place (apps/web/app/api/internal/email/*, packages/config/src/mailRelay.ts). Added branded mobile HTML template (logo, gold accent, action button, verified contact footer, tagline) and a PASSWORD_CHANGED security email after change/reset. Not yet emitted at all: applicant registration confirmation and rejection (applicants have no User row; Notification requires userId), exam scheduled, subscription expiry, invoice/fee reminders, contact form.
+- Real delivery NOT verified: needs the Gmail App Password saved in Settings → Integrations → Email, then a test send to the owner's own address.
+- SECURITY: the production DATABASE_URL was printed once in an agent session; rotate the Neon password. Fix malformed lines 21–28, 38, 55 of local .env.
+
 ## 2026-12-09 (later) full audit pass — read first
 
 **HOLD:** local `main` has commit af711e3 (profile photos in DB) NOT pushed. Apply migration `20261211090000_user_photo` to production first (`cd packages/database; set -a; . ../../.env; set +a; npx prisma migrate deploy`), then push. Pushing first breaks `/auth/profile` on Render.

@@ -293,6 +293,17 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
     }
   },
 
+  /** Security notice after a password change or reset: email (or SMS when there is no email). */
+  'auth.password_changed': async (tx, p) => {
+    const user = await tx.user.findUnique({ where: { id: p.userId } });
+    if (!user) return;
+    await notify(tx, {
+      userId: user.id, event: 'PASSWORD_CHANGED', dedupeKey: `pwchanged:${p.userId}:${p.nonce}`,
+      vars: { link: `${web()}/forgot-password` },
+      channels: [{ channel: 'EMAIL', target: user.email }, { channel: 'SMS', target: user.email ? null : user.phone }],
+    });
+  },
+
   // Recorded for audit/analytics; no message.
   'student.registered': async () => {},
 };

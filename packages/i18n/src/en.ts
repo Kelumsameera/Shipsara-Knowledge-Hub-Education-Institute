@@ -342,6 +342,8 @@ export const en = {
       "{{studentName}} received a certificate: {{title}} ({{number}}). Anyone can check it at {{link}}",
     CONTACT_VERIFY:
       "Sipsara Knowledge Hub: your verification code is {{code}} (valid 10 minutes). Do not share it with anyone.",
+    PASSWORD_CHANGED:
+      "Sipsara Knowledge Hub: your password was just changed. If this was not you, reset it now: {{link}} and contact the institute.",
     PASSWORD_RESET:
       "Sipsara Knowledge Hub: reset your password here (valid 30 minutes): {{link}}. If you did not ask for this, ignore this message.",
   },
@@ -363,6 +365,7 @@ export const en = {
     RESULTS_PUBLISHED: "Results published",
     INVITE_STUDENT: "Set up your account",
     INVITE_PARENT: "Set up your parent account",
+    PASSWORD_CHANGED: "Password changed",
     PASSWORD_RESET: "Password reset",
     CONTACT_VERIFY: "Verification code",
     CERTIFICATE_ISSUED: "Certificate issued",

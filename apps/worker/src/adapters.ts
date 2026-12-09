@@ -96,13 +96,34 @@ class ExpoPushAdapter implements Adapter {
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const SITE = () => (process.env.PUBLIC_WEB_URL || 'https://sipsara-knowledge-hub.vercel.app').split(',')[0].replace(/\/$/, '');
+/**
+ * Branded, mobile-friendly HTML email (purple + gold). The first link in the message becomes the action button;
+ * the plain-text body is always sent alongside. Contact details are the institute's verified ones only.
+ */
 export function emailHtml(subject: string, body: string) {
-  const linked = esc(body).replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" style="color:#512DA8">$1</a>');
-  return `<!doctype html><html><body style="margin:0;background:#F5F0FF;font-family:'Noto Sans Sinhala',Inter,Arial,sans-serif;color:#211831">
-<div style="max-width:560px;margin:24px auto;background:#fff;border-radius:16px;overflow:hidden">
-<div style="background:#310D70;color:#FFC107;padding:16px 24px;font-weight:700">Sipsara Knowledge Hub · සිප්සර</div>
-<div style="padding:24px"><h2 style="margin:0 0 12px;color:#512DA8;font-size:20px">${esc(subject)}</h2><p style="font-size:16px;line-height:1.6">${linked}</p></div>
-<div style="padding:12px 24px;color:#655C73;font-size:13px;border-top:1px solid #eee">හීන විතරක් අරන් එන්න</div></div></body></html>`;
+  const site = SITE();
+  const first = body.match(/https?:\/\/[^\s]+/)?.[0]?.replace(/[.,)]+$/, '');
+  const text = esc(body).replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" style="color:#512DA8;word-break:break-all">$1</a>').replace(/\n/g, '<br>');
+  const button = first
+    ? `<tr><td style="padding:4px 28px 24px"><a href="${esc(first)}" style="display:inline-block;background:#512DA8;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:10px;border-bottom:3px solid #FFC107">${/reset|password|මුරපද/i.test(subject) ? 'Open secure link · සබැඳිය විවෘත කරන්න' : 'Open · විවෘත කරන්න'}</a></td></tr>`
+    : '';
+  return `<!doctype html><html lang="si"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
+<body style="margin:0;padding:0;background:#F5F0FF;font-family:'Noto Sans Sinhala','Iskoola Pota',Inter,Arial,sans-serif;color:#211831">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F5F0FF"><tr><td align="center" style="padding:20px 10px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden">
+<tr><td style="background:#310D70;padding:18px 28px;border-bottom:4px solid #FFC107">
+<img src="${site}/brand/logo.png" width="44" height="44" alt="" style="vertical-align:middle;border-radius:10px;background:#fff">
+<span style="color:#FFC107;font-weight:700;font-size:17px;vertical-align:middle;margin-left:10px">Sipsara Knowledge Hub · සිප්සර</span></td></tr>
+<tr><td style="padding:26px 28px 8px"><h1 style="margin:0 0 14px;color:#512DA8;font-size:20px;line-height:1.35">${esc(subject)}</h1>
+<p style="margin:0 0 18px;font-size:16px;line-height:1.7">${text}</p></td></tr>
+${button}
+<tr><td style="padding:16px 28px;background:#FAF7FF;border-top:1px solid #EEE7FA;color:#655C73;font-size:13px;line-height:1.6">
+<b style="color:#310D70">හීන විතරක් අරන් එන්න</b><br>
+275, Kudalunuka, Yawela, Mahiyanganaya · <a href="tel:+94775031015" style="color:#512DA8">+94 77 503 1015</a><br>
+<a href="${site}" style="color:#512DA8">${site.replace(/^https?:\/\//, '')}</a><br>
+<span style="font-size:12px">This is an automated message from Sipsara Knowledge Hub. · මෙය ස්වයංක්‍රීය පණිවිඩයකි.</span></td></tr>
+</table></td></tr></table></body></html>`;
 }
 
 function decrypt(blob: string): string {

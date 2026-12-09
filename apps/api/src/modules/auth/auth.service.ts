@@ -177,7 +177,9 @@ export class AuthService {
       await tx.user.update({ where: { id: t.userId! }, data: { passwordHash: hash, failedLogins: 0, lockedUntil: null } });
       await tx.session.updateMany({ where: { userId: t.userId!, revokedAt: null }, data: { revokedAt: new Date() } });
       await audit(tx, { userId: t.userId! }, 'auth.password_reset', 'User', t.userId!);
+      await emit(tx, 'auth.password_changed', { userId: t.userId!, via: 'reset', nonce: t.id }, `pwchanged:${t.id}`);
     });
+    sendCriticalSoon(this.db, t.userId!);
   }
 
   async changePassword(auth: AuthContext, current: string, next: string) {
@@ -186,6 +188,8 @@ export class AuthService {
     await this.db.user.update({ where: { id: u.id }, data: { passwordHash: await hashPassword(next) } });
     await this.db.session.updateMany({ where: { userId: u.id, revokedAt: null, NOT: { id: auth.sessionId } }, data: { revokedAt: new Date() } });
     await audit(this.db, auth, 'auth.password_changed', 'User', u.id);
+    await emit(this.db, 'auth.password_changed', { userId: u.id, via: 'change', nonce: randomToken(12) });
+    sendCriticalSoon(this.db, u.id);
   }
 
   // ── MFA ──
