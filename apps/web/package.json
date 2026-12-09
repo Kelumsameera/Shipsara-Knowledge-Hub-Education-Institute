@@ -13,6 +13,7 @@
     "@skh/config": "workspace:*",
     "@skh/i18n": "workspace:*",
     "@skh/validation": "workspace:*",
+    "jsqr": "^1.4.0",
     "lucide-react": "^1.87.0",
     "next": "^15.5.29",
     "nodemailer": "^10.6.3",
