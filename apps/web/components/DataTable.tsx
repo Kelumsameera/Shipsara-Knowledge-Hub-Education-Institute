@@ -1,5 +1,5 @@
 'use client';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Columns3, Download, Printer, RefreshCw, Search, X } from 'lucide-react';
 import { useT } from '@/lib/i18n';
@@ -51,7 +51,7 @@ function Table<R extends Record<string, any>>(p: Props<R>) {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [hidden, setHidden] = useState<Set<string>>(() => new Set(p.columns.filter((c) => c.hidden).map((c) => c.key)));
   const [colMenu, setColMenu] = useState(false);
-  const key = useCallback(p.rowKey ?? ((r: R) => String(r.id)), [p.rowKey]);
+  const key = useMemo(() => p.rowKey ?? ((r: R) => String(r.id)), [p.rowKey]);
 
   useEffect(() => { try { const v = localStorage.getItem(`skh_cols_${p.id}`); if (v) setHidden(new Set(JSON.parse(v))); } catch {} }, [p.id]);
   useEffect(() => setDraft(q), [q]);

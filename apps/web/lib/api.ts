@@ -96,5 +96,6 @@ export function errorMessage(e: unknown, t: (k: string) => string) {
   if (e.status === 403) return t('errors.forbidden');
   if (e.status === 404) return t('errors.notFound');
   if (c === 'VALIDATION') return t('validation.required');
+  if (c === 'VIDEO_STORAGE_NOT_CONFIGURED') return t('errors.videoStorage');
   return t('errors.generic');
 }

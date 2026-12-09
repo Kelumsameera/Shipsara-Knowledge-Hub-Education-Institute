@@ -1,5 +1,14 @@
 # PROJECT_STATE
 
+## 2026-12-09 (verification pass)
+
+- Production (signed-in /health/system): API and worker at d76cc97, DB up, latest migration 20261215090000_teacher_subjects, worker heartbeat fresh while the API is awake. **NODE_ENV reports `development` on Render** (needs dashboard change). SMTP enabled but sandbox; Notify.lk sandbox (keep until Sender ID approval).
+- Dedicated Render worker (`render.yaml` type worker): never wrote a heartbeat; cannot be inspected without Render dashboard access. When it runs, the API's embedded worker stands by automatically.
+- Live crawl as admin at 360 px, 71 routes: 0 failed requests, 0 broken images, 0 horizontal overflow. Only alert: Settings → Integrations shows a stored SMTP test result "Connection timeout" (direct SMTP from Render; delivery uses the Vercel relay).
+- React hook warnings fixed without behaviour change (refs for mount-only loads, stable setResult dep, useMemo for rowKey and branches). ESLint: 0 errors, 0 warnings. No web unit-test harness exists; covered by E2E + live crawl.
+- Storage: lesson videos and backups are still on Render local disk. Production has 0 videos. Hosted video uploads now refuse with `VIDEO_STORAGE_NOT_CONFIGURED` (set `DURABLE_VIDEO_DIR=true` only after mounting persistent storage) instead of being lost on redeploy.
+- Policy drafts untouched (unpublished).
+
 ## 2026-12-09 (final) website, email, lint and worker pass — read first
 
 Live: web https://sipsara-knowledge-hub.vercel.app (`vercel deploy --prod --yes` from repo root); API on Render (auto-deploys `main`, does NOT run migrations — run them from packages/database with the root .env and filter output so the URL never prints; on Neon P1002 lock timeouts set `PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=1`).

@@ -281,8 +281,11 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
   async function loadAssets() {
     try { const r = await api<Asset[]>('/admin/documents/assets'); setAssets(r.data); } catch (ex) { setErr(errorMessage(ex, t)); }
   }
-  useEffect(() => { void load(); }, []);
-  useEffect(() => { void loadAssets(); }, []);
+  // Load once on mount; refs keep the latest functions without re-running the effect.
+  const loadRef = useRef(load); loadRef.current = load;
+  const loadAssetsRef = useRef(loadAssets); loadAssetsRef.current = loadAssets;
+  useEffect(() => { void loadRef.current(); }, []);
+  useEffect(() => { void loadAssetsRef.current(); }, []);
 
   async function uploadAsset(file: File) {
     if (uploadMode === "student" && previewStudentId) {
