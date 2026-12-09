@@ -18,6 +18,16 @@ export const CATEGORY: Record<string, { category: string; urgent: boolean }> = {
   INVITE_PARENT: { category: 'ACCOUNT', urgent: true },
   PASSWORD_RESET: { category: 'ACCOUNT', urgent: true },
   PASSWORD_CHANGED: { category: 'ACCOUNT', urgent: true },
+  CONTACT_ACK: { category: 'ACCOUNT', urgent: true },
+  CONTACT_MESSAGE: { category: 'ACCOUNT', urgent: true },
+  RECORDING_READY: { category: 'SCHEDULE', urgent: false },
+  SUBSCRIPTION_EXPIRING: { category: 'FINANCE', urgent: false },
+  SUBSCRIPTION_ACTIVE: { category: 'FINANCE', urgent: false },
+  FEE_REMINDER: { category: 'FINANCE', urgent: false },
+  INVOICE_ISSUED: { category: 'FINANCE', urgent: false },
+  EXAM_SCHEDULED: { category: 'ACADEMIC', urgent: false },
+  REGISTRATION_DECLINED: { category: 'ACCOUNT', urgent: true },
+  REGISTRATION_RECEIVED: { category: 'ACCOUNT', urgent: true },
   CONTACT_VERIFY: { category: 'ACCOUNT', urgent: true },
   CERTIFICATE_ISSUED: { category: 'ACADEMIC', urgent: false },
   PAYMENT_RECEIVED: { category: 'FINANCE', urgent: false },
@@ -66,14 +76,36 @@ export interface NotifyInput {
   dedupeKey: string;
   channels: { channel: Exclude<Channel, 'IN_APP'>; target: string | null | undefined }[];
   inApp?: boolean;
+  /** Set false to not add the account's own email automatically (default: add it when the user has one). */
+  email?: boolean;
   data?: Record<string, unknown>;
+}
+
+const EMAIL_RE = /^[^\s@<>,;"']+@[^\s@<>,;"']+\.[A-Za-z]{2,}$/;
+export const validEmail = (e: string | null | undefined): e is string => !!e && e.length <= 254 && EMAIL_RE.test(e);
+
+/**
+ * Email to an address that has no account (an applicant, a contact-form sender, the institute inbox).
+ * Durable and idempotent like notify(): the delivery row is retried by the worker; never shown in any inbox.
+ */
+export async function notifyAddress(tx: Tx, n: { event: string; dedupeKey: string; locale: Locale; vars: Record<string, string>; email: string | null | undefined; data?: Record<string, unknown> }) {
+  if (!validEmail(n.email)) return null;
+  const exists = await tx.notification.findUnique({ where: { dedupeKey: n.dedupeKey } });
+  if (exists) return exists;
+  const meta = CATEGORY[n.event] ?? { category: 'GENERAL', urgent: false };
+  const r = await render(tx, n.event, 'EMAIL', n.locale, n.vars);
+  const notification = await tx.notification.create({
+    data: { userId: null, event: n.event, category: meta.category, title: r.subject ?? n.event, body: r.body, data: (n.data ?? {}) as Prisma.InputJsonValue, dedupeKey: n.dedupeKey, readAt: new Date() },
+  });
+  await tx.notificationDelivery.create({ data: { notificationId: notification.id, channel: 'EMAIL', target: n.email!.toLowerCase(), subject: r.subject, body: r.body, status: 'QUEUED', nextAttemptAt: new Date() } });
+  return notification;
 }
 
 /** Creates one Notification (deduplicated) and its per-channel deliveries in the recipient's language. */
 export async function notify(tx: Tx, n: NotifyInput) {
   const exists = await tx.notification.findUnique({ where: { dedupeKey: n.dedupeKey } });
   if (exists) return exists; // idempotent re-processing
-  const user = await tx.user.findUnique({ where: { id: n.userId }, select: { locale: true, status: true } });
+  const user = await tx.user.findUnique({ where: { id: n.userId }, select: { locale: true, status: true, email: true } });
   if (!user || user.status === 'DISABLED') return null;
   const locale = user.locale as Locale;
   const meta = CATEGORY[n.event] ?? { category: 'GENERAL', urgent: false };
@@ -94,7 +126,10 @@ export async function notify(tx: Tx, n: NotifyInput) {
   if (n.inApp !== false) {
     await tx.notificationDelivery.create({ data: { notificationId: notification.id, channel: 'IN_APP', target: n.userId, status: 'DELIVERED', provider: 'in-app', body: inApp.body, deliveredAt: new Date() } });
   }
-  for (const c of n.channels) {
+  const channels = [...n.channels];
+  // Every message also goes to the account's own email unless the caller already addressed email or opted out.
+  if (n.email !== false && user.email && !channels.some((c) => c.channel === 'EMAIL')) channels.push({ channel: 'EMAIL', target: user.email });
+  for (const c of channels) {
     const r = await render(tx, n.event, c.channel, locale, n.vars);
     const skip = !c.target ? 'NO_TARGET' : !allowed(c.channel) ? 'PREFERENCE_OFF' : null;
     await tx.notificationDelivery.create({

@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { sendEventSoon } from "../../common/dispatch";
 import { createHash } from "node:crypto";
 import {
   AuthContext,
@@ -281,9 +282,10 @@ export class FinanceService {
     await emit(
       tx,
       "payment.completed",
-      { paymentId, studentId: pay.studentId, amount: pay.amount, receiptNo },
+      { paymentId, studentId: pay.studentId, amount: pay.amount, receiptNo, eventId: `pay-${paymentId}` },
       `payment.completed:${paymentId}`,
     );
+    sendEventSoon(this.db, `payment.completed:${paymentId}`);
     return done;
   }
 

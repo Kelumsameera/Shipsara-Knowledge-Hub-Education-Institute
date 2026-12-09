@@ -66,6 +66,11 @@ class SmtpAdapter implements Adapter {
   }
 }
 
+/** Saved SMTP settings but no Vercel email service configured: keep messages queued (retryable) instead of connecting from Render. */
+export class RelayMissingAdapter implements Adapter {
+  async send(): Promise<never> { throw new Error('EMAIL_RELAY_NOT_CONFIGURED'); }
+}
+
 /** Email through the Vercel email service (signed HTTPS). Render never opens SMTP connections itself. */
 export class RelayEmailAdapter implements Adapter {
   constructor(private url: string, private secret: string, private smtp: RelaySmtp) {}
@@ -120,7 +125,7 @@ export function emailHtml(subject: string, body: string) {
 ${button}
 <tr><td style="padding:16px 28px;background:#FAF7FF;border-top:1px solid #EEE7FA;color:#655C73;font-size:13px;line-height:1.6">
 <b style="color:#310D70">හීන විතරක් අරන් එන්න</b><br>
-275, Kudalunuka, Yawela, Mahiyanganaya · <a href="tel:+94775031015" style="color:#512DA8">+94 77 503 1015</a><br>
+${footerLine()}
 <a href="${site}" style="color:#512DA8">${site.replace(/^https?:\/\//, '')}</a><br>
 <span style="font-size:12px">This is an automated message from Sipsara Knowledge Hub. · මෙය ස්වයංක්‍රීය පණිවිඩයකි.</span></td></tr>
 </table></td></tr></table></body></html>`;
@@ -138,8 +143,24 @@ function decrypt(blob: string): string {
  * Adapters from enabled integration settings saved by an administrator (encrypted), falling back to environment
  * variables, then to clearly labelled development adapters. Re-read periodically so changes apply without a restart.
  */
+/** Institute contact for the email footer, from Settings → General (institute.contact). */
+let footer: { address?: string; phone?: string; email?: string } = {};
+function footerLine(): string {
+  const parts: string[] = [];
+  if (footer.address) parts.push(esc(footer.address));
+  if (footer.phone) parts.push(`<a href="tel:${esc(footer.phone.replace(/\s+/g, ''))}" style="color:#512DA8">${esc(footer.phone)}</a>`);
+  if (footer.email) parts.push(`<a href="mailto:${esc(footer.email)}" style="color:#512DA8">${esc(footer.email)}</a>`);
+  return parts.length ? parts.join(' · ') + '<br>' : '';
+}
+
 export async function loadAdapters(db: PrismaClient): Promise<Record<'EMAIL' | 'SMS' | 'PUSH', Adapter>> {
   const base = buildAdapters();
+  try {
+    const row = await db.systemSetting.findUnique({ where: { key: 'institute.contact' } });
+    const v = (row?.value ?? {}) as Record<string, unknown>;
+    const str = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim() : undefined);
+    footer = { address: str(v.address), phone: str(v.phone), email: str(v.email) };
+  } catch { /* keep previous footer */ }
   try {
     const rows = await db.integrationConfig.findMany({ where: { kind: { in: ['SMS', 'SMTP', 'EMAIL_RELAY'] }, isEnabled: true, secretsEnc: { not: null } } });
     const relay = rows.find((r) => r.kind === 'EMAIL_RELAY');
@@ -149,9 +170,12 @@ export async function loadAdapters(db: PrismaClient): Promise<Record<'EMAIL' | '
       // Test (sandbox) mode means nothing is sent to real phones: messages are only logged.
       if (r.kind === 'SMS' && r.isSandbox) { base.SMS = new DevAdapter('SMS'); continue; }
       if (r.kind === 'SMS' && r.provider === 'notifylk' && pub.userId && sec.apiKey && pub.senderId) base.SMS = new NotifyLkAdapter(pub.userId, sec.apiKey, pub.senderId);
+      // Test (sandbox) mode for email: messages are logged, not sent.
+      if (r.kind === 'SMTP' && r.isSandbox) { base.EMAIL = new DevAdapter('EMAIL'); continue; }
       if (r.kind === 'SMTP' && pub.host && pub.from) {
         const cfg = { host: pub.host, port: Number(pub.port ?? 587), secure: smtpSecure(pub.secure, Number(pub.port ?? 587)), user: pub.user, pass: sec.pass, from: pub.from, fromName: pub.fromName, replyTo: pub.replyTo };
-        base.EMAIL = relayCfg?.url && relayCfg.secret ? new RelayEmailAdapter(relayCfg.url, relayCfg.secret, cfg) : new SmtpAdapter(cfg);
+        // Saved settings are only ever sent through the Vercel email service; the API host never opens SMTP itself.
+        base.EMAIL = relayCfg?.url && relayCfg.secret ? new RelayEmailAdapter(relayCfg.url, relayCfg.secret, cfg) : new RelayMissingAdapter();
       }
     }
   } catch (e) { console.error('integration settings could not be loaded; using environment adapters:', (e as Error).message); }

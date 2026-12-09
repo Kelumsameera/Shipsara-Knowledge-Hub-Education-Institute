@@ -14,9 +14,9 @@ const links = [
   { href: '/', label: 'nav.home', icon: 'home' },
   { href: '/courses', label: 'web.courses', icon: 'courses' },
   { href: '/classes', label: 'nav.classes', icon: 'classes' },
-  { href: '/#teachers', label: 'web.teachersTitle', icon: 'teachers' },
+  { href: '/teachers', label: 'web.teachersTitle', icon: 'teachers' },
   { href: '/p/about', label: 'nav.about', icon: 'about' },
-  { href: '/#contact', label: 'nav.contact', icon: 'contact' },
+  { href: '/contact', label: 'nav.contact', icon: 'contact' },
 ] as const;
 
 export function SiteHeader({ locale }: { locale: Locale; home?: boolean }) {
@@ -86,9 +86,9 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
     ['/', 'nav.home'],
     ['/courses', 'web.courses'],
     ['/classes', 'nav.classes'],
-    ['/#teachers', 'web.teachersTitle'],
+    ['/teachers', 'web.teachersTitle'],
     ['/p/about', 'nav.about'],
-    ['/#contact', 'nav.contact'],
+    ['/contact', 'nav.contact'],
     ['/register', 'nav.register'],
   ];
   const policyPages: [string, string][] = [

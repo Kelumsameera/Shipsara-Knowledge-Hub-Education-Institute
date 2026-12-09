@@ -2,7 +2,8 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { paginationSchema } from '@skh/validation';
-import { Auth, AuthContext, PrismaService, RequirePermissions, ZodPipe, Errors } from '../../common/core';
+import { Auth, AuthContext, PrismaService, RequirePermissions, ZodPipe, Errors, audit } from '../../common/core';
+import { getIntegration } from '../../common/integrations';
 
 const CATEGORIES = ['ATTENDANCE', 'ACADEMIC', 'SCHEDULE', 'FINANCE', 'GENERAL'] as const;
 const CHANNELS = ['EMAIL', 'SMS', 'PUSH', 'IN_APP'] as const;
@@ -63,9 +64,39 @@ export class NotificationsController {
     const where = { ...(q.status ? { status: q.status as never } : {}), ...(q.channel ? { channel: q.channel as never } : {}) };
     const [data, total] = await Promise.all([
       this.db.notificationDelivery.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (q.page - 1) * q.pageSize, take: q.pageSize,
-        select: { id: true, channel: true, target: true, status: true, provider: true, attempts: true, lastError: true, segments: true, sentAt: true, deliveredAt: true, createdAt: true, notification: { select: { event: true } } } }),
+        select: { id: true, channel: true, target: true, status: true, provider: true, attempts: true, lastError: true, segments: true, sentAt: true, deliveredAt: true, createdAt: true, nextAttemptAt: true, notification: { select: { event: true, category: true } } } }),
       this.db.notificationDelivery.count({ where }),
     ]);
     return { data, meta: { page: q.page, pageSize: q.pageSize, total } };
+  }
+
+  /** Email dashboard summary. "SENT" means the SMTP server accepted the message, not that it reached an inbox. */
+  @Get('deliveries/summary') @RequirePermissions('notifications.send')
+  async summary(@Query('channel') channel = 'EMAIL') {
+    const ch = (['EMAIL', 'SMS'].includes(channel) ? channel : 'EMAIL') as 'EMAIL' | 'SMS';
+    const [byStatus, lastOk, lastFail, retrying] = await Promise.all([
+      this.db.notificationDelivery.groupBy({ by: ['status'], where: { channel: ch }, _count: { _all: true } }),
+      this.db.notificationDelivery.findFirst({ where: { channel: ch, status: { in: ['SENT', 'DELIVERED'] } }, orderBy: { sentAt: 'desc' }, select: { sentAt: true } }),
+      this.db.notificationDelivery.findFirst({ where: { channel: ch, status: 'FAILED' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true, lastError: true } }),
+      this.db.notificationDelivery.count({ where: { channel: ch, status: 'QUEUED', attempts: { gt: 0 } } }),
+    ]);
+    const counts = Object.fromEntries(byStatus.map((r) => [r.status, r._count._all]));
+    let smtp: Record<string, unknown> | null = null;
+    if (ch === 'EMAIL') {
+      const i = await getIntegration<Record<string, string>, Record<string, string>>(this.db, 'SMTP');
+      const relay = await getIntegration<Record<string, string>, Record<string, string>>(this.db, 'EMAIL_RELAY');
+      const test = await this.db.systemSetting.findUnique({ where: { key: 'integration.test.SMTP' } });
+      smtp = { configured: i.configured, enabled: i.enabled, sandbox: i.sandbox, host: i.config.host || null, from: i.config.from || null, relay: relay.configured, lastTest: test?.value ?? null };
+    }
+    return { data: { counts, total: Object.values(counts).reduce((a, b) => a + b, 0), retrying, lastSuccessAt: lastOk?.sentAt ?? null, lastFailure: lastFail, smtp } };
+  }
+
+  /** Re-queue a failed (or no-provider) delivery for another round of attempts. */
+  @Post('deliveries/:id/retry') @HttpCode(200) @RequirePermissions('notifications.send')
+  async retry(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    const r = await this.db.notificationDelivery.updateMany({ where: { id, status: { in: ['FAILED', 'DEV_LOGGED'] }, channel: { not: 'IN_APP' } }, data: { status: 'QUEUED', attempts: 0, lastError: null, nextAttemptAt: new Date() } });
+    if (!r.count) throw Errors.conflict('NOT_RETRYABLE');
+    await audit(this.db, a, 'notification.delivery_retried', 'NotificationDelivery', id);
+    return { data: { queued: true } };
   }
 }

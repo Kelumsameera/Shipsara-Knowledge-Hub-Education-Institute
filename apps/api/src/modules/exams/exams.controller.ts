@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
-import { Auth, AuthContext, Errors, PrismaService, RequirePermissions, ZodPipe, audit, branchFilter } from '../../common/core';
+import { Auth, AuthContext, Errors, PrismaService, RequirePermissions, ZodPipe, audit, branchFilter, emit } from '../../common/core';
 import { AccessService } from '../../common/access.service';
 import { ExamsService, SAVE_GRACE_MS, shuffle, gradeFor, Band } from './exams.service';
 
@@ -139,6 +139,7 @@ export class ExamsController {
     if (e.isOnline && !(await this.db.examQuestion.count({ where: { examinationId: id } }))) throw Errors.conflict('NO_QUESTIONS');
     const r = await this.db.examination.update({ where: { id }, data: { status: 'SCHEDULED' } });
     await audit(this.db, a, 'exam.scheduled', 'Examination', id);
+    await emit(this.db, 'exam.scheduled', { examinationId: id }, `exam.scheduled:${id}`);
     return { data: r };
   }
 

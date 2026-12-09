@@ -2,11 +2,12 @@ import { createHash } from 'crypto';
 import { Prisma } from '@skh/database';
 import type { Locale } from '@skh/i18n';
 import { t } from '@skh/i18n';
-import { notify, timeFor, dateFor } from './notify';
+import { notify, notifyAddress, timeFor, dateFor, validEmail } from './notify';
 
 type Tx = Prisma.TransactionClient;
 type Payload = Record<string, any>;
-const web = () => (process.env.PUBLIC_WEB_URL ?? process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',')[0];
+// Links in messages must never point at localhost from a deployed host.
+const web = () => (process.env.PUBLIC_WEB_URL ?? process.env.WEB_ORIGIN ?? (process.env.RENDER === 'true' || process.env.NODE_ENV === 'production' ? 'https://sipsara-knowledge-hub.vercel.app' : 'http://localhost:3000')).split(',')[0];
 
 async function pushTargets(tx: Tx, userId: string) {
   const devices = await tx.device.findMany({ where: { userId, pushToken: { not: null } }, select: { pushToken: true } });
@@ -57,6 +58,26 @@ async function attendance(tx: Tx, p: Payload, event: 'ATTENDANCE_CHECK_IN' | 'AT
   }
 }
 
+const money = (minor: unknown) => `Rs. ${(Number(minor) / 100).toLocaleString('en-LK', { minimumFractionDigits: 2 })}`;
+const ymd = (d: Date | null | undefined, l: Locale) => (d ? new Intl.DateTimeFormat(l === 'si' ? 'si-LK' : 'en-LK', { timeZone: 'Asia/Colombo', dateStyle: 'medium' }).format(d) : '—');
+const stamp = (p: Payload, fallback: string) => (typeof p.eventId === 'string' ? p.eventId : fallback);
+
+/** The student's own account plus verified guardians with accounts. */
+async function familyOf(tx: Tx, studentId: string) {
+  const out: { id: string; locale: Locale }[] = (await guardiansOf(tx, studentId)).map((g) => ({ id: g.guardian.user!.id, locale: g.guardian.user!.locale as Locale }));
+  const s = await tx.student.findUnique({ where: { id: studentId }, select: { userId: true } });
+  if (s?.userId) { const u = await tx.user.findUnique({ where: { id: s.userId }, select: { id: true, locale: true } }); if (u) out.push({ id: u.id, locale: u.locale as Locale }); }
+  return out;
+}
+
+/** Applicant addresses (student + guardians given on the form), unique, valid only. */
+async function applicantEmails(tx: Tx, studentId: string) {
+  const s = await tx.student.findUnique({ where: { id: studentId }, include: { guardians: { include: { guardian: true } } } });
+  if (!s) return { s: null, emails: [] as string[] };
+  const emails = [...new Set([s.email, ...s.guardians.map((g) => g.guardian.email)].filter(validEmail).map((e) => e.toLowerCase()))];
+  return { s, emails };
+}
+
 export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
   'attendance.check_in': (tx, p) => attendance(tx, p, 'ATTENDANCE_CHECK_IN'),
   'attendance.check_out': (tx, p) => attendance(tx, p, 'ATTENDANCE_CHECK_OUT'),
@@ -97,7 +118,7 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
     for (const g of await guardiansOf(tx, p.studentId)) {
       const u = g.guardian.user!;
       await notify(tx, {
-        userId: u.id, event: 'PAYMENT_RECEIVED', dedupeKey: `payment:${p.paymentId}:${u.id}`,
+        userId: u.id, event: 'PAYMENT_RECEIVED', dedupeKey: p.eventId ? `${p.eventId}:${u.id}` : `payment:${p.paymentId}:${u.id}`,
         vars: { studentName: studentName(student, u.locale as Locale), amount, receiptNo: String(p.receiptNo) },
         channels: await pushTargets(tx, u.id),
       });
@@ -304,8 +325,86 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
     });
   },
 
-  // Recorded for audit/analytics; no message.
-  'student.registered': async () => {},
+  /** Application received: email confirmation to the addresses on the form (no account exists yet). */
+  'student.registered': async (tx, p) => {
+    const { s, emails } = await applicantEmails(tx, p.studentId);
+    if (!s) return;
+    const id = stamp(p, `reg-${p.studentId}`);
+    for (const email of emails) await notifyAddress(tx, { event: 'REGISTRATION_RECEIVED', dedupeKey: `${id}:${email}`, locale: 'si', email, vars: { studentName: s.fullNameEn } });
+  },
+
+  /** Application not accepted. The internal reason is never included. */
+  'student.rejected': async (tx, p) => {
+    const { s, emails } = await applicantEmails(tx, p.studentId);
+    if (!s) return;
+    const id = stamp(p, `rej-${p.studentId}`);
+    for (const email of emails) await notifyAddress(tx, { event: 'REGISTRATION_DECLINED', dedupeKey: `${id}:${email}`, locale: 'si', email, vars: { studentName: s.fullNameEn } });
+  },
+
+  'exam.scheduled': async (tx, p) => {
+    const e = await tx.examination.findUnique({ where: { id: p.examinationId } });
+    if (!e?.classId) return;
+    const enrolled = await tx.enrollment.findMany({ where: { classId: e.classId, status: 'ACTIVE' }, select: { studentId: true } });
+    for (const { studentId } of enrolled) for (const r of await familyOf(tx, studentId)) {
+      await notify(tx, { userId: r.id, event: 'EXAM_SCHEDULED', dedupeKey: `exam.scheduled:${e.id}:${r.id}`,
+        vars: { examName: r.locale === 'si' ? e.titleSi ?? e.titleEn : e.titleEn, date: e.startsAt ? `${ymd(e.startsAt, r.locale)} ${timeFor(e.startsAt.toISOString(), r.locale)}` : '—' },
+        channels: await pushTargets(tx, r.id) });
+    }
+  },
+
+  'invoice.issued': async (tx, p) => {
+    const inv = await tx.invoice.findUnique({ where: { id: p.invoiceId }, include: { student: true } });
+    if (!inv || inv.total <= 0 || inv.status === 'PAID' || inv.status === 'VOID') return;
+    for (const r of await familyOf(tx, inv.studentId)) await notify(tx, { userId: r.id, event: 'INVOICE_ISSUED', dedupeKey: `invoice.issued:${inv.id}:${r.id}`,
+      vars: { studentName: studentName(inv.student, r.locale), invoiceNo: inv.number, amount: money(inv.total - inv.paidAmount), dueDate: ymd(inv.dueDate, r.locale), link: `${web()}/login` },
+      channels: await pushTargets(tx, r.id) });
+  },
+
+  /** Weekly reminder for an unpaid invoice past its due date (dedupe key carries the week). */
+  'invoice.overdue': async (tx, p) => {
+    const inv = await tx.invoice.findUnique({ where: { id: p.invoiceId }, include: { student: true } });
+    if (!inv || !['ISSUED', 'PARTIALLY_PAID'].includes(inv.status) || inv.total - inv.paidAmount <= 0) return;
+    for (const r of await familyOf(tx, inv.studentId)) await notify(tx, { userId: r.id, event: 'FEE_REMINDER', dedupeKey: `invoice.overdue:${inv.id}:${p.week}:${r.id}`,
+      vars: { studentName: studentName(inv.student, r.locale), invoiceNo: inv.number, amount: money(inv.total - inv.paidAmount), dueDate: ymd(inv.dueDate, r.locale), link: `${web()}/login` },
+      channels: await pushTargets(tx, r.id) });
+  },
+
+  'subscription.activated': async (tx, p) => {
+    const sub = await tx.subscription.findUnique({ where: { id: p.subscriptionId }, include: { package: true, student: true } });
+    if (!sub) return;
+    for (const r of await familyOf(tx, sub.studentId)) await notify(tx, { userId: r.id, event: 'SUBSCRIPTION_ACTIVE', dedupeKey: `subscription.activated:${sub.id}:${r.id}`,
+      vars: { studentName: studentName(sub.student, r.locale), packageName: r.locale === 'si' ? (sub.package as any).nameSi ?? sub.package.nameEn : sub.package.nameEn, endsAt: ymd(sub.endsAt, r.locale) },
+      channels: await pushTargets(tx, r.id) });
+  },
+
+  'subscription.expiring': async (tx, p) => {
+    const sub = await tx.subscription.findUnique({ where: { id: p.subscriptionId }, include: { package: true, student: true } });
+    if (!sub || sub.status !== 'ACTIVE') return;
+    for (const r of await familyOf(tx, sub.studentId)) await notify(tx, { userId: r.id, event: 'SUBSCRIPTION_EXPIRING', dedupeKey: `subscription.expiring:${sub.id}:${r.id}`,
+      vars: { studentName: studentName(sub.student, r.locale), packageName: r.locale === 'si' ? (sub.package as any).nameSi ?? sub.package.nameEn : sub.package.nameEn, endsAt: ymd(sub.endsAt, r.locale), link: `${web()}/login` },
+      channels: await pushTargets(tx, r.id) });
+  },
+
+  'class.recording_ready': async (tx, p) => {
+    const s = await tx.classSession.findUnique({ where: { id: p.sessionId }, include: { class: true } });
+    if (!s) return;
+    const enrolled = await tx.enrollment.findMany({ where: { classId: s.classId, status: 'ACTIVE' }, select: { studentId: true } });
+    for (const { studentId } of enrolled) for (const r of await familyOf(tx, studentId)) await notify(tx, { userId: r.id, event: 'RECORDING_READY', dedupeKey: `recording:${s.id}:${r.id}`,
+      vars: { className: r.locale === 'si' ? s.class.nameSi ?? s.class.nameEn : s.class.nameEn, date: ymd(s.startsAt, r.locale), link: `${web()}/login` },
+      channels: await pushTargets(tx, r.id) });
+  },
+
+  /** Contact form: one email to the institute inbox, one acknowledgement to the sender (no message text echoed back). */
+  'contact.submitted': async (tx, p) => {
+    const m = await tx.contactMessage.findUnique({ where: { id: p.contactId } });
+    if (!m) return;
+    const id = stamp(p, `contact-${m.id}`);
+    const inbox = ((await tx.systemSetting.findUnique({ where: { key: 'institute.contact' } }))?.value as { email?: string } | null)?.email
+      ?? (((await tx.integrationConfig.findUnique({ where: { kind: 'SMTP' } }))?.publicConfig as { replyTo?: string; from?: string } | null) ?? {}).replyTo
+      ?? (((await tx.integrationConfig.findUnique({ where: { kind: 'SMTP' } }))?.publicConfig as { from?: string } | null) ?? {}).from;
+    await notifyAddress(tx, { event: 'CONTACT_MESSAGE', dedupeKey: `${id}:inbox`, locale: 'en', email: inbox, vars: { name: m.name, email: m.email, phone: m.phone ?? '—', message: m.message } });
+    await notifyAddress(tx, { event: 'CONTACT_ACK', dedupeKey: `${id}:ack`, locale: 'si', email: m.email, vars: { name: m.name } });
+  },
 };
 
 /** Payload fields that carry secrets; removed from the outbox row once handled. */

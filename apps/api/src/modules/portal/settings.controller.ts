@@ -8,6 +8,7 @@ import {
   Put,
 } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
 import { z } from "zod";
 import {
   Auth,
@@ -27,6 +28,7 @@ import {
   invalidateSetting,
 } from "../../common/settings";
 import { maskSecret, getIntegration } from "../../common/integrations";
+import { randomToken } from "../../common/core";
 import { relayPost, sealSmtp, smtpSecure } from "@skh/config/dist/mailRelay";
 
 /** Integration field definitions. Secret fields are write-only: the API only ever returns a mask. */
@@ -244,6 +246,40 @@ export class SettingsController {
       ),
     });
     return { data: await this.view(kind) };
+  }
+
+  /**
+   * Send one branded test email through the Vercel email service. Only to the configured From/Reply-to address or
+   * the signed-in administrator's own email, so this can never be used to mail arbitrary people.
+   */
+  @Post("integrations/SMTP/test-email")
+  @HttpCode(200)
+  @RequirePermissions("integrations.manage")
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  async testEmail(@Auth() a: AuthContext, @Body(new ZodPipe(z.object({ to: z.string().trim().toLowerCase().max(254) }))) b: { to: string }) {
+    const i = await getIntegration<Record<string, string>, Record<string, string>>(this.db, "SMTP");
+    if (!i.configured) throw Errors.badRequest("NOT_CONFIGURED");
+    const me = await this.db.user.findUnique({ where: { id: a.userId }, select: { email: true } });
+    const allowed = [i.config.from, i.config.replyTo, me?.email].filter(Boolean).map((x) => String(x).toLowerCase());
+    if (!allowed.includes(b.to)) throw Errors.badRequest("RECIPIENT_NOT_ALLOWED");
+    const relay = await getIntegration<{ secret: string }, { url: string }>(this.db, "EMAIL_RELAY");
+    let result: { ok: boolean; code: string; messageId?: string };
+    if (!relay.configured || !relay.config.url || !relay.secrets.secret) result = { ok: false, code: "RELAY_NOT_CONFIGURED" };
+    else {
+      const port = Number(i.config.port ?? 587);
+      const smtp = { host: i.config.host, port, secure: smtpSecure(i.config.secure, port), user: i.config.user || undefined, pass: i.secrets.pass, from: i.config.from, fromName: i.config.fromName, replyTo: i.config.replyTo };
+      const subject = "Sipsara Knowledge Hub — test email · පරීක්ෂණ ඊමේල්";
+      const text = `This is a test email from Sipsara Knowledge Hub, sent ${new Date().toISOString()}.\nමෙය Sipsara Knowledge Hub වෙතින් යවන ලද පරීක්ෂණ ඊමේල් පණිවිඩයකි.\n${process.env.PUBLIC_WEB_URL || "https://sipsara-knowledge-hub.vercel.app"}`;
+      try {
+        const { emailHtml } = await import("@skh/worker/dist/adapters");
+        const r = await relayPost(relay.config.url, relay.secrets.secret, "send", { id: `test-${randomToken(8)}`, to: b.to, subject, text, html: emailHtml(subject, text), smtp: sealSmtp(relay.secrets.secret, smtp) }, 45_000);
+        result = { ok: r.ok, code: r.code ?? (r.ok ? "ACCEPTED" : `RELAY_${r.status}`), messageId: r.messageId };
+      } catch (e) {
+        result = { ok: false, code: /timeout|abort/i.test((e as Error).message) ? "TIMEOUT" : "RELAY_UNREACHABLE" };
+      }
+    }
+    await audit(this.db, a, "integration.test_email", "IntegrationConfig", "SMTP", { ok: result.ok, code: result.code });
+    return { data: { ...result, to: b.to, at: new Date().toISOString() } };
   }
 
   /** Real connection test against the provider. Results are recorded honestly; nothing is assumed to work. */
