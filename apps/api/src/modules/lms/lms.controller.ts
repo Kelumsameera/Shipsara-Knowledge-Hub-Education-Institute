@@ -1,3 +1,4 @@
+import { persistFile, removeStoredFile, sendStored } from '../../common/stored';
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
@@ -241,7 +242,9 @@ export class LmsController {
     if (!file) throw Errors.badRequest('RESOURCE_FILE_REQUIRED');
     try {
       if (b.lessonId) { const lesson = await this.courseOfLesson(b.lessonId); await this.assertCourseEditor(a, lesson.section.courseId); }
-      const row = await this.db.learningResource.create({ data: { titleEn: b.titleEn, titleSi: b.titleSi ?? null, category: b.category ?? null, lessonId: b.lessonId ?? null, storageKey: `resources/${path.basename(file.path)}`, mimeType: file.mimetype, sizeBytes: file.size, createdById: a.userId } });
+      const storageKey = `resources/${path.basename(file.path)}`;
+      await persistFile(this.db, storageKey, file);
+      const row = await this.db.learningResource.create({ data: { titleEn: b.titleEn, titleSi: b.titleSi ?? null, category: b.category ?? null, lessonId: b.lessonId ?? null, storageKey, mimeType: file.mimetype, sizeBytes: file.size, createdById: a.userId } });
       await audit(this.db, a, 'resource.uploaded', 'LearningResource', row.id, { size: file.size, mime: file.mimetype });
       return { data: { id: row.id, titleEn: row.titleEn, mimeType: row.mimeType, sizeBytes: row.sizeBytes } };
     } catch (e) { try { unlinkSync(file.path); } catch { /* already gone */ } throw e; }
@@ -251,6 +254,7 @@ export class LmsController {
   async deleteResource(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
     const row = await this.db.learningResource.findUnique({ where: { id } }); if (!row) throw Errors.notFound();
     await this.db.learningResource.delete({ where: { id } });
+    await removeStoredFile(this.db, row.storageKey);
     const file = path.join(STORAGE_DIR, row.storageKey); if (file.startsWith(STORAGE_DIR + path.sep)) try { unlinkSync(file); } catch { /* already absent */ }
     await audit(this.db, a, 'resource.deleted', 'LearningResource', id);
   }
@@ -263,9 +267,7 @@ export class LmsController {
       const sid = await this.learner(a);
       if (!(await this.entitled(sid, row.lesson.section.course))) throw Errors.forbidden('NO_ACCESS');
     }
-    const file = path.join(STORAGE_DIR, row.storageKey); if (!file.startsWith(STORAGE_DIR + path.sep)) throw Errors.notFound();
-    res.set({ 'Content-Type': row.mimeType, 'Content-Length': String(row.sizeBytes), 'Content-Disposition': `attachment; filename="${row.titleEn.replace(/[^a-z0-9._-]/gi, '_')}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
-    createReadStream(file).pipe(res);
+    await sendStored(this.db, res, row.storageKey, row.titleEn, row.mimeType);
   }
 
   @Post('courses/:id/images/:kind')
@@ -282,6 +284,7 @@ export class LmsController {
     if (!file || !['thumbnail','cover'].includes(kind)) throw Errors.badRequest('IMAGE_REQUIRED');
     const storageKey = `course-images/${path.basename(file.path)}`;
     try {
+      await persistFile(this.db, storageKey, file);
       await this.db.course.update({ where: { id }, data: kind === 'thumbnail' ? { thumbnailKey: storageKey } : { coverKey: storageKey } });
       await audit(this.db, a, `course.${kind}_uploaded`, 'Course', id, { mime: file.mimetype, size: file.size });
       return { data: { kind, storageKey } };
@@ -342,11 +345,8 @@ export class LmsController {
     const course = await this.db.course.findFirst({ where: { slug, isPublished: true, status: 'PUBLISHED' }, select: kind === 'thumbnail' ? { thumbnailKey: true } : { coverKey: true } });
     const key = kind === 'thumbnail' ? (course as { thumbnailKey?: string | null } | null)?.thumbnailKey : (course as { coverKey?: string | null } | null)?.coverKey;
     if (!course || !key) throw Errors.notFound();
-    const file = path.join(STORAGE_DIR, key);
-    if (!file.startsWith(STORAGE_DIR + path.sep)) throw Errors.notFound();
-    const ext = path.extname(file).toLowerCase();
-    res.set({ 'Content-Type': ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' });
-    createReadStream(file).pipe(res);
+    const ext = path.extname(key).toLowerCase();
+    await sendStored(this.db, res, key, `course-${kind}${ext}`, ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg', { inline: true, cache: 'public, max-age=300' });
   }
 
   /** Has this student got access to the course right now? */

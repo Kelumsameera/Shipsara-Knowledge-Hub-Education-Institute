@@ -1,3 +1,4 @@
+import { persistFile, sendStored } from "../../common/stored";
 import {
   Body,
   Controller,
@@ -278,6 +279,7 @@ export class SupportController {
       const body = String(raw?.body ?? "").trim();
       if (!body) throw Errors.badRequest("MESSAGE_REQUIRED");
       const key = acceptUpload(file, "support");
+      await persistFile(this.db, key, file!);
       const row = await this.db.$transaction(async (tx) => {
         const m = await tx.supportMessage.create({
           data: { ticketId: id, authorId: a.userId, body, attachmentKey: key },
@@ -320,7 +322,8 @@ export class SupportController {
     });
     if (!m?.attachmentKey) throw Errors.notFound();
     await this.visible(a, m.ticketId);
-    sendPrivate(
+    await sendStored(
+      this.db,
       res,
       m.attachmentKey,
       "support-attachment",

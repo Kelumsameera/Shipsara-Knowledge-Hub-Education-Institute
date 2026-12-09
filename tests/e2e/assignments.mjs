@@ -71,6 +71,14 @@ const subId = subs.body.data[0]?.id;
 check('teacher sees submission', subs.body.data.length === 1 && subs.body.data[0].status === 'SUBMITTED');
 check('reception cannot view submissions', (await call('GET', `/assignments/${aid}/submissions`, reception)).status === 403);
 check('teacher downloads submission file', (await call('GET', `/submissions/${subId}/file`, teacher)).status === 200);
+// Durable storage: wipe the API's upload folders (as a Render redeploy does) and download again.
+if (process.env.STORAGE_DIR) {
+  const { rmSync } = await import('node:fs');
+  for (const d of ['assignments', 'submissions']) rmSync(`${process.env.STORAGE_DIR}/${d}`, { recursive: true, force: true });
+  const after = await call('GET', `/submissions/${subId}/file`, teacher);
+  check('submission file survives a wiped disk', after.status === 200, String(after.status));
+  check('assignment attachment survives a wiped disk', (await call('GET', `/assignments/${aid}/attachment`, student)).status === 200);
+}
 check('marks above max rejected', (await call('PUT', `/submissions/${subId}/mark`, teacher, { marks: 25 })).status === 400);
 check('teacher marks', (await call('PUT', `/submissions/${subId}/mark`, teacher, { marks: 17, feedback: 'Good structure.' })).status === 200);
 let r = (await call('GET', '/me/assignments', student)).body.data.find((x) => x.id === aid);

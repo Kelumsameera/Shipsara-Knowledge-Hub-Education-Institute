@@ -23,7 +23,7 @@ function tryDrawPdfImage(doc: PDFKit.PDFDocument, bytes: Uint8Array | null | und
 }
 
 const definitionSchema = z.object({
-  elements: z.array(z.record(z.unknown())).max(500),
+  elements: z.array(z.record(z.string(), z.unknown())).max(500),
   pages: z.number().int().min(1).max(50).optional(),
 }).passthrough();
 

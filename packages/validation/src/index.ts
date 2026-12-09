@@ -74,7 +74,7 @@ export const studentRegistrationSchema = z.object({
   classIds: z.array(z.string().uuid()).max(20).default([]),
   courseIds: z.array(z.string().uuid()).max(20).default([]),
   consentDataProcessing: z.literal(true, {
-    errorMap: () => ({ message: "validation.consentRequired" }),
+    error: "validation.consentRequired",
   }),
   consentRecording: z.boolean().default(false),
 });

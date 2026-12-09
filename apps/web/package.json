@@ -9,7 +9,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@neon/auth": "^0.8.2",
     "@skh/config": "workspace:*",
     "@skh/i18n": "workspace:*",
     "@skh/validation": "workspace:*",

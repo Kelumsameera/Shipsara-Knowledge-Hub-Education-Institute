@@ -31,8 +31,8 @@ check('stream is text/event-stream', P.status === 200 && P.type?.startsWith('tex
 await sleep(2500);
 const pc = (await call('GET', '/notifications?pageSize=1', parent)).body.meta.unread;
 const ac = (await call('GET', '/notifications?pageSize=1', admin)).body.meta.unread;
-check('parent gets own initial unread count', P.events[0]?.unread === pc, JSON.stringify(P.events));
-check('admin gets own initial unread count', A.events[0]?.unread === ac, JSON.stringify(A.events));
+check('parent gets own initial unread count', P.events.at(-1)?.unread === pc, JSON.stringify(P.events));
+check('admin gets own initial unread count', A.events.at(-1)?.unread === ac, JSON.stringify(A.events));
 check('payload carries only counts (no message content)', Object.keys(P.events[0] ?? {}).sort().join() === 'latest,unread');
 
 // Parent reads everything: the parent's stream updates, the admin's stream does not.

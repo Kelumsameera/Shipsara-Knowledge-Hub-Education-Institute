@@ -11,7 +11,7 @@ const lkPhoneOpt = z.string().max(20).optional().nullable();
  * Simple reference entities share one controller. Each declares its Prisma delegate, validation,
  * permissions and whether it is branch-scoped. Deleting is refused when other records depend on the row.
  */
-interface Entity { model: string; create: z.AnyZodObject; read: string; manage: string; branchField?: string; search?: string[]; orderBy?: Record<string, 'asc' | 'desc'> }
+interface Entity { model: string; create: z.ZodObject<any>; read: string; manage: string; branchField?: string; search?: string[]; orderBy?: Record<string, 'asc' | 'desc'> }
 const ENTITIES: Record<string, Entity> = {
   branches: {
     model: 'branch', read: 'branches.read', manage: 'branches.manage', search: ['name', 'code'], orderBy: { name: 'asc' },

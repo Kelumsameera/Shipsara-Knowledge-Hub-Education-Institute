@@ -5,6 +5,7 @@ import type { Response } from 'express';
 import { z } from 'zod';
 import { Auth, AuthContext, Errors, PrismaService, ZodPipe, audit, emit } from '../../common/core';
 import { AccessService } from '../../common/access.service';
+import { persistFile, sendStored } from '../../common/stored';
 import { Upload, acceptUpload, discard, privateUpload, safeName, sendPrivate, mimeOf } from '../../common/files';
 
 const uuid = z.string().uuid();
@@ -67,6 +68,7 @@ export class AssignmentsController {
   async attach(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @UploadedFile() file?: Upload) {
     try { await this.staff(a, id); } catch (e) { discard(file); throw e; }
     const key = acceptUpload(file, 'assignments');
+    await persistFile(this.db, key, file!);
     await this.db.assignment.update({ where: { id }, data: { attachmentKey: key, attachmentName: safeName(file!.originalname) } });
     return { data: { name: safeName(file!.originalname), size: file!.size } };
   }
@@ -131,7 +133,7 @@ export class AssignmentsController {
     if (!x?.attachmentKey) throw Errors.notFound();
     if (a.role === 'STUDENT' || a.role === 'PARENT') await this.learner(a, id, studentId);
     else await this.access.assertClass(a, x.classId, 'classes.read');
-    sendPrivate(res, x.attachmentKey, x.attachmentName ?? 'attachment', mimeOf(x.attachmentName ?? ''));
+    await sendStored(this.db, res, x.attachmentKey, x.attachmentName ?? 'attachment', mimeOf(x.attachmentName ?? ''));
   }
 
   private async editable(sid: string, x: { id: string; dueAt: Date; allowResubmit: boolean }) {
@@ -161,6 +163,7 @@ export class AssignmentsController {
       await this.editable(sid, r.x);
     } catch (e) { discard(file); throw e; }
     const key = acceptUpload(file, 'submissions');
+    await persistFile(this.db, key, file!);
     const s = await this.db.submission.upsert({ where: { assignmentId_studentId: { assignmentId: id, studentId: sid } }, create: { assignmentId: id, studentId: sid, fileKey: key, fileName: safeName(file!.originalname) }, update: { fileKey: key, fileName: safeName(file!.originalname) } });
     return { data: { id: s.id, fileName: s.fileName } };
   }
@@ -184,6 +187,6 @@ export class AssignmentsController {
     if (!s?.fileKey) throw Errors.notFound();
     if (a.role === 'STUDENT' || a.role === 'PARENT') await this.access.assertStudent(a, s.studentId, 'view');
     else await this.access.assertClass(a, s.assignment.classId, 'assignments.manage');
-    sendPrivate(res, s.fileKey, s.fileName ?? 'submission', mimeOf(s.fileName ?? ''));
+    await sendStored(this.db, res, s.fileKey, s.fileName ?? 'submission', mimeOf(s.fileName ?? ''));
   }
 }
