@@ -5,7 +5,7 @@ import type { ScanInput } from '@skh/validation';
 import type { ScanResult } from '@skh/types';
 import { PrismaService, AuthContext, Errors, audit, emit, Tx } from '../../common/core';
 import { AccessService } from '../../common/access.service';
-import { decide, finalize, parseQr, signDigitalQr } from './attendance.logic';
+import { decide, finalize, parseQr, signDigitalQr, MIN_STAY_MS } from './attendance.logic';
 import { dispatchNow } from '@skh/worker/dist/dispatch';
 import type { Response } from 'express';
 import { sendPrivateInline, sendPrivateInlineBytes, mimeOf } from '../../common/files';
@@ -120,7 +120,12 @@ export class AttendanceService {
       const d = decide(prev, input.direction, at, session, grace);
       const name = student!.preferredName ?? student!.fullNameEn;
       if (!d.ok) {
-        if (d.code === 'DUPLICATE_CHECK_IN' || d.code === 'ALREADY_CHECKED_OUT' || d.code === 'TOO_SOON') {
+        if (d.code === 'TOO_SOON') {
+          // Early check-out is not a duplicate: nothing was recorded, and the student can check out after the minimum stay.
+          const allowedAt = new Date(prev!.checkInAt!.getTime() + MIN_STAY_MS);
+          return { status: 'TOO_SOON' as const, studentName: name, studentNo: student!.studentNo, attendanceStatus: prev!.status, at: prev!.checkInAt!.toISOString(), checkOutAllowedAt: allowedAt.toISOString(), minStayMinutes: Math.round(MIN_STAY_MS / 60_000), ...extra };
+        }
+        if (d.code === 'DUPLICATE_CHECK_IN' || d.code === 'ALREADY_CHECKED_OUT') {
           return { status: 'DUPLICATE' as const, studentName: name, studentNo: student!.studentNo, attendanceStatus: prev!.status, at: (d.code === 'DUPLICATE_CHECK_IN' ? prev!.checkInAt : prev!.checkOutAt ?? prev!.checkInAt ?? at)!.toISOString(), ...extra };
         }
         throw Errors.conflict(d.code);

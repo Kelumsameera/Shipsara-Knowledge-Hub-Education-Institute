@@ -442,6 +442,12 @@ const STAFF: NavGroup[] = [
       },
       { href: "/settings", key: "ui.n.settings", icon: Settings },
       {
+        href: "/admin/system",
+        key: "sh.title",
+        icon: Activity,
+        perm: "settings.manage",
+      },
+      {
         href: "/admin/backup",
         key: "ui.n.backup",
         icon: DatabaseBackup,
@@ -657,6 +663,7 @@ function AdminSidebar({
   const router = useRouter();
   async function logout() {
     await api("/auth/logout", { method: "POST" }).catch(() => {});
+    try { localStorage.removeItem("skh_signed_in"); } catch {}
     router.replace("/login");
   }
   const [filter, setFilter] = useState("");
@@ -1224,6 +1231,7 @@ function UserProfileMenu({ me }: { me: Me }) {
   const roleKeys = [...new Set(me.roles.map((r) => r.role.key))];
   async function logout() {
     await api("/auth/logout", { method: "POST" }).catch(() => {});
+    try { localStorage.removeItem("skh_signed_in"); } catch {}
     router.replace("/login");
   }
   async function switchRole(role: string) {
@@ -1493,7 +1501,7 @@ export function PortalShell({
       .then((r) => {
         if (roles && !roles.includes(r.data.activeRole))
           router.replace(homeFor(r.data.activeRole));
-        else setMe(r.data);
+        else { setMe(r.data); try { localStorage.setItem("skh_signed_in", "1"); } catch {} }
       })
       .catch(() => router.replace(`/login?next=${encodeURIComponent(path)}`));
   }, [path, roles, router]);

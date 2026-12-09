@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { BookOpen, House, Info, Layers, LogIn, Phone, Search, UserPlus, UsersRound } from 'lucide-react';
+import { BookOpen, House, Info, Layers, Phone, Search, UsersRound } from 'lucide-react';
 import { t } from '@skh/i18n';
 import type { Locale } from '@skh/i18n';
 import { LangSwitch } from './LangSwitch';
+import { SiteAccount } from './SiteAccount';
 import { publicGet } from '@/lib/server';
 
 const suppliedContact = {
@@ -39,8 +40,7 @@ export function SiteHeader({ locale, home = false }: { locale: Locale; home?: bo
         <div className="sipsara-site-actions">
           <LangSwitch className="btn btn-sm sipsara-lang" />
           <Link className="sipsara-site-search" href="/classes" aria-label={t(locale, 'web.findClass')} title={t(locale, 'web.findClass')}><Search size={21} aria-hidden /></Link>
-          <Link className="btn btn-ghost btn-sm" href="/login"><LogIn size={17} aria-hidden />{t(locale, 'nav.login')}</Link>
-          <Link className="btn btn-primary btn-sm" href="/register"><UserPlus size={17} aria-hidden />{t(locale, 'nav.register')}</Link>
+          <SiteAccount />
         </div>
       </div>
     </header>

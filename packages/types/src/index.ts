@@ -22,7 +22,10 @@ export interface AuthUser {
 }
 
 export interface ScanResult {
-  status: 'RECORDED' | 'DUPLICATE' | 'PENDING_REVIEW';
+  status: 'RECORDED' | 'DUPLICATE' | 'TOO_SOON' | 'PENDING_REVIEW';
+  /** TOO_SOON only: earliest time a check-out will be accepted. */
+  checkOutAllowedAt?: string;
+  minStayMinutes?: number;
   studentName: string;
   studentNo: string | null;
   attendanceStatus: string;

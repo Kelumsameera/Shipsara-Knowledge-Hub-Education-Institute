@@ -75,7 +75,7 @@ function Scanner() {
       const r = await api('/attendance/scan', { method: 'POST', body: ev });
       const d = r.data;
       const kind: Scan['kind'] = d.status === 'RECORDED' ? 'ok' : 'warn';
-      const text = d.status === 'RECORDED' ? t('web.recorded') : d.status === 'DUPLICATE' ? t('web.duplicateWarn') : t('web.pendingReview');
+      const text = d.status === 'RECORDED' ? t('web.recorded') : d.status === 'DUPLICATE' ? t('web.duplicateWarn') : d.status === 'TOO_SOON' ? t('web.tooSoonWarn', { n: d.minStayMinutes ?? 2, time: new Date(d.checkOutAllowedAt).toLocaleTimeString(l === 'si' ? 'si-LK' : 'en-LK', { timeZone: 'Asia/Colombo', hour: '2-digit', minute: '2-digit' }) }) : t('web.pendingReview');
       setResult({ kind, text, d, photo: null });
       if (d.hasPhoto && d.studentId) fetchPrivateBlob(`/api/v1/attendance/sessions/${sid}/students/${d.studentId}/photo`).then((b) => { const u = URL.createObjectURL(b); setResultRaw((cur) => { if (cur && cur.d === d) return { ...cur, photo: u }; URL.revokeObjectURL(u); return cur; }); }).catch(() => {});
       loadRoster();
@@ -87,7 +87,7 @@ function Scanner() {
       } else setResult({ kind: 'bad', text: errorMessage(e, t) });
     }
     setInput(''); busy.current = false;
-  }, [sid, dir, t, loadRoster, setResult]);
+  }, [sid, dir, t, l, loadRoster, setResult]);
 
   useEffect(() => {
     if (!camera) return;
@@ -221,7 +221,7 @@ function ScanCard({ r }: { r: Scan }) {
     <div role="status" aria-live="assertive" className={`scan-card scan-card-${r.kind}`}>
       <div className="scan-card-photo">{r.photo ? <img src={r.photo} alt="" /> : <span aria-hidden>{(d.studentName || '?').slice(0, 1)}</span>}</div>
       <div className="scan-card-body">
-        <div className="scan-card-status">{r.kind === 'ok' ? '✓' : '⚠'} {d.status === 'DUPLICATE' ? r.text : d.direction === 'OUT' ? t('web.scanCheckedOut') : t('web.scanCheckedIn')}</div>
+        <div className="scan-card-status">{r.kind === 'ok' ? '✓' : '⚠'} {d.status === 'DUPLICATE' || d.status === 'TOO_SOON' ? r.text : d.direction === 'OUT' ? t('web.scanCheckedOut') : t('web.scanCheckedIn')}</div>
         <strong className="scan-card-name">{d.studentName}</strong>
         <div className="muted">{d.studentNo}{d.className ? ` · ${l === 'si' ? d.classNameSi || d.className : d.className}` : ''}</div>
         <div className="muted">{t(`attendanceStatus.${d.attendanceStatus}`)} · {fmtTime(d.at, l)}</div>
