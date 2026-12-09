@@ -1,15 +1,59 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Ip, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { createHash } from 'node:crypto';
+import { sendEventSoon } from '../../common/dispatch';
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
-import { Auth, AuthContext, PrismaService, Public, RequirePermissions, ZodPipe, Errors, audit, branchFilter } from '../../common/core';
+import { Auth, AuthContext, PrismaService, Public, RequirePermissions, ZodPipe, Errors, audit, branchFilter, AppError } from '../../common/core';
 import { AccessService } from '../../common/access.service';
 import { colomboDay } from '../attendance/attendance.service';
 
 /** Public, unauthenticated catalogue for the website. Only data marked public is exposed. */
+const contactBody = z.object({
+  name: z.string().trim().min(2).max(80),
+  email: z.string().trim().toLowerCase().max(254).regex(/^[^\s@<>,;"']+@[^\s@<>,;"']+\.[A-Za-z]{2,}$/),
+  phone: z.string().trim().max(20).regex(/^[+\d][\d\s-]{6,19}$/).optional().or(z.literal('')),
+  message: z.string().trim().min(5).max(2000),
+  website: z.string().max(200).optional(), // honeypot: real visitors leave it empty; bots get a silent 202
+});
+
+const opt = (n: number) => z.string().trim().max(n).optional().nullable().transform((v) => v || null);
+const cmsPageBody = z.object({
+  titleEn: z.string().trim().min(1).max(200), titleSi: opt(200),
+  bodyEn: z.string().max(50_000), bodySi: z.string().max(50_000).optional().nullable(),
+  isPublished: z.boolean(),
+  seoTitleEn: opt(70), seoTitleSi: opt(70), seoDescEn: opt(170), seoDescSi: opt(170),
+  heroImage: z.string().trim().max(500).regex(/^(\/[\w\-./]+|https:\/\/[^\s"'<>]+)$/).optional().nullable().or(z.literal('')).transform((v) => v || null),
+});
+
 @ApiTags('public')
+
 @Controller('public')
 export class PublicController {
   constructor(private db: PrismaService) {}
+
+  /**
+   * Public contact form. Not a relay: the institute inbox is fixed server-side, and the sender's own address only
+   * receives a fixed acknowledgement (their text is never echoed back to them). Limited per IP and per address.
+   */
+  @Public() @Post('contact') @HttpCode(202) @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  async contact(@Body(new ZodPipe(contactBody)) b: z.infer<typeof contactBody>, @Ip() ip: string) {
+    if (b.website) return { data: { received: true } }; // bot: accept silently, send nothing
+    const ipHash = createHash('sha256').update(`contact:${ip ?? ''}`).digest('hex').slice(0, 32);
+    const day = new Date(Date.now() - 86_400_000);
+    const [byIp, byEmail] = await Promise.all([
+      this.db.contactMessage.count({ where: { ipHash, createdAt: { gt: day } } }),
+      this.db.contactMessage.count({ where: { email: b.email, createdAt: { gt: day } } }),
+    ]);
+    if (byIp >= 10 || byEmail >= 3) throw new AppError(429, 'TOO_MANY_MESSAGES');
+    const m = await this.db.$transaction(async (tx) => {
+      const row = await tx.contactMessage.create({ data: { name: b.name, email: b.email, phone: b.phone || null, message: b.message, ipHash } });
+      await tx.outboxEvent.create({ data: { type: 'contact.submitted', payload: { contactId: row.id, eventId: `contact-${row.id}` }, dedupeKey: `contact.submitted:${row.id}` } });
+      return row;
+    });
+    sendEventSoon(this.db, `contact.submitted:${m.id}`);
+    return { data: { received: true } };
+  }
 
   @Public() @Get('catalog')
   async catalog() {
@@ -143,7 +187,7 @@ export class AdminController {
 
   @Put('cms/pages/:slug') @RequirePermissions('cms.manage')
   async savePage(@Auth() a: AuthContext, @Param('slug') slug: string,
-    @Body(new ZodPipe(z.object({ titleEn: z.string().min(1).max(200), titleSi: z.string().max(200).optional().nullable(), bodyEn: z.string().max(50_000), bodySi: z.string().max(50_000).optional().nullable(), isPublished: z.boolean() }))) b: { titleEn: string; titleSi?: string | null; bodyEn: string; bodySi?: string | null; isPublished: boolean }) {
+    @Body(new ZodPipe(cmsPageBody)) b: z.infer<typeof cmsPageBody>) {
     if (!/^[a-z0-9-]{2,60}$/.test(slug)) throw Errors.badRequest('SLUG');
     const p = await this.db.cmsPage.upsert({ where: { slug }, create: { slug, ...b }, update: b });
     await audit(this.db, a, 'cms.page_saved', 'CmsPage', p.id, { slug, isPublished: b.isPublished });

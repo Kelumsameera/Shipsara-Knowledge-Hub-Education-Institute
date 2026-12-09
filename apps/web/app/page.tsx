@@ -4,6 +4,7 @@ import { ArrowRight, BookOpen, ChartNoAxesCombined, GraduationCap, MonitorPlay, 
 import { t } from '@skh/i18n';
 import { getLocale, publicGet } from '@/lib/server';
 import { SiteHeader, SiteFooter, ContactList, SocialLinks } from '@/components/SiteChrome';
+import { ContactForm } from '@/components/ContactForm';
 import { WhatsappIcon } from '@/components/SocialIcons';
 import { contactFrom, directionsLink, waLink } from '@/lib/contact';
 import { ClassList, PublicClass } from '@/components/ClassList';
@@ -158,7 +159,7 @@ export default async function Home() {
           <div className="wrap">
             <h2 id="contact-title">{t(locale, 'web.contactTitle')}</h2>
             <p className="muted" style={{ marginTop: 0 }}>{t(locale, 'web.contactLead')}</p>
-            <div className="contact-grid contact-grid-single">
+            <div className="contact-grid">
               <div className="panel contact-card">
                 <ContactList c={contact} locale={locale} />
                 {(catalog?.branches ?? []).length > 1 && <div className="contact-branches">
@@ -170,6 +171,7 @@ export default async function Home() {
                 </div>
                 <SocialLinks c={contact} className="site-social site-social-light" />
               </div>
+              <ContactForm locale={locale} />
             </div>
           </div>
         </section>

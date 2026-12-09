@@ -276,6 +276,21 @@ model Student {
   @@index([fullNameEn])
 }
 
+/** Public contact-form messages. Emails go to the institute and an acknowledgement to the sender. */
+model ContactMessage {
+  id        String    @id @default(uuid())
+  name      String
+  email     String
+  phone     String?
+  message   String
+  ipHash    String?
+  createdAt DateTime  @default(now())
+  handledAt DateTime?
+
+  @@index([email, createdAt])
+  @@index([ipHash, createdAt])
+}
+
 /** Durable bytes for uploaded files (assignments, submissions, support, course resources/images), keyed by storage key. */
 model StoredFile {
   key       String   @id
@@ -1470,7 +1485,7 @@ model NotificationTemplate {
 
 model Notification {
   id         String    @id @default(uuid())
-  userId     String
+  userId     String? // null: sent to an address with no account (e.g. an applicant)
   event      String
   category   String
   title      String
@@ -1479,7 +1494,7 @@ model Notification {
   dedupeKey  String?   @unique
   readAt     DateTime?
   createdAt  DateTime  @default(now())
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
   deliveries NotificationDelivery[]
 
   @@index([userId, readAt])
@@ -1639,6 +1654,12 @@ model CmsPage {
   bodyEn    String
   bodySi    String?
   isPublished Boolean @default(false)
+  // SEO and presentation, edited in Admin → Pages
+  seoTitleEn String?
+  seoTitleSi String?
+  seoDescEn  String?
+  seoDescSi  String?
+  heroImage  String? // site-relative path (/brand/…) or https URL
   updatedAt DateTime @updatedAt
 }
 

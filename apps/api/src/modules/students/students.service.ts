@@ -18,6 +18,7 @@ import {
   sha256,
 } from "../../common/core";
 import { AccessService } from "../../common/access.service";
+import { sendEventSoon } from "../../common/dispatch";
 import { consentDecisionOrder } from "../../common/recording-consent";
 import {
   acceptUpload,
@@ -135,7 +136,8 @@ export class StudentsService {
         { duplicates: duplicates.map((d) => d.id) },
         input.branchId,
       );
-      await emit(tx, "student.registered", { studentId: student.id });
+      await emit(tx, "student.registered", { studentId: student.id, eventId: `reg-${student.id}` }, `student.registered:${student.id}`);
+      sendEventSoon(this.db, `student.registered:${student.id}`);
       return {
         id: student.id,
         status: student.status,
@@ -331,6 +333,9 @@ export class StudentsService {
       { reason },
       s.branchId,
     );
+    // The applicant is told the application was not accepted; the internal reason is not sent.
+    await emit(this.db, "student.rejected", { studentId: id, eventId: `rej-${id}` }, `student.rejected:${id}`);
+    sendEventSoon(this.db, `student.rejected:${id}`);
   }
 
   async enroll(auth: AuthContext, studentId: string, classId: string) {

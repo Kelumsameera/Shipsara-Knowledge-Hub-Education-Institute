@@ -104,6 +104,22 @@ async function generateSessions() {
   if (created) console.log(`Generated ${created} class sessions (${from} → ${to}).`);
 }
 
+/**
+ * Subscription-expiry and overdue-fee reminders. Runs at most every 30 minutes; dedupe keys make repeats harmless
+ * (one expiry notice per subscription, one overdue reminder per invoice per ISO week).
+ */
+let lastReminderRun = 0;
+export async function scheduleFinanceReminders(now = new Date()) {
+  if (now.getTime() - lastReminderRun < 30 * 60_000) return;
+  lastReminderRun = now.getTime();
+  const soon = await db.subscription.findMany({ where: { status: 'ACTIVE', endsAt: { gt: now, lte: new Date(now.getTime() + 3 * 86_400_000) } }, select: { id: true }, take: 500 });
+  if (soon.length) await db.outboxEvent.createMany({ data: soon.map((x) => ({ type: 'subscription.expiring', payload: { subscriptionId: x.id }, dedupeKey: `subscription.expiring:${x.id}` })), skipDuplicates: true });
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const overdue = await db.invoice.findMany({ where: { status: { in: ['ISSUED', 'PARTIALLY_PAID'] }, dueDate: { lt: today } }, select: { id: true }, take: 500 });
+  const week = `${now.getUTCFullYear()}-W${Math.ceil(((today.getTime() - Date.UTC(now.getUTCFullYear(), 0, 1)) / 86_400_000 + 1) / 7)}`;
+  if (overdue.length) await db.outboxEvent.createMany({ data: overdue.map((x) => ({ type: 'invoice.overdue', payload: { invoiceId: x.id, week }, dedupeKey: `invoice.overdue:${x.id}:${week}` })), skipDuplicates: true });
+}
+
 /** ACTIVE → GRACE_PERIOD after the end date; EXPIRED (access revoked) after grace. Runs every scheduler tick. */
 async function expireSubscriptions() {
   const now = new Date();
@@ -147,7 +163,7 @@ async function main() {
   await Promise.all([
     loop('outbox', processOutbox, 1000),
     loop('delivery', processDeliveries, 2000),
-    loop('scheduler', async () => { await scheduleReminders(); await generateSessions(); await expireSubscriptions(); stats.lastSchedulerAt = new Date().toISOString(); }, 60_000),
+    loop('scheduler', async () => { await scheduleReminders(); await generateSessions(); await expireSubscriptions(); await scheduleFinanceReminders(); stats.lastSchedulerAt = new Date().toISOString(); }, 60_000),
   ]);
   clearInterval(beat);
   await heartbeat().catch(() => undefined);
@@ -178,7 +194,7 @@ export function startEmbeddedWorker(): { stop: () => Promise<void> } {
   const loops = Promise.all([
     loop('outbox', processOutbox, 1000),
     loop('delivery', processDeliveries, 2000),
-    loop('scheduler', async () => { await scheduleReminders(); await generateSessions(); await expireSubscriptions(); stats.lastSchedulerAt = new Date().toISOString(); }, 60_000),
+    loop('scheduler', async () => { await scheduleReminders(); await generateSessions(); await expireSubscriptions(); await scheduleFinanceReminders(); stats.lastSchedulerAt = new Date().toISOString(); }, 60_000),
   ]);
   log('embedded.started', { owner: OWNER });
   return { stop: async () => { stopping = true; clearInterval(beat); await loops.catch(() => undefined); await db.$disconnect(); } };
