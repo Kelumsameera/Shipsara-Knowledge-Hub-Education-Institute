@@ -101,7 +101,7 @@ async function generateSessions() {
   if (Date.now() - lastGeneration < 3600_000) return;
   lastGeneration = Date.now();
   const from = colomboDate(new Date()), to = colomboDate(new Date(Date.now() + 21 * 86_400_000));
-  const classes = await db.class.findMany({ where: { isActive: true }, include: { schedules: true } });
+  const classes = await db.class.findMany({ where: { isActive: true }, include: { schedules: { where: { pausedAt: null } } } });
   let created = 0;
   for (const c of classes) {
     const hol = await db.holiday.findMany({ where: { date: { gte: new Date(from), lte: new Date(to) }, OR: [{ branchId: null }, { branchId: c.branchId }] } });

@@ -5,7 +5,7 @@
  * student and parent portals read, so all views stay on one set of session records.
  */
 import { useState } from 'react';
-import { CalendarPlus, Pencil, Plus, RefreshCw, Square, Trash2 } from 'lucide-react';
+import { CalendarPlus, Pause, Pencil, Play, Plus, RefreshCw, Square, Trash2 } from 'lucide-react';
 import { useLocale, useT, pick } from '@/lib/i18n';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { day, time12 } from '@/lib/format';
@@ -170,29 +170,30 @@ function SlotForm({ cls, slot, rooms, onDone, onCancel }: { cls: any; slot?: any
 }
 
 /** Stop a weekly time, with an explicit choice for its future sessions. */
-function EndSlotForm({ slot, onDone, onCancel }: { slot: any; onDone: () => void; onCancel: () => void }) {
+function EndSlotForm({ slot, pause = false, onDone, onCancel }: { slot: any; pause?: boolean; onDone: () => void; onCancel: () => void }) {
   const t = useT(); const toast = useToast();
   const [future, setFuture] = useState<'remove' | 'keep' | 'cancel'>('remove');
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); if (busy) return;
     const reason = String(new FormData(e.currentTarget).get('reason') ?? '').trim();
-    if (future === 'cancel' && reason.length < 3) { setErr(t('sch.err.REASON_REQUIRED')); return; }
+    if ((pause || future === 'cancel') && reason.length < 3) { setErr(t('sch.err.REASON_REQUIRED')); return; }
     setBusy(true); setErr(null);
-    try { const r = await api(`/schedules/${slot.id}/end`, { method: 'POST', body: { future, reason: reason || undefined } }); toast(true, t('sch.slotEnded', { n: r.data.affected })); onDone(); }
+    try { const r = await api(`/schedules/${slot.id}/${pause ? 'pause' : 'end'}`, { method: 'POST', body: { future, reason: reason || undefined } }); toast(true, t(pause ? 'sch.slotPaused' : 'sch.slotEnded', { n: r.data.affected })); onDone(); }
     catch (ex) { setErr(scheduleError(ex, t)); setBusy(false); }
   }
   return <form className="panel sch-form" onSubmit={submit}>
-    <h3>{t('sch.endSlot')}</h3>
+    <h3>{t(pause ? 'sch.pauseTitle' : 'sch.endSlot')}</h3>
+    {pause && <p className="muted" style={{ marginTop: 0 }}>{t('sch.pauseHint')}</p>}
     {err && <div className="alert alert-bad" role="alert">{err}</div>}
-    <fieldset className="sch-fieldset"><legend>{t('sch.futureEnd')}</legend>
+    <fieldset className="sch-fieldset"><legend>{t(pause ? 'sch.futurePause' : 'sch.futureEnd')}</legend>
       {(['remove', 'keep', 'cancel'] as const).map((f) => <label key={f} className="check"><input type="radio" name="future" checked={future === f} onChange={() => setFuture(f)} /> {t(f === 'remove' ? 'sch.futureRemove' : f === 'keep' ? 'sch.futureKeepEnd' : 'sch.futureCancel')}</label>)}
       <small className="muted">{t('sch.futureNote')}</small>
     </fieldset>
-    {future === 'cancel' && <Textarea name="reason" label={t('sch.reason')} required minLength={3} maxLength={300} />}
+    {(pause || future === 'cancel') && <Textarea name="reason" label={t(pause ? 'sch.pauseReason' : 'sch.reason')} required minLength={3} maxLength={300} />}
     <div className="row" style={{ gap: '.5rem', marginTop: '.75rem' }}>
       <button type="button" className="btn btn-ghost" onClick={onCancel}>{t('actions.cancel')}</button>
-      <button className="btn btn-danger" disabled={busy}>{t('sch.endSlot')}</button>
+      <button className={`btn ${pause ? 'btn-primary' : 'btn-danger'}`} disabled={busy}>{t(pause ? 'sch.pause' : 'sch.endSlot')}</button>
     </div>
   </form>;
 }
@@ -266,11 +267,18 @@ export function ExtraSessionForm({ cls, classes, onDone, onCancel }: { cls?: any
 
 /** Drawer with everything needed to put a class on the timetable. */
 export function ScheduleDrawer({ classId, onClose, onChanged }: { classId: string; onClose: () => void; onChanged: () => void }) {
-  const t = useT(); const l = useLocale(); const me = useMe();
+  const t = useT(); const l = useLocale(); const me = useMe(); const toast = useToast();
   const [k, setK] = useState(0);
   const { data: cls, loading, error } = useLoad<any>(`/classes/${classId}?k=${k}`, [classId, k]);
   const { data: rooms } = useLoad<any[]>('/academics/classrooms');
-  const [mode, setMode] = useState<{ kind: 'add' | 'edit' | 'end' | 'extra'; slot?: any } | null>(null);
+  const [mode, setMode] = useState<{ kind: 'add' | 'edit' | 'end' | 'pause' | 'extra'; slot?: any } | null>(null);
+  const [resuming, setResuming] = useState(false);
+  async function resume(slot: any) {
+    if (resuming) return; setResuming(true);
+    try { const r = await api(`/schedules/${slot.id}/resume`, { method: 'POST' }); toast(true, t('sch.slotResumed', { n: r.data.created })); done(); }
+    catch (ex) { toast(false, scheduleError(ex, t)); }
+    setResuming(false);
+  }
   const manage = can(me, 'schedules.manage'); const sessions = can(me, 'sessions.manage');
   const done = () => { setMode(null); setK(k + 1); onChanged(); };
   const branchRooms = (rooms ?? []).filter((r) => r.branchId === cls?.branchId);
@@ -287,9 +295,13 @@ export function ScheduleDrawer({ classId, onClose, onChanged }: { classId: strin
             <ul className="list sch-list">{cls.schedules.map((s: any) => (
               <li key={s.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: '.5rem', opacity: ended(s) ? 0.6 : 1 }}>
                 <span><b>{day(s.dayOfWeek, l)}</b> {time12(s.startTime, l)}–{time12(s.endTime, l)}{s.classroom ? ` · ${s.classroom.name}` : ''}
+                  {s.pausedAt && !ended(s) && <span className="chip chip-warn" style={{ marginInlineStart: '.4rem' }} title={s.pauseReason ?? ''}>{t('sch.paused')}</span>}
                   <small className="muted" style={{ display: 'block' }}>{t('sch.validFrom')} {String(s.validFrom).slice(0, 10)}{s.validUntil ? ` · ${t('sch.validUntil')} ${String(s.validUntil).slice(0, 10)}` : ''}</small></span>
                 {ended(s) ? <span className="chip">{t('sch.ended')}</span> : manage && !mode && <span className="row" style={{ gap: '.25rem' }}>
                   <button type="button" className="icon-btn" aria-label={t('sch.editSlot')} title={t('sch.editSlot')} onClick={() => setMode({ kind: 'edit', slot: s })}><Pencil size={16} /></button>
+                  {s.pausedAt
+                    ? <button type="button" className="icon-btn" aria-label={t('sch.resume')} title={t('sch.resume')} disabled={resuming} onClick={() => resume(s)}><Play size={16} /></button>
+                    : <button type="button" className="icon-btn" aria-label={t('sch.pause')} title={t('sch.pause')} onClick={() => setMode({ kind: 'pause', slot: s })}><Pause size={16} /></button>}
                   <button type="button" className="icon-btn" aria-label={t('sch.endSlot')} title={t('sch.endSlot')} onClick={() => setMode({ kind: 'end', slot: s })}><Square size={16} /></button>
                 </span>}
               </li>))}</ul>}
@@ -297,6 +309,7 @@ export function ScheduleDrawer({ classId, onClose, onChanged }: { classId: strin
         {mode?.kind === 'add' && <SlotForm cls={cls} rooms={branchRooms} onDone={done} onCancel={() => setMode(null)} />}
         {mode?.kind === 'edit' && <SlotForm cls={cls} slot={mode.slot} rooms={branchRooms} onDone={done} onCancel={() => setMode(null)} />}
         {mode?.kind === 'end' && <EndSlotForm slot={mode.slot} onDone={done} onCancel={() => setMode(null)} />}
+        {mode?.kind === 'pause' && <EndSlotForm pause slot={mode.slot} onDone={done} onCancel={() => setMode(null)} />}
         {!mode && manage && cls.schedules.length > 0 && <GenerateForm cls={cls} onDone={() => { setK(k + 1); onChanged(); }} />}
         {!mode && sessions && <button type="button" className="btn btn-ghost" onClick={() => setMode({ kind: 'extra' })}><CalendarPlus size={16} aria-hidden />{t('sch.extra')}</button>}
         {mode?.kind === 'extra' && <ExtraSessionForm cls={cls} onDone={done} onCancel={() => setMode(null)} />}
