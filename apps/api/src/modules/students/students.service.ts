@@ -724,4 +724,27 @@ export class StudentsService {
       );
     });
   }
+
+  /**
+   * Remove a student from the active lists. This is a soft delete: payments, attendance, results and the
+   * audit trail are kept, the student number is never reused, the login is suspended and enrolments end.
+   * The student no longer appears in lists, ID cards or scanning.
+   */
+  async remove(auth: AuthContext, id: string, reason: string) {
+    const s = await this.access.assertStudent(auth, id, "manage");
+    const cur = await this.db.student.findUniqueOrThrow({ where: { id } });
+    if (cur.deletedAt) throw Errors.notFound();
+    await this.db.$transaction(async (tx) => {
+      await tx.student.update({
+        where: { id },
+        data: { deletedAt: new Date(), status: cur.studentNo ? "WITHDRAWN" : "REJECTED", ...(cur.studentNo ? {} : { rejectionReason: reason }) },
+      });
+      if (cur.userId) await tx.user.update({ where: { id: cur.userId }, data: { status: "SUSPENDED" } });
+      await tx.enrollment.updateMany({
+        where: { studentId: id, status: { in: ["ACTIVE", "WAITLISTED"] } },
+        data: { status: "WITHDRAWN", endedAt: new Date() },
+      });
+      await audit(tx, auth, "student.removed", "Student", id, { from: cur.status, studentNo: cur.studentNo, reason }, s.branchId);
+    });
+  }
 }

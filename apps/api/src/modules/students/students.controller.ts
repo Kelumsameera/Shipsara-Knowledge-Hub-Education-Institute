@@ -178,6 +178,17 @@ export class StudentsController {
     return this.svc.reject(a, id, b.reason);
   }
 
+  @Delete(":id")
+  @HttpCode(204)
+  @RequirePermissions("students.manage")
+  remove(
+    @Auth() a: AuthContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(z.object({ reason: z.string().trim().min(3).max(500) }))) b: { reason: string },
+  ) {
+    return this.svc.remove(a, id, b.reason);
+  }
+
   @Post(":id/status")
   @HttpCode(204)
   @RequirePermissions("students.manage")

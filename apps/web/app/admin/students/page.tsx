@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Image, ShieldCheck } from "lucide-react";
+import { Image, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { useLocale, useT } from "@/lib/i18n";
 import { api, errorMessage, fetchPrivateDataUrl } from "@/lib/api";
 import { PortalShell, can, useMe } from "@/components/Portal";
@@ -259,6 +259,74 @@ function StudentPhotoDialog({
   );
 }
 
+function AddStudentDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const t = useT(); const l = useLocale(); const me = useMe(); const toast = useToast();
+  const [cat, setCat] = useState<any>(null);
+  const [f, setF] = useState({ fullNameEn: "", fullNameSi: "", dateOfBirth: "", branchId: "", gradeId: "", gName: "", gPhone: "", relation: "MOTHER", consent: false, approve: can(me, "students.approve") });
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  useEffect(() => { api("/public/catalog").then((r) => { setCat(r.data); if (r.data.branches.length === 1) setF((x) => ({ ...x, branchId: r.data.branches[0].id })); }).catch(() => {}); }, []);
+  const set = (k: string) => (e: any) => setF((x) => ({ ...x, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  async function save() {
+    setBusy(true); setErr("");
+    try {
+      const r = await api<any>("/students", { method: "POST", body: {
+        branchId: f.branchId, fullNameEn: f.fullNameEn, fullNameSi: f.fullNameSi || undefined, dateOfBirth: f.dateOfBirth,
+        gradeId: f.gradeId || undefined, guardian: { fullName: f.gName, phone: f.gPhone, relation: f.relation },
+        consentDataProcessing: f.consent, classIds: [], courseIds: [],
+      } });
+      if (f.approve) {
+        const a = await api<any>(`/students/${r.data.id}/approve`, { method: "POST" });
+        toast(true, t("st.addedApproved", { no: a.data?.studentNo ?? a.data?.student?.studentNo ?? "" }));
+      } else toast(true, t("st.added"));
+      onDone();
+    } catch (e) { setErr(errorMessage(e, t)); }
+    setBusy(false);
+  }
+  const ok = f.fullNameEn.trim().length >= 2 && f.dateOfBirth && f.branchId && f.gName.trim().length >= 2 && f.gPhone.trim() && f.consent;
+  return (
+    <Dialog open onClose={onClose} title={t("st.addStudent")} footer={<>
+      <button type="button" className="btn btn-ghost" onClick={onClose}>{t("actions.cancel")}</button>
+      <button type="button" className="btn btn-primary" disabled={busy || !ok} onClick={() => void save()}><UserPlus size={15} aria-hidden />{t("st.addStudent")}</button>
+    </>}>
+      <p className="muted" style={{ marginTop: 0 }}>{t("st.addStudentHint")}</p>
+      {err && <div className="alert alert-bad" role="alert">{err}</div>}
+      <div className="form-grid">
+        <label>{t("st.fullNameEn")} *<input value={f.fullNameEn} onChange={set("fullNameEn")} required /></label>
+        <label>{t("st.fullNameSi")}<input value={f.fullNameSi} onChange={set("fullNameSi")} /></label>
+        <label>{t("st.dob")} *<input type="date" value={f.dateOfBirth} onChange={set("dateOfBirth")} max={new Date().toISOString().slice(0, 10)} required /></label>
+        <label>{t("st.branch")} *<select value={f.branchId} onChange={set("branchId")} required><option value="">{t("st.choose")}</option>{cat?.branches.map((b: any) => <option key={b.id} value={b.id}>{l === "si" ? b.nameSi || b.name : b.name}</option>)}</select></label>
+        <label>{t("st.grade")}<select value={f.gradeId} onChange={set("gradeId")}><option value="">{t("st.choose")}</option>{cat?.grades.map((g: any) => <option key={g.id} value={g.id}>{l === "si" ? g.nameSi || g.nameEn : g.nameEn}</option>)}</select></label>
+        <label>{t("st.guardianName")} *<input value={f.gName} onChange={set("gName")} required /></label>
+        <label>{t("st.guardianPhone")} *<input type="tel" inputMode="tel" placeholder="07X XXX XXXX" value={f.gPhone} onChange={set("gPhone")} required /></label>
+        <label>{t("st.relation")}<select value={f.relation} onChange={set("relation")}>{["MOTHER", "FATHER", "GUARDIAN", "OTHER"].map((r) => <option key={r} value={r}>{t(`st.rel${r}`)}</option>)}</select></label>
+      </div>
+      <label style={{ display: "flex", gap: ".5rem", alignItems: "flex-start", marginTop: ".75rem" }}><input type="checkbox" checked={f.consent} onChange={set("consent")} />{t("st.consentData")}</label>
+      {can(me, "students.approve") && <label style={{ display: "flex", gap: ".5rem", alignItems: "center", marginTop: ".5rem" }}><input type="checkbox" checked={f.approve} onChange={set("approve")} />{t("st.approveNow")}</label>}
+    </Dialog>
+  );
+}
+
+function RemoveStudentDialog({ student, onClose, onDone }: { student: any; onClose: () => void; onDone: () => void }) {
+  const t = useT(); const toast = useToast();
+  const [reason, setReason] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  async function go() {
+    setBusy(true); setErr("");
+    try { await api(`/students/${student.id}`, { method: "DELETE", body: { reason } }); toast(true, t("st.removed")); onDone(); }
+    catch (e) { setErr(errorMessage(e, t)); }
+    setBusy(false);
+  }
+  return (
+    <Dialog open onClose={onClose} title={t("st.removeStudent")} footer={<>
+      <button type="button" className="btn btn-ghost" onClick={onClose}>{t("actions.cancel")}</button>
+      <button type="button" className="btn btn-danger" disabled={busy || reason.trim().length < 3} onClick={() => void go()}><Trash2 size={15} aria-hidden />{t("st.removeStudent")}</button>
+    </>}>
+      <p style={{ marginTop: 0 }}>{t("st.removeConfirm", { name: `${student.fullNameEn}${student.studentNo ? ` (${student.studentNo})` : ""}` })}</p>
+      {err && <div className="alert alert-bad" role="alert">{err}</div>}
+      <label>{t("st.removeReason")} *<textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} /></label>
+    </Dialog>
+  );
+}
+
 function Students() {
   const t = useT();
   const l = useLocale();
@@ -266,6 +334,8 @@ function Students() {
   const [consent, setConsent] = useState<any>(null);
   const [photo, setPhoto] = useState<any>(null);
   const [reload, setReload] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<any>(null);
   const cols: Column<any>[] = [
     {
       key: "studentNo",
@@ -330,6 +400,9 @@ function Students() {
               >
                 <ShieldCheck size={15} />
               </button>
+              <button type="button" className="icon-btn" title={t("st.removeStudent")} aria-label={`${t("st.removeStudent")} ${s.fullNameEn}`} onClick={() => setRemoving(s)} style={{ color: "var(--bad, #b42318)" }}>
+                <Trash2 size={15} />
+              </button>
             </div>
           ),
         },
@@ -343,6 +416,7 @@ function Students() {
         path="/students"
         reloadKey={reload}
         columns={columns}
+        toolbar={can(me, "students.manage") ? <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}><UserPlus size={15} aria-hidden />{t("st.addStudent")}</button> : undefined}
         filters={[
           {
             key: "status",
@@ -351,7 +425,8 @@ function Students() {
           },
         ]}
       />
-      ;
+      {adding && <AddStudentDialog onClose={() => setAdding(false)} onDone={() => { setAdding(false); setReload((x) => x + 1); }} />}
+      {removing && <RemoveStudentDialog student={removing} onClose={() => setRemoving(null)} onDone={() => { setRemoving(null); setReload((x) => x + 1); }} />}
       {consent && (
         <ConsentDialog
           student={consent}
