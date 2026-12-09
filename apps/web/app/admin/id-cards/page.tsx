@@ -164,6 +164,7 @@ function CardPreview({ student, onClose, onEdit, canEdit, canUseTemplate }: { st
   return (
     <Dialog
       open
+      wide
       onClose={onClose}
       title={`${t('ui.n.idCardsPreview')} · ${student.studentNo ?? ''}`}
       footer={<>
@@ -180,8 +181,8 @@ function CardPreview({ student, onClose, onEdit, canEdit, canUseTemplate }: { st
           <button type="button" className={`btn btn-sm ${side === 'front' ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={side === 'front'} onClick={() => setSide('front')}>{t('ui.n.idCardsFront')}</button>
           <button type="button" className={`btn btn-sm ${side === 'back' ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={side === 'back'} disabled={Boolean(previewTemplate && !previewTemplate.definition.backElements?.length)} onClick={() => setSide('back')}>{t('ui.n.idCardsBack')}</button>
         </div>
-        <div style={{
-          width: `min(100%, ${safeNumber(previewTemplate?.widthMm, 85.6, 20, 200)}mm)`,
+        <div className="idcard-zoom"><div style={{
+          width: `${safeNumber(previewTemplate?.widthMm, 85.6, 20, 200)}mm`,
           aspectRatio: `${safeNumber(previewTemplate?.widthMm, 85.6, 20, 200)} / ${safeNumber(previewTemplate?.heightMm, 53.98, 20, 200)}`,
           border: '1px solid #d8c5f4',
           borderRadius: '4mm',
@@ -242,7 +243,7 @@ function CardPreview({ student, onClose, onEdit, canEdit, canUseTemplate }: { st
           </div>
           <img src={qrImage} alt={t('ui.n.idCardsSecureQr')} style={{ width: '32%', maxWidth: 100, height: 'auto', marginLeft: 'auto', flex: 'none' }} />
           </> : <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', textAlign: 'center', background: '#fbf9ff' }}><div><strong style={{ color: '#6a20bd' }}>SIPSARA KNOWLEDGE HUB</strong><div className="muted" style={{ marginTop: 12, fontSize: 12 }}>If found, please return this card to the institute.</div><div className="muted" style={{ marginTop: 8, fontSize: 11 }}>{card.branch?.name || ''}</div></div></div>}
-        </div>
+        </div></div>
         <p className="muted" style={{ margin: 0, textAlign: 'center', fontSize: 13 }}>{t('ui.n.idCardsPreviewHint')}</p>
       </div>}
     </Dialog>
