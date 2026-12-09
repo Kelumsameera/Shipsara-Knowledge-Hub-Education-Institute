@@ -243,6 +243,7 @@ model Student {
   qrSecret         String        @unique @default(uuid()) // opaque id printed on card; rotatable
   registeredAt     DateTime      @default(now())
   approvedAt       DateTime?
+  cardIssuedAt     DateTime? // set on approval and on every QR reissue; card expiry derives from it
   approvedById     String?
   rejectionReason  String?
   createdAt        DateTime      @default(now())

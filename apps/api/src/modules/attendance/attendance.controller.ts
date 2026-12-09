@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { scanSchema, ScanInput, paginationSchema } from '@skh/validation';
@@ -26,6 +27,12 @@ export class AttendanceController {
 
   @Get('sessions/:id/roster') @RequirePermissions('attendance.read')
   async roster(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return { data: await this.svc.sessionRoster(a, id) }; }
+
+  /** Photo of an enrolled student for the scanner's confirmation card (scanner must be allowed on the class). */
+  @Get('sessions/:id/students/:studentId/photo') @RequirePermissions('attendance.scan')
+  photo(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Param('studentId', ParseUUIDPipe) studentId: string, @Res() res: Response) {
+    return this.svc.scanPhoto(a, id, studentId, res);
+  }
 
   @Post('scan') @HttpCode(200) @RequirePermissions('attendance.scan')
   async scan(@Auth() a: AuthContext, @Body(new ZodPipe(scanSchema)) b: ScanInput) { return { data: await this.svc.scan(a, b) }; }

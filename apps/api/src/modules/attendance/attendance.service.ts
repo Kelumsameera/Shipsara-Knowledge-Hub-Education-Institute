@@ -6,6 +6,9 @@ import type { ScanResult } from '@skh/types';
 import { PrismaService, AuthContext, Errors, audit, emit, Tx } from '../../common/core';
 import { AccessService } from '../../common/access.service';
 import { decide, finalize, parseQr, signDigitalQr } from './attendance.logic';
+import { dispatchNow } from '@skh/worker/dist/dispatch';
+import type { Response } from 'express';
+import { sendPrivateInline, sendPrivateInlineBytes, mimeOf } from '../../common/files';
 
 /** [start, end) of the Asia/Colombo calendar day containing `d` (UTC+05:30, no DST). */
 export function colomboDay(d: Date) {
@@ -108,7 +111,9 @@ export class AttendanceService {
     const isDelayed = input.offline && now.getTime() - input.deviceTime.getTime() > 60_000;
     const grace = (await getSetting(this.db, 'settings.attendance')).lateGraceMinutes;
 
-    return this.db.$transaction(async (tx) => {
+    const extra = { studentId: student.id, direction: input.direction, className: session.class.nameEn, classNameSi: session.class.nameSi, hasPhoto: !!student.photoKey || !!(await this.db.studentPhoto.findUnique({ where: { studentId: student.id }, select: { studentId: true } })) };
+    let eventId: string | null = null;
+    const result: ScanResult = await this.db.$transaction(async (tx) => {
       // Serialise concurrent scans of the same student in the same session.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${session.id + ':' + student!.id}))`;
       const prev = await tx.attendanceSummary.findUnique({ where: { sessionId_studentId: { sessionId: session.id, studentId: student!.id } } });
@@ -116,7 +121,7 @@ export class AttendanceService {
       const name = student!.preferredName ?? student!.fullNameEn;
       if (!d.ok) {
         if (d.code === 'DUPLICATE_CHECK_IN' || d.code === 'ALREADY_CHECKED_OUT' || d.code === 'TOO_SOON') {
-          return { status: 'DUPLICATE' as const, studentName: name, studentNo: student!.studentNo, attendanceStatus: prev!.status, at: at.toISOString() };
+          return { status: 'DUPLICATE' as const, studentName: name, studentNo: student!.studentNo, attendanceStatus: prev!.status, at: (d.code === 'DUPLICATE_CHECK_IN' ? prev!.checkInAt : prev!.checkOutAt ?? prev!.checkInAt ?? at)!.toISOString(), ...extra };
         }
         throw Errors.conflict(d.code);
       }
@@ -137,8 +142,40 @@ export class AttendanceService {
       await emit(tx, d.eventType === 'CHECK_IN' ? 'attendance.check_in' : 'attendance.check_out',
         { eventId: ev.id, studentId: student!.id, sessionId: session.id, at: at.toISOString(), delayed: isDelayed },
         `attendance:${ev.id}`);
-      return { status: needsReview ? 'PENDING_REVIEW' as const : 'RECORDED' as const, studentName: name, studentNo: student!.studentNo, attendanceStatus: status, at: at.toISOString() };
+      eventId = ev.id;
+      return { status: needsReview ? 'PENDING_REVIEW' as const : 'RECORDED' as const, studentName: name, studentNo: student!.studentNo, attendanceStatus: status, at: at.toISOString(), ...extra };
     });
+    if (eventId) result.notification = await this.notifyNow(eventId);
+    return result;
+  }
+
+  async scanPhoto(auth: AuthContext, sessionId: string, studentId: string, res: Response) {
+    const session = await this.db.classSession.findUnique({ where: { id: sessionId }, select: { classId: true } });
+    if (!session) throw Errors.notFound();
+    await this.access.assertClass(auth, session.classId, 'attendance.scan');
+    const enrolled = await this.db.enrollment.findUnique({ where: { studentId_classId: { studentId, classId: session.classId } }, select: { student: { select: { status: true, photoKey: true, photo: { select: { data: true, mimeType: true } } } } } });
+    const s = enrolled?.student;
+    if (!s || s.status !== 'ACTIVE' || (!s.photo && !s.photoKey)) throw Errors.notFound();
+    if (s.photo) return sendPrivateInlineBytes(res, s.photo.data, 'student-photo', s.photo.mimeType);
+    const ext = s.photoKey!.split('.').pop()!.toLowerCase();
+    return sendPrivateInline(res, s.photoKey!.replace(/\.\w+$/, ''), `student-photo.${ext}`, mimeOf(`x.${ext}`));
+  }
+
+  /**
+   * Parent notification right after the scan commits: in-app notifications are created now and SMS/email/push
+   * are sent in the background. If anything fails here the durable outbox row stays for the worker,
+   * and the notification dedupe key (<eventId>:<userId>) prevents a second copy.
+   */
+  private async notifyNow(eventId: string): Promise<NonNullable<ScanResult['notification']>> {
+    try {
+      const ob = await this.db.outboxEvent.findUnique({ where: { dedupeKey: `attendance:${eventId}` }, select: { id: true } });
+      if (!ob) return { status: 'QUEUED', parents: 0, external: 0 };
+      const r = await dispatchNow(this.db as never, ob.id, undefined, { deferDelivery: true });
+      if (!r.claimed) return { status: 'QUEUED', parents: 0, external: 0 };
+      return { status: r.notified ? 'SENT' : 'NONE', parents: r.notified, external: r.deliveries };
+    } catch {
+      return { status: 'QUEUED', parents: 0, external: 0 };
+    }
   }
 
   /** Authorised correction: appends a CORRECTION event, never rewrites history. */

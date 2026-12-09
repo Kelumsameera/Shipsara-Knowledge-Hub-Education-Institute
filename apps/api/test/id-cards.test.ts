@@ -17,6 +17,7 @@ function controllerFor(student: unknown, list: unknown[] = []) {
   const db = {
     student: { findFirst, findMany },
     auditLog: { create: auditCreate },
+    systemSetting: { findUnique: vi.fn().mockResolvedValue({ value: { phone: '+94773333333', email: 'info@example.lk' } }) },
   } as unknown as PrismaService;
   return { controller: new IdCardsController(db), findFirst, findMany, auditCreate };
 }
@@ -34,9 +35,14 @@ describe('student ID card preview', () => {
       photoKey: 'student-photos/private-file.jpg',
       branch: { name: 'Main', nameSi: null },
       grade: { nameEn: 'Grade 10', nameSi: null },
+      approvedAt: new Date('2026-01-15T03:00:00Z'), cardIssuedAt: null, emergencyName: null, emergencyPhone: null,
+      guardians: [{ relation: 'FATHER', guardian: { fullName: 'Card Parent', phone: '0772222222' } }],
     });
 
     const result = await controller.preview(auth, 'student-id');
+    // Live card data for the back side; raw guardian rows and emergency columns are not echoed.
+    expect(result.data.cardData).toMatchObject({ guardian: { name: 'Card Parent', relationship: 'FATHER', phone: '0772222222' }, institute: { phone: '+94773333333' } });
+    expect(result.data).not.toHaveProperty('guardians');
 
     expect(result.data).toMatchObject({
       id: 'student-id',

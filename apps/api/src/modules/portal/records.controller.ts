@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { paginationSchema } from '@skh/validation';
 import { Auth, AuthContext, Errors, PrismaService, RequirePermissions, ZodPipe, assertBranch, audit, branchFilter, emit, nextDocumentNumber, randomToken } from '../../common/core';
 import { sendPrivateInline, sendPrivateInlineBytes, mimeOf } from '../../common/files';
+import { CARD_STUDENT_SELECT, loadInstituteContact, toCardData } from '../../common/cardData';
 
 const uuid = z.string().uuid();
 const studentSel = { select: { id: true, studentNo: true, fullNameEn: true, fullNameSi: true, branchId: true } } as const;
@@ -104,20 +105,14 @@ export class IdCardsController {
 
   @Post(':id/preview') @RequirePermissions('students.manage')
   async preview(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
-    const s = await this.db.student.findFirst({
-      where: { id, status: 'ACTIVE', deletedAt: null, ...branchFilter(a) },
-      select: {
-        id: true, branchId: true, studentNo: true, fullNameEn: true, fullNameSi: true, preferredName: true, qrSecret: true, photoKey: true, photo: { select: { studentId: true } },
-        branch: { select: { id: true, name: true, nameSi: true } },
-        grade: { select: { nameEn: true, nameSi: true } },
-      },
-    });
+    const s = await this.db.student.findFirst({ where: { id, status: 'ACTIVE', deletedAt: null, ...branchFilter(a) }, select: CARD_STUDENT_SELECT });
     if (!s) throw Errors.notFound();
     assertBranch(a, s.branchId);
     await audit(this.db, a, 'idcard.previewed', 'Student', id, {}, s.branchId);
-    const { qrSecret, branchId, photoKey, photo, ...card } = s;
-    void branchId;
-    return { data: { ...card, hasPhoto: !!(photoKey || photo), photoUrl: photoKey || photo ? `/api/v1/admin/id-cards/${id}/photo` : null, qr: `C1.${qrSecret}` } };
+    const cardData = toCardData(s, await loadInstituteContact(this.db));
+    const { qrSecret, branchId, photoKey, photo, guardians, emergencyName, emergencyPhone, ...card } = s;
+    void branchId; void guardians; void emergencyName; void emergencyPhone;
+    return { data: { ...card, cardData, hasPhoto: !!(photoKey || photo), photoUrl: photoKey || photo ? `/api/v1/admin/id-cards/${id}/photo` : null, qr: `C1.${qrSecret}` } };
   }
 
   @Get(':id/photo') @RequirePermissions('students.manage')
@@ -138,17 +133,23 @@ export class IdCardsController {
   async cards(@Auth() a: AuthContext, @Body(new ZodPipe(z.object({ studentIds: z.array(uuid).min(1).max(200) }))) b: { studentIds: string[] }) {
     const rows = await this.db.student.findMany({
       where: { id: { in: b.studentIds }, status: 'ACTIVE', deletedAt: null, ...branchFilter(a) },
-      select: { id: true, studentNo: true, fullNameEn: true, fullNameSi: true, preferredName: true, qrSecret: true, photoKey: true, photo: { select: { studentId: true } }, branch: { select: { id: true, name: true, nameSi: true } }, grade: { select: { nameEn: true, nameSi: true } } },
+      select: CARD_STUDENT_SELECT,
       orderBy: { studentNo: 'asc' },
     });
     await audit(this.db, a, 'idcard.printed', 'Student', undefined, { count: rows.length, studentIds: rows.map((r) => r.id) });
+    const inst = await loadInstituteContact(this.db);
     return {
-      data: rows.map(({ qrSecret, photoKey, photo, ...s }) => ({
-        ...s,
-        hasPhoto: !!(photoKey || photo),
-        photoUrl: photoKey || photo ? `/api/v1/admin/id-cards/${s.id}/photo` : null,
-        qr: `C1.${qrSecret}`,
-      })),
+      data: rows.map((row) => {
+        const { qrSecret, photoKey, photo, guardians, emergencyName, emergencyPhone, branchId, ...s } = row;
+        void guardians; void emergencyName; void emergencyPhone; void branchId;
+        return {
+          ...s,
+          cardData: toCardData(row, inst),
+          hasPhoto: !!(photoKey || photo),
+          photoUrl: photoKey || photo ? `/api/v1/admin/id-cards/${s.id}/photo` : null,
+          qr: `C1.${qrSecret}`,
+        };
+      }),
       meta: { skipped: b.studentIds.length - rows.length },
     };
   }
@@ -158,7 +159,7 @@ export class IdCardsController {
     const s = await this.db.student.findUnique({ where: { id }, select: { branchId: true } });
     if (!s) throw Errors.notFound();
     assertBranch(a, s.branchId);
-    await this.db.student.update({ where: { id }, data: { qrSecret: randomUUID() } });
+    await this.db.student.update({ where: { id }, data: { qrSecret: randomUUID(), cardIssuedAt: new Date() } });
     await audit(this.db, a, 'idcard.reissued', 'Student', id);
     return { data: { reissued: true } };
   }

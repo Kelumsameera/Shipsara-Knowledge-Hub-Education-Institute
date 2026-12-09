@@ -264,6 +264,7 @@ export class StudentsService {
           studentNo,
           status: "ACTIVE",
           approvedAt: new Date(),
+          cardIssuedAt: new Date(),
           approvedById: auth.userId,
           userId: user.id,
         },

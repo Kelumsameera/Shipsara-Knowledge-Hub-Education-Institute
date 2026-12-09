@@ -104,6 +104,7 @@ describe("private document asset delivery", () => {
           },
         }),
       },
+      systemSetting: { findUnique: vi.fn().mockResolvedValue(null) },
       student: {
         findFirst: vi.fn().mockResolvedValue({
           id: "student-id",

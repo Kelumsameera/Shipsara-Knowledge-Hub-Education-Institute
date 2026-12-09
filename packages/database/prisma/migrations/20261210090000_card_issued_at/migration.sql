@@ -1,0 +1,1 @@
+ALTER TABLE "Student" ADD COLUMN "cardIssuedAt" TIMESTAMP(3);
