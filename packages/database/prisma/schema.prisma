@@ -852,8 +852,16 @@ model VideoAsset {
   sizeBytes   BigInt?
   status      String   @default("READY") // UPLOADED | PROCESSING | READY | FAILED
   captionsKey String?
+  // Durable object storage (S3-compatible). "local" = legacy file on the API server disk.
+  storage       String   @default("local") // local | s3
+  uploadId      String?  // S3 multipart upload id while status = UPLOADING
+  pendingLessonId String? // lesson the upload will attach to when completed
+  uploadedById  String?
+  originalName  String?
   createdAt   DateTime @default(now())
   lesson      Lesson?
+
+  @@index([status, createdAt])
 }
 
 model LearningResource {

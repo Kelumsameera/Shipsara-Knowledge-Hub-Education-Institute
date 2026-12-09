@@ -15,6 +15,7 @@ function Integration({ x, onSaved }: { x: any; onSaved: (v: any) => void }) {
   const [sec, setSec] = useState<Record<string, string>>({});
   const [enabled, setEnabled] = useState<boolean>(x.isEnabled);
   const [sandbox, setSandbox] = useState<boolean>(x.isSandbox);
+  const [provider, setProvider] = useState<string>(x.provider);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   async function save(e: React.FormEvent) {
@@ -25,7 +26,7 @@ function Integration({ x, onSaved }: { x: any; onSaved: (v: any) => void }) {
       const r = await api(`/admin/integrations/${x.kind}`, {
         method: "PUT",
         body: {
-          provider: x.provider,
+          provider,
           isEnabled: enabled,
           isSandbox: sandbox,
           config: cfg,
@@ -95,6 +96,14 @@ function Integration({ x, onSaved }: { x: any; onSaved: (v: any) => void }) {
       )}
       <form onSubmit={save} noValidate autoComplete="off">
         <div className="form-grid">
+          {x.fields.providers.length > 1 && (
+            <div className="field">
+              <label htmlFor={`${x.kind}-provider`}>{t("st.f.provider")}</label>
+              <select id={`${x.kind}-provider`} value={provider} onChange={(e) => setProvider(e.target.value)}>
+                {x.fields.providers.map((p: string) => <option key={p} value={p}>{t(`st.prov.${p}`)}</option>)}
+              </select>
+            </div>
+          )}
           {x.fields.pub.map((f: string) => (
             <div key={f} className="field">
               {f === "recordingConsentConfirmed" ? (
@@ -185,7 +194,7 @@ function Integration({ x, onSaved }: { x: any; onSaved: (v: any) => void }) {
           />
           {t("st.enabled")}
         </label>
-        <label
+        {x.kind !== "STORAGE" && <label
           className="opt-row"
           style={{ gap: ".6rem", justifyContent: "flex-start" }}
         >
@@ -196,7 +205,7 @@ function Integration({ x, onSaved }: { x: any; onSaved: (v: any) => void }) {
             style={{ width: "auto", minHeight: 0 }}
           />
           {t("st.sandboxLabel")}
-        </label>
+        </label>}
         <div className="row">
           <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
             {t("actions.save")}
@@ -212,7 +221,47 @@ function Integration({ x, onSaved }: { x: any; onSaved: (v: any) => void }) {
           </button>
         </div>
       </form>
+      {x.kind === "STORAGE" && <StoragePanel k={x.lastTest?.at ? Date.parse(x.lastTest.at) : 0} />}
     </section>
+  );
+}
+
+const gb = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2)} GB` : `${(b / 1024 ** 2).toFixed(1)} MB`);
+/** Object storage health, usage and housekeeping. */
+function StoragePanel({ k }: { k: number }) {
+  const t = useT();
+  const toast = useToast();
+  const [d, setD] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const load = (fresh = false) => api(`/admin/storage${fresh ? "?fresh=1" : ""}`).then((r) => setD(r.data)).catch(() => setD(null));
+  useEffect(() => { void load(); }, [k]);
+  async function cleanup() {
+    setBusy(true);
+    try { const r = await api("/admin/storage/cleanup", { method: "POST" }); toast(true, r.data.skipped ? t("st.stor.notVerified") : t("st.stor.cleaned", { n: (r.data.staleUploads ?? 0) + (r.data.multipartAborted ?? 0) + (r.data.orphanObjects ?? 0) + (r.data.healthcheck ?? 0) })); void load(true); }
+    catch (e) { toast(false, errorMessage(e, t)); }
+    setBusy(false);
+  }
+  if (!d) return null;
+  return (
+    <div className="stack" style={{ marginTop: "1rem", borderTop: "1px solid var(--line, #e5e5e5)", paddingTop: "1rem" }}>
+      <p className={`alert ${d.uploadsEnabled ? "alert-ok" : "alert-warn"}`} role="status">
+        {d.uploadsEnabled ? t("st.stor.ready") : d.configured ? t("st.stor.needsTest") : t("st.stor.off")}
+      </p>
+      {d.configured && <p className="muted" style={{ margin: 0 }}>{t("st.stor.where", { host: d.host, bucket: d.bucket })}</p>}
+      {d.usage && (
+        <ul className="muted" style={{ margin: 0 }}>
+          <li>{t("st.stor.videos")}: {d.usage.videos.count} · {gb(d.usage.videos.bytes)}</li>
+          <li>{t("st.stor.backups")}: {d.usage.backups.count} · {gb(d.usage.backups.bytes)}</li>
+          <li>{t("st.stor.pending")}: {d.db.uploading}</li>
+        </ul>
+      )}
+      {d.usageError && <p className="alert alert-bad" role="alert">{t("st.stor.unreachable")}</p>}
+      {d.db.localVideos > 0 && <p className="alert alert-warn">{t("st.stor.local", { n: d.db.localVideos })}</p>}
+      <div className="row" style={{ gap: ".5rem", flexWrap: "wrap" }}>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => void load(true)} disabled={busy}>{t("st.stor.refresh")}</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={cleanup} disabled={busy || !d.uploadsEnabled}>{t("st.stor.cleanup")}</button>
+      </div>
+    </div>
   );
 }
 

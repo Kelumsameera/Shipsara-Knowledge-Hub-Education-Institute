@@ -1,7 +1,8 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocale, useT, pick } from '@/lib/i18n';
 import { api, errorMessage } from '@/lib/api';
+import { uploadLessonVideo } from '@/lib/videoUpload';
 import { PortalShell } from '@/components/Portal';
 import { useLoad, State } from '@/components/Views';
 
@@ -25,14 +26,24 @@ function LessonForm({ sectionId, onAdded }: { sectionId: string; onAdded: () => 
 }
 
 function VideoUpload({ lessonId, onDone }: { lessonId: string; onDone: () => void }) {
-  const t = useT(); const [state, setState] = useState<string | null>(null);
+  const t = useT(); const [state, setState] = useState<string | null>(null); const [pct, setPct] = useState<number | null>(null);
+  const ctl = useRef<AbortController | null>(null);
+  useEffect(() => () => ctl.current?.abort(), []);
   const upload = async (f: File | undefined) => {
-    if (!f) return; setState(t('lms.uploading'));
-    const fd = new FormData(); fd.append('file', f);
-    try { await api(`/lessons/${lessonId}/video`, { method: 'POST', body: fd }); setState(t('lms.uploaded')); onDone(); }
-    catch (e) { setState(errorMessage(e, t)); }
+    if (!f) return;
+    if (!['video/mp4', 'video/webm', 'video/quicktime'].includes(f.type)) { setState(t('lms.videoType')); return; }
+    ctl.current = new AbortController(); setState(t('lms.uploading')); setPct(0);
+    try { await uploadLessonVideo(lessonId, f, (x) => setPct(Math.round(x * 100)), ctl.current.signal); setState(t('lms.uploaded')); onDone(); }
+    catch (e) { setState((e as Error).name === 'AbortError' ? t('lms.uploadPaused') : errorMessage(e, t)); }
+    finally { ctl.current = null; setPct(null); }
   };
-  return <label className="btn btn-ghost btn-sm" style={{ cursor: 'pointer' }}>{t('lms.uploadVideo')}<input type="file" accept="video/mp4,video/webm,video/quicktime" className="sr-only" onChange={(e) => upload(e.target.files?.[0])} />{state && <span role="status" className="muted"> · {state}</span>}</label>;
+  return (
+    <span className="row" style={{ flexWrap: 'wrap', gap: '.5rem' }}>
+      <label className="btn btn-ghost btn-sm" style={{ cursor: 'pointer' }}>{t('lms.uploadVideo')}<input type="file" accept="video/mp4,video/webm,video/quicktime" className="sr-only" disabled={pct !== null} onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} /></label>
+      {pct !== null && <><progress max={100} value={pct} aria-label={t('lms.uploading')} style={{ width: 140 }} /><span className="muted">{pct}%</span><button type="button" className="btn btn-ghost btn-sm" onClick={() => ctl.current?.abort()}>{t('lms.pauseUpload')}</button></>}
+      {state && <span role="status" className="muted">{state}</span>}
+    </span>
+  );
 }
 
 function CourseDetails({ id, data, onSaved }: { id: string; data: any; onSaved: () => void }) {

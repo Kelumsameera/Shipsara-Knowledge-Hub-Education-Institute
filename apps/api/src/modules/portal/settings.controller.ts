@@ -28,6 +28,8 @@ import {
   invalidateSetting,
 } from "../../common/settings";
 import { maskSecret, getIntegration } from "../../common/integrations";
+import { invalidateStorage, resolveStorage, runStorageTest } from "../../common/storage";
+import { validateStorageSettings } from "../../common/objectStore";
 import { randomToken } from "../../common/core";
 import { relayPost, sealSmtp, smtpSecure } from "@skh/config/dist/mailRelay";
 
@@ -50,6 +52,13 @@ const KINDS = {
     pub: ["defaultHost", "autoRecording", "recordingConsentConfirmed"],
     secret: ["accountId", "clientId", "clientSecret", "webhookSecret"],
     required: ["accountId", "clientId", "clientSecret"],
+  },
+  /** Durable private object storage (Cloudflare R2, Backblaze B2 or any S3-compatible service). */
+  STORAGE: {
+    providers: ["r2", "b2", "s3"],
+    pub: ["endpoint", "region", "bucket", "forcePathStyle"],
+    secret: ["accessKeyId", "secretAccessKey"],
+    required: ["bucket", "accessKeyId", "secretAccessKey"],
   },
   PAYHERE: {
     providers: ["payhere"],
@@ -213,6 +222,10 @@ export class SettingsController {
     }
     if (kind === "SMTP" && config.port && !/^\d{2,5}$/.test(config.port))
       throw Errors.badRequest("PORT");
+    if (kind === "STORAGE" && (b.isEnabled || config.bucket)) {
+      const bad = validateStorageSettings({ provider: b.provider, endpoint: config.endpoint, region: config.region, bucket: config.bucket ?? "", forcePathStyle: config.forcePathStyle === "true", accessKeyId: secrets.accessKeyId ?? "x", secretAccessKey: secrets.secretAccessKey ?? "x" });
+      if (bad) throw Errors.badRequest("STORAGE_" + bad);
+    }
     await this.db.integrationConfig.upsert({
       where: { kind },
       create: {
@@ -235,6 +248,7 @@ export class SettingsController {
           : null,
       },
     });
+    if (kind === "STORAGE") invalidateStorage();
     // Audit which fields changed — never their values.
     await audit(this.db, a, "integration.updated", "IntegrationConfig", kind, {
       provider: b.provider,
@@ -292,7 +306,7 @@ export class SettingsController {
       Record<string, string>,
       Record<string, string>
     >(this.db, kind);
-    let result: { ok: boolean; code: string; detail?: string };
+    let result: { ok: boolean; code: string; detail?: string; [k: string]: unknown };
     if (!i.configured) result = { ok: false, code: "NOT_CONFIGURED" };
     else {
       try {
@@ -325,6 +339,16 @@ export class SettingsController {
             const smtp = { host: i.config.host, port, secure: smtpSecure(i.config.secure, port), user: i.config.user || undefined, pass: i.secrets.pass, from: i.config.from, fromName: i.config.fromName, replyTo: i.config.replyTo };
             const r = await relayPost(relay.config.url, relay.secrets.secret, "test", { smtp: sealSmtp(relay.secrets.secret, smtp) }, 30_000);
             result = { ok: r.ok, code: r.code ?? (r.ok ? "CONNECTED" : `RELAY_${r.status}`), detail: r.detail ? `via Vercel · ${r.detail}` : "via Vercel" };
+          }
+        } else if (kind === "STORAGE") {
+          invalidateStorage();
+          const r = await resolveStorage(this.db);
+          if (!r.store) result = { ok: false, code: "NOT_CONFIGURED" };
+          else {
+            const t = await runStorageTest(r.store, process.env.WEB_ORIGIN?.split(",")[0]?.trim());
+            result = { ok: t.ok, code: t.code, detail: t.steps.filter((x) => !x.ok).map((x) => `${x.step}: ${x.detail ?? "failed"}`).join("; ") || undefined };
+            (result as Record<string, unknown>).steps = t.steps;
+            (result as Record<string, unknown>).fingerprint = r.fingerprint;
           }
         } else if (kind === "ZOOM") {
           const r = await fetch(
@@ -363,6 +387,7 @@ export class SettingsController {
       create: { key: `integration.test.${kind}`, value },
       update: { value },
     });
+    if (kind === "STORAGE") invalidateStorage();
     await audit(this.db, a, "integration.tested", "IntegrationConfig", kind, {
       ok: result.ok,
       code: result.code,

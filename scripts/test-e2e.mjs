@@ -58,6 +58,13 @@ const env = {
   PAYHERE_SANDBOX: 'true',
   STORAGE_DIR: path.join(scratch, 'storage'),
   WORKER_LOG: path.join(scratch, 'worker.log'),
+  // Optional local PostgreSQL client tools: enables the real backup + isolated restore drill in the backup suite.
+  ...(process.env.PG_BIN ? { PG_BIN: process.env.PG_BIN, PG_DUMP_PATH: path.join(process.env.PG_BIN, process.platform === 'win32' ? 'pg_dump.exe' : 'pg_dump') } : {}),
+  // Optional local S3-compatible server (e.g. `moto_server -p 5055`) for the object-storage suite. Never a real bucket.
+  ...(process.env.E2E_S3_ENDPOINT && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.E2E_S3_ENDPOINT) ? {
+    S3_ENDPOINT: process.env.E2E_S3_ENDPOINT, S3_REGION: 'us-east-1', S3_BUCKET: 'skh-e2e', S3_FORCE_PATH_STYLE: 'true',
+    S3_ACCESS_KEY_ID: process.env.E2E_S3_ACCESS_KEY || 'local-test', S3_SECRET_ACCESS_KEY: process.env.E2E_S3_SECRET_KEY || 'local-test-secret', E2E_S3_SECRET: process.env.E2E_S3_SECRET_KEY || 'local-test-secret', E2E_S3_ENDPOINT: process.env.E2E_S3_ENDPOINT,
+  } : {}),
 };
 
 const children = [];

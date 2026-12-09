@@ -41,6 +41,19 @@ services:
         value: Sipsara Knowledge Hub
       - key: SMTP_REPLY_TO
         sync: false
+      # Durable private object storage (S3-compatible, e.g. Cloudflare R2 free tier) for lesson videos and backups.
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        value: auto
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: BACKUP_RETENTION_COUNT
+        value: 14
 
   # Background worker: sends queued notifications (SMS/email/push) from the outbox,
   # keeps 21 days of class sessions generated and expires subscriptions.

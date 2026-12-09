@@ -12,6 +12,8 @@ import { Prisma } from '@skh/database';
 import { Auth, AuthContext, Errors, assertBranch, PrismaService, Public, RequirePermissions, ZodPipe, audit, emit, hmac, nextDocumentNumber, randomToken, safeEqual, AppError } from '../../common/core';
 import { AccessService } from '../../common/access.service';
 import { isDeployed } from '../../env';
+import { partPlan } from '../../common/objectStore';
+import { resolveStorage } from '../../common/storage';
 
 const uuid = z.string().uuid();
 export const STORAGE_DIR = path.resolve(process.env.STORAGE_DIR ?? path.join(__dirname, '../../../../../storage'));
@@ -198,7 +200,7 @@ export class LmsController {
     if (!file) throw Errors.badRequest('VIDEO_REQUIRED');
     // Videos are too large for the database store, and a hosted server's local disk is wiped on every deploy.
     // Refuse rather than accept a file that would silently disappear, until durable video storage is configured.
-    if (isDeployed() && process.env.DURABLE_VIDEO_DIR !== 'true') {
+    if (isDeployed() && process.env.DURABLE_VIDEO_DIR !== 'true') { // use /lessons/:id/video/uploads (object storage) instead
       try { unlinkSync(file.path); } catch { /* already gone */ }
       throw new AppError(503, 'VIDEO_STORAGE_NOT_CONFIGURED');
     }
@@ -216,6 +218,86 @@ export class LmsController {
     } catch (e) { try { unlinkSync(file.path); } catch { /* already gone */ } throw e; }
   }
 
+  // ── Direct-to-storage resumable video uploads (S3-compatible multipart) ──
+  // The browser PUTs each part straight to the object store with a short-lived presigned URL, so large videos
+  // never pass through Vercel functions or the API, and never touch PostgreSQL.
+
+  @Post('lessons/:id/video/uploads') @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async startVideoUpload(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(z.object({ fileName: z.string().trim().min(1).max(200), size: z.number().int().positive(), mimeType: z.enum(['video/mp4', 'video/webm', 'video/quicktime']) }))) b: { fileName: string; size: number; mimeType: string }) {
+    const rs = await resolveStorage(this.db); const store = rs.store;
+    if (!store || !rs.verified) throw new AppError(503, 'VIDEO_STORAGE_NOT_CONFIGURED');
+    const max = Number(process.env.MAX_VIDEO_BYTES ?? 2 * 1024 ** 3);
+    if (b.size > max) throw new AppError(413, 'VIDEO_TOO_LARGE', undefined, { max });
+    const l = await this.courseOfLesson(id); await this.assertCourseEditor(a, l.section.courseId);
+    const key = `videos/${randomToken(18)}${b.mimeType === 'video/webm' ? '.webm' : b.mimeType === 'video/quicktime' ? '.mov' : '.mp4'}`;
+    const uploadId = await store.createMultipart(key, b.mimeType);
+    const asset = await this.db.videoAsset.create({ data: { storageKey: key, storage: 's3', mimeType: b.mimeType, sizeBytes: BigInt(b.size), status: 'UPLOADING', uploadId, pendingLessonId: id, uploadedById: a.userId, originalName: b.fileName.slice(0, 200) } });
+    await audit(this.db, a, 'lesson.video_upload_started', 'Lesson', id, { assetId: asset.id, size: b.size, mime: b.mimeType });
+    return { data: { assetId: asset.id, ...partPlan(b.size) } };
+  }
+
+  /** Owner (or a course editor) of an in-progress upload. */
+  private async uploading(a: AuthContext, assetId: string) {
+    const v = await this.db.videoAsset.findUnique({ where: { id: assetId } });
+    if (!v || v.status !== 'UPLOADING' || v.storage !== 's3' || !v.uploadId || !v.pendingLessonId) throw Errors.notFound();
+    const l = await this.courseOfLesson(v.pendingLessonId); await this.assertCourseEditor(a, l.section.courseId);
+    const store = (await resolveStorage(this.db)).store; if (!store) throw new AppError(503, 'VIDEO_STORAGE_NOT_CONFIGURED');
+    return { v: v as typeof v & { uploadId: string; pendingLessonId: string }, store, lesson: l };
+  }
+
+  /** Presigned part URLs (1 h) plus the parts already stored, so an interrupted upload resumes where it stopped. */
+  @Post('video-uploads/:assetId/parts') @Throttle({ default: { limit: 240, ttl: 60_000 } })
+  async signParts(@Auth() a: AuthContext, @Param('assetId', ParseUUIDPipe) assetId: string,
+    @Body(new ZodPipe(z.object({ partNumbers: z.array(z.number().int().min(1).max(10_000)).max(100) }))) b: { partNumbers: number[] }) {
+    const { v, store } = await this.uploading(a, assetId);
+    const { partCount } = partPlan(Number(v.sizeBytes));
+    if (b.partNumbers.some((n) => n > partCount)) throw Errors.badRequest('PART_OUT_OF_RANGE');
+    const urls = await Promise.all(b.partNumbers.map(async (n) => ({ partNumber: n, url: await store.signPart(v.storageKey, v.uploadId, n) })));
+    const done = await store.listParts(v.storageKey, v.uploadId);
+    return { data: { urls, uploaded: done.map((p) => ({ partNumber: p.partNumber, etag: p.etag, size: p.size })) } };
+  }
+
+  /** Completes the upload, verifies the stored object, then attaches it to the lesson. */
+  @Post('video-uploads/:assetId/complete')
+  async completeUpload(@Auth() a: AuthContext, @Param('assetId', ParseUUIDPipe) assetId: string) {
+    const { v, store } = await this.uploading(a, assetId);
+    const { partCount } = partPlan(Number(v.sizeBytes));
+    // Trust only the parts the store reports, never client-supplied ETags.
+    const parts = await store.listParts(v.storageKey, v.uploadId);
+    if (parts.length !== partCount || parts.some((p, i) => p.partNumber !== i + 1)) throw new AppError(409, 'UPLOAD_INCOMPLETE', undefined, { have: parts.length, need: partCount });
+    await store.completeMultipart(v.storageKey, v.uploadId, parts);
+    const head = await store.head(v.storageKey);
+    if (!head || head.size !== Number(v.sizeBytes)) {
+      await store.remove(v.storageKey).catch(() => undefined);
+      await this.db.videoAsset.update({ where: { id: v.id }, data: { status: 'FAILED', uploadId: null } });
+      throw new AppError(422, 'UPLOAD_VERIFY_FAILED');
+    }
+    const lessonId = v.pendingLessonId;
+    const prior = await this.db.lesson.findUnique({ where: { id: lessonId }, select: { videoAsset: { select: { id: true, storage: true, storageKey: true } } } });
+    await this.db.$transaction(async (tx) => {
+      await tx.videoAsset.update({ where: { id: v.id }, data: { status: 'READY', uploadId: null, pendingLessonId: null } });
+      await tx.lesson.update({ where: { id: lessonId }, data: { videoAssetId: v.id } });
+      if (prior?.videoAsset) await tx.videoAsset.delete({ where: { id: prior.videoAsset.id } }).catch(() => undefined);
+    });
+    if (prior?.videoAsset) await this.removeVideoBytes(prior.videoAsset);
+    await audit(this.db, a, 'lesson.video_uploaded', 'Lesson', lessonId, { assetId: v.id, size: head.size, storage: 's3' });
+    return { data: { id: v.id, mimeType: v.mimeType, sizeBytes: head.size } };
+  }
+
+  @Delete('video-uploads/:assetId') @HttpCode(204)
+  async abortUpload(@Auth() a: AuthContext, @Param('assetId', ParseUUIDPipe) assetId: string) {
+    const { v, store } = await this.uploading(a, assetId);
+    await store.abortMultipart(v.storageKey, v.uploadId);
+    await this.db.videoAsset.delete({ where: { id: v.id } });
+    await audit(this.db, a, 'lesson.video_upload_aborted', 'VideoAsset', v.id);
+  }
+
+  private async removeVideoBytes(asset: { storage: string; storageKey: string }) {
+    if (asset.storage === 's3') { await (await resolveStorage(this.db)).store?.remove(asset.storageKey).catch(() => undefined); return; }
+    const file = path.join(STORAGE_DIR, asset.storageKey); if (file.startsWith(STORAGE_DIR + path.sep)) try { unlinkSync(file); } catch { /* already absent */ }
+  }
+
   @Get('media/manage') @RequirePermissions('cms.manage')
   async manageMedia() {
     const assets = await this.db.videoAsset.findMany({ orderBy: { createdAt: 'desc' }, select: { id: true, mimeType: true, sizeBytes: true, status: true, createdAt: true, lesson: { select: { titleEn: true, section: { select: { titleEn: true, course: { select: { titleEn: true, slug: true } } } } } } } });
@@ -224,13 +306,14 @@ export class LmsController {
 
   @Delete('media/:id') @HttpCode(204) @RequirePermissions('cms.manage')
   async deleteMedia(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
-    const asset = await this.db.videoAsset.findUnique({ where: { id }, select: { id: true, storageKey: true } });
+    const asset = await this.db.videoAsset.findUnique({ where: { id }, select: { id: true, storageKey: true, storage: true, uploadId: true } });
     if (!asset) throw Errors.notFound();
+    if (asset.uploadId) await (await resolveStorage(this.db)).store?.abortMultipart(asset.storageKey, asset.uploadId).catch(() => undefined);
     await this.db.$transaction(async (tx) => {
       await tx.lesson.updateMany({ where: { videoAssetId: id }, data: { videoAssetId: null } });
       await tx.videoAsset.delete({ where: { id } });
     });
-    const file = path.join(STORAGE_DIR, asset.storageKey); if (file.startsWith(STORAGE_DIR + path.sep)) try { unlinkSync(file); } catch { /* already absent */ }
+    await this.removeVideoBytes(asset);
     await audit(this.db, a, 'media.deleted', 'VideoAsset', id);
   }
 
@@ -472,6 +555,13 @@ export class LmsController {
     if (!v) throw Errors.forbidden('LINK_EXPIRED');
     const asset = await this.db.videoAsset.findUnique({ where: { id: v.assetId } });
     if (!asset || asset.status !== 'READY') throw Errors.notFound();
+    if (asset.storage === 's3') {
+      // Private object: a 2-minute presigned URL. The object store serves HTTP Range requests itself, so seeking
+      // works and the video bytes never pass through the API or Vercel.
+      const store = (await resolveStorage(this.db)).store; if (!store) throw Errors.notFound();
+      res.set('Cache-Control', 'private, no-store').redirect(302, await store.signGet(asset.storageKey, { expiresSec: 120, contentType: asset.mimeType }));
+      return;
+    }
     const file = path.join(STORAGE_DIR, asset.storageKey);
     if (!file.startsWith(STORAGE_DIR + path.sep)) throw Errors.notFound();
     const size = statSync(file).size;

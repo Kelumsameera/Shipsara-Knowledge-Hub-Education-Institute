@@ -1,3 +1,4 @@
+import { resolveStorage, storageStatus } from '../../common/storage';
 import { Controller, Get } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { PrismaService, Public, Errors, RequirePermissions } from '../../common/core';
@@ -83,6 +84,7 @@ export class HealthController {
       sms: channel('SMS', 'SMS', !!(process.env.NOTIFYLK_API_KEY && process.env.NOTIFYLK_USER_ID && process.env.SMS_PROVIDER && process.env.SMS_PROVIDER !== 'dev')),
       zoom: { status: !(zoom.enabled && zoom.configured) ? 'NOT_LIVE' : zoomLast ? 'OK' : 'UNVERIFIED', ...zoom, lastSyncAt: zoomLast?.lastSyncedAt ?? null, devMeetings: zoomDev, syncDisabled: process.env.ZOOM_SYNC_DISABLED === 'true' },
       queue: { status: outboxDead > 0 ? 'FAILING' : outboxPending > 0 && oldest && now - oldest.createdAt.getTime() > 10 * 60_000 ? 'BACKLOG' : 'OK', pending: outboxPending, retrying: outboxFailing, deadLettered: outboxDead, oldestPendingAt: oldest?.createdAt ?? null },
+      objectStorage: await resolveStorage(this.db).then((r) => { const st = storageStatus(r); return { status: !st.configured ? 'NOT_CONFIGURED' : st.verified ? 'OK' : 'UNVERIFIED', ...st }; }).catch(() => ({ status: 'ERROR' })),
       jobs: {
         sessionGeneration: { status: !generatedUntil ? 'NO_SESSIONS' : generatedUntil.getTime() < now + 7 * 86_400_000 ? 'BEHIND' : 'OK', generatedUntil, lastRunAt: hb?.lastSchedulerAt ?? null },
         subscriptionExpiry: { status: overdueSubs > 0 ? 'BEHIND' : 'OK', overdueActive: overdueSubs, lastRunAt: hb?.lastSchedulerAt ?? null },
