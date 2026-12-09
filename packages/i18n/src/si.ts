@@ -343,6 +343,8 @@ export const si: DeepString<typeof en> = {
       "{{studentName}} හට සහතිකයක් ලැබුණි: {{title}} ({{number}}). ඕනෑම අයෙකුට එය {{link}} හි පරීක්ෂා කළ හැක.",
     CONTACT_VERIFY:
       "Sipsara Knowledge Hub: ඔබගේ තහවුරු කිරීමේ කේතය {{code}} (මිනිත්තු 10ක් වලංගුයි). එය කිසිවෙකුට නොදෙන්න.",
+    PASSWORD_CHANGED:
+      "Sipsara Knowledge Hub: ඔබගේ මුරපදය දැන් වෙනස් කරන ලදී. මෙය ඔබ නොකළේ නම්, වහාම මෙතැනින් නැවත සකසා ආයතනය අමතන්න: {{link}}",
     PASSWORD_RESET:
       "Sipsara Knowledge Hub: මුරපදය මෙතැනින් වෙනස් කරන්න (මිනිත්තු 30ක් වලංගුයි): {{link}}. ඔබ මෙය ඉල්ලුවේ නැත්නම් නොසලකා හරින්න.",
   },
@@ -364,6 +366,7 @@ export const si: DeepString<typeof en> = {
     RESULTS_PUBLISHED: "ප්‍රතිඵල නිකුත් විය",
     INVITE_STUDENT: "ඔබගේ ගිණුම සකසන්න",
     INVITE_PARENT: "දෙමාපිය ගිණුම සකසන්න",
+    PASSWORD_CHANGED: "මුරපදය වෙනස් කළා",
     PASSWORD_RESET: "මුරපදය වෙනස් කිරීම",
     CONTACT_VERIFY: "තහවුරු කිරීමේ කේතය",
     CERTIFICATE_ISSUED: "සහතිකය නිකුත් කළා",
