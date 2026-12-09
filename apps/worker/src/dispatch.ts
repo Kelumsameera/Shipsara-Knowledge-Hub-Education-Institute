@@ -60,23 +60,51 @@ export async function deliverOne(db: PrismaClient, id: string, adapters: Adapter
  * If the send result is ambiguous (e.g. a timeout after the provider accepted it), the delivery is
  * retried with the same idempotency key, which the email service uses to avoid a second send.
  */
-export async function dispatchNow(db: PrismaClient, eventId: string, adapters?: Adapters) {
+export type DispatchResult = { claimed: boolean; notified: number; deliveries: number; sent: number };
+
+/**
+ * Immediately process one outbox event: the handler creates in-app notifications at once, then the
+ * external deliveries it queued are claimed and sent. With `deferDelivery` the external sends run in
+ * the background so the caller (e.g. an attendance scan) gets a fast response.
+ * Deliveries are found by the event's own notifications (dedupeKey `<eventId>:<userId>`), or by the
+ * payload's userId for account events.
+ */
+export async function dispatchNow(db: PrismaClient, eventId: string, adapters?: Adapters, opts: { deferDelivery?: boolean } = {}): Promise<DispatchResult> {
   const [ev] = await db.$queryRaw<{ id: string; type: string; payload: Prisma.JsonObject }[]>`
     UPDATE "OutboxEvent" SET attempts = attempts + 1, "availableAt" = now() + interval '2 minutes'
     WHERE id = ${eventId} AND "processedAt" IS NULL AND "availableAt" <= now()
     RETURNING id, type, payload`;
-  if (!ev) return { claimed: false, sent: 0 };
+  if (!ev) return { claimed: false, notified: 0, deliveries: 0, sent: 0 };
   await runEvent(db, ev);
+  const domainId = typeof ev.payload.eventId === 'string' ? ev.payload.eventId : null;
   const userId = typeof ev.payload.userId === 'string' ? ev.payload.userId : null;
-  if (!userId) return { claimed: true, sent: 0 };
-  const claimed = await db.$queryRaw<{ id: string }[]>`
-    UPDATE "NotificationDelivery" d SET status = 'PROCESSING', attempts = attempts + 1, "nextAttemptAt" = now() + interval '5 minutes'
-    FROM "Notification" n
-    WHERE d."notificationId" = n.id AND n."userId" = ${userId} AND d."createdAt" >= now() - interval '2 minutes'
-      AND d.status = 'QUEUED' AND d.channel <> 'IN_APP' AND d."nextAttemptAt" <= now()
-    RETURNING d.id`;
-  const a = adapters ?? (await loadAdapters(db));
-  let sent = 0;
-  for (const { id } of claimed) if ((await deliverOne(db, id, a)) === 'SENT') sent++;
-  return { claimed: true, sent, deliveries: claimed.length };
+  let notified = 0;
+  let claimed: { id: string }[] = [];
+  if (domainId) {
+    notified = await db.notification.count({ where: { dedupeKey: { startsWith: `${domainId}:` } } });
+    claimed = await db.$queryRaw<{ id: string }[]>`
+      UPDATE "NotificationDelivery" d SET status = 'PROCESSING', attempts = attempts + 1, "nextAttemptAt" = now() + interval '5 minutes'
+      FROM "Notification" n
+      WHERE d."notificationId" = n.id AND n."dedupeKey" LIKE ${domainId + ':%'}
+        AND d.status = 'QUEUED' AND d.channel <> 'IN_APP' AND d."nextAttemptAt" <= now()
+      RETURNING d.id`;
+  } else if (userId) {
+    claimed = await db.$queryRaw<{ id: string }[]>`
+      UPDATE "NotificationDelivery" d SET status = 'PROCESSING', attempts = attempts + 1, "nextAttemptAt" = now() + interval '5 minutes'
+      FROM "Notification" n
+      WHERE d."notificationId" = n.id AND n."userId" = ${userId} AND d."createdAt" >= now() - interval '2 minutes'
+        AND d.status = 'QUEUED' AND d.channel <> 'IN_APP' AND d."nextAttemptAt" <= now()
+      RETURNING d.id`;
+  }
+  const send = async () => {
+    const a = adapters ?? (await loadAdapters(db));
+    let sent = 0;
+    for (const { id } of claimed) if ((await deliverOne(db, id, a)) === 'SENT') sent++;
+    return sent;
+  };
+  if (opts.deferDelivery) {
+    setImmediate(() => { send().catch((e) => console.error(`deferred delivery failed; worker will retry: ${(e as Error).message.slice(0, 200)}`)); });
+    return { claimed: true, notified, deliveries: claimed.length, sent: 0 };
+  }
+  return { claimed: true, notified, deliveries: claimed.length, sent: await send() };
 }

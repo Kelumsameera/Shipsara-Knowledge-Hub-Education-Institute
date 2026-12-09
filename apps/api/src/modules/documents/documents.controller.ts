@@ -3,6 +3,8 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { readFileSync } from 'node:fs';
 import PDFDocument from 'pdfkit';
+import { cardElementText, hiddenCardFields, resolveCardField } from '@skh/config';
+import { CARD_STUDENT_SELECT, loadInstituteContact, toCardData } from '../../common/cardData';
 import QRCode from 'qrcode';
 import { ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@skh/database';
@@ -103,7 +105,7 @@ export class DocumentsController {
   @RequirePermissions('documents.view')
   async studentPdf(@Auth() a: AuthContext, @Param('templateId', ParseUUIDPipe) templateId: string, @Param('studentId', ParseUUIDPipe) studentId: string, @Query('side') side: 'front' | 'back' | 'both' = 'both', @Res() res: Response) {
     const template = await this.db.documentTemplate.findFirst({ where: { id: templateId, deletedAt: null, ...branchFilter(a) } });
-    const student = await this.db.student.findFirst({ where: { id: studentId, status: 'ACTIVE', deletedAt: null, ...branchFilter(a) }, select: { id: true, branchId: true, studentNo: true, fullNameEn: true, fullNameSi: true, preferredName: true, qrSecret: true, photoKey: true, photo: { select: { data: true, mimeType: true } }, grade: { select: { nameEn: true, nameSi: true } }, branch: { select: { name: true, nameSi: true } } } });
+    const student = await this.db.student.findFirst({ where: { id: studentId, status: 'ACTIVE', deletedAt: null, ...branchFilter(a) }, select: { ...CARD_STUDENT_SELECT, photo: { select: { data: true, mimeType: true } } } });
     if (!template || !student) throw Errors.notFound();
     assertBranch(a, student.branchId);
     if (template.branchId && template.branchId !== student.branchId) throw Errors.notFound();
@@ -126,20 +128,9 @@ export class DocumentsController {
     const doc = new PDFDocument({ size: [width, height], margin: 0, compress: true, autoFirstPage: false });
     res.status(200).set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${template.name.replace(/[^\w-]+/g, '-')}-${side}.pdf"`, 'Cache-Control': 'private, no-store' });
     doc.pipe(res);
-    const value = (binding: string | undefined) => {
-      switch (binding) {
-        case 'student.fullName': return student.fullNameEn;
-        case 'student.preferredName': return student.preferredName || student.fullNameEn;
-        case 'student.studentId': return student.studentNo || '';
-        case 'student.grade': return student.grade?.nameEn || '';
-        case 'student.branch': return student.branch.name || '';
-        case 'student.gradeBranch': return `${student.grade?.nameEn || ''}\n${student.branch.name || ''}`;
-        case 'student.academicYear': return '';
-        case 'institute.name': return 'SIPSARA KNOWLEDGE HUB';
-        case 'student.attendanceQr': return '';
-        default: return '';
-      }
-    };
+    const cardData = toCardData(student, await loadInstituteContact(this.db));
+    const hidden = hiddenCardFields(definition);
+    const value = (binding: string | undefined) => resolveCardField(binding, cardData, 'en', hidden) ?? '';
     const colour = (v: unknown, fallback: string) => typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v) ? v : fallback;
     for (const page of pages) {
       doc.addPage({ size: [width, height], margin: 0 });
@@ -165,7 +156,7 @@ export class DocumentsController {
         else doc.rect(x, y, w, h).stroke();
         doc.restore();
       } else {
-        const text = value(typeof raw.binding === 'string' ? raw.binding : undefined) || String(raw.text ?? '');
+        const text = cardElementText({ binding: typeof raw.binding === 'string' ? raw.binding : undefined, text: typeof raw.text === 'string' ? raw.text : undefined }, cardData, 'en', hidden);
         doc.fillColor(color).fontSize(Math.max(5, Math.min(120, mm(raw.fontSize, 12)))).font('Helvetica').text(text, x, y, { width: w, height: h, align: raw.textAlign === 'center' || raw.textAlign === 'right' ? raw.textAlign : 'left', lineBreak: false });
       }
       }

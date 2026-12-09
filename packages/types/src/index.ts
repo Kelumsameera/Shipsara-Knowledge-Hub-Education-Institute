@@ -27,4 +27,12 @@ export interface ScanResult {
   studentNo: string | null;
   attendanceStatus: string;
   at: string;
+  /** Present on live (non-replayed) responses. */
+  studentId?: string;
+  direction?: 'IN' | 'OUT';
+  className?: string;
+  classNameSi?: string | null;
+  hasPhoto?: boolean;
+  /** Parent notification outcome: SENT = in-app created now (+ external queued), QUEUED = worker will send, NONE = no linked parent. */
+  notification?: { status: 'SENT' | 'QUEUED' | 'NONE'; parents: number; external: number };
 }

@@ -8,6 +8,7 @@ import { ArtworkImage } from "@/components/ArtworkImage";
 import { api, errorMessage, fetchPrivateBlob, resolvePrivateImageMap } from "@/lib/api";
 import { useLocale, useT } from "@/lib/i18n";
 import { Dialog, Input, Select, useToast } from "@/components/Ui";
+import { CARD_FIELDS, SENSITIVE_CARD_FIELDS, hiddenCardFields, resolveCardField } from "@skh/config/src/cardFields";
 
 type Element = {
   id: string;
@@ -45,7 +46,7 @@ type Template = {
   widthMm: number;
   heightMm: number;
   orientation: "portrait" | "landscape";
-  definition: { elements: Element[]; backElements?: Element[]; background?: string };
+  definition: { elements: Element[]; backElements?: Element[]; background?: string; hiddenFields?: string[] };
   versions: { id: string; version: number; publishedAt: string }[];
 };
 type Asset = { id: string; name: string; mimeType: string; size: number; url: string };
@@ -73,8 +74,10 @@ function cssColor(value: unknown, fallback: string) {
   return typeof value === "string" && /^#[0-9a-f]{3,8}$/i.test(value) ? value : fallback;
 }
 
-function resolveBinding(binding: string | undefined, student: any, locale: string) {
+function resolveBinding(binding: string | undefined, student: any, locale: string, hidden: readonly string[] = []) {
   if (!binding || !student) return null;
+  // Real student data (from the ID card preview endpoint): one shared resolver, never sample text.
+  if (student.cardData) { const v = resolveCardField(binding, student.cardData, locale, hidden); if (v !== null) return v; }
   switch (binding) {
     case "student.fullName": return locale === "si" ? student.fullNameSi || student.fullNameEn : student.fullNameEn;
     case "student.preferredName": return student.preferredName || (locale === "si" ? student.fullNameSi || student.fullNameEn : student.fullNameEn);
@@ -519,7 +522,7 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
           widthMm: template.widthMm,
           heightMm: template.heightMm,
           orientation: template.orientation,
-          definition: { elements: frontElementsRef.current, backElements: backElementsRef.current, background: template.definition.background },
+          definition: { elements: frontElementsRef.current, backElements: backElementsRef.current, background: template.definition.background, hiddenFields: template.definition.hiddenFields },
         },
       });
       if (session !== templateSessionRef.current) return false;
@@ -616,7 +619,7 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
           const photoSrc = studentPhotoUrl ? resolvedImages.get(studentPhotoUrl) : undefined;
           return `<div class="e photo" style="${style}"><span>Student photo</span>${photoSrc ? `<img src="${escapeHtml(photoSrc)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.remove()">` : ""}</div>`;
         }
-      const content = resolveBinding(e.binding, previewStudent, locale) ?? e.text ?? (e.binding ? `{{${e.binding}}}` : "");
+      const content = resolveBinding(e.binding, previewStudent, locale, hiddenCardFields(template?.definition)) ?? e.text ?? (e.binding ? `{{${e.binding}}}` : "");
         return `<div class="e" style="${style}">${escapeHtml(content).replace(/\n/g, "<br>")}</div>`;
     }).join("");
       w.document.write(`<html><head><title>${escapeHtml(template.name)}</title><style>@page{size:${template.widthMm}mm ${template.heightMm}mm;margin:0}*{box-sizing:border-box}body{margin:0}.sheet{width:${template.widthMm}mm;height:${template.heightMm}mm;position:relative;background:${cssColor(template.definition.background, "#fff")}}.e{position:absolute;overflow:hidden}.photo{display:grid;place-items:center}.artwork-unavailable{place-items:center;padding:2mm;text-align:center;color:#6b4b00;background:#fff8e6;border:1px dashed #D4AF37;font-size:8pt}</style></head><body><div class="sheet">${contents}</div><script>window.onload=()=>Promise.all(Array.from(document.images).map(i=>i.complete?Promise.resolve():new Promise(r=>{i.onload=r;i.onerror=r;}))).then(()=>window.print())</script></body></html>`);
@@ -670,7 +673,7 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
           ? `<img src="${escapeHtml(logoSrc)}" style="width:100%;height:100%;object-fit:contain"/>`
           : escapeHtml(e.text || "SIPSARA KNOWLEDGE HUB");
       } else {
-        content = String(resolveBinding(e.binding, previewStudent, locale) ?? e.text ?? "").replace(/[&<>\"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]!)).replace(/\n/g, "<br/>");
+        content = String(resolveBinding(e.binding, previewStudent, locale, hiddenCardFields(template?.definition)) ?? e.text ?? "").replace(/[&<>\"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]!)).replace(/\n/g, "<br/>");
       }
       return `<div style="position:absolute;left:${e.x / template.widthMm * 100}%;top:${e.y / template.heightMm * 100}%;width:${e.w / template.widthMm * 100}%;height:${e.h / template.heightMm * 100}%;overflow:hidden;color:${e.color ?? "#211831"};background:${e.background ?? "transparent"};font:${e.fontWeight ?? 500} ${e.fontSize ?? 12}px ${e.fontFamily ?? "Arial"};text-align:${e.textAlign ?? "left"};border:${e.borderWidth ?? 0}px solid ${e.color ?? "#512DA8"};opacity:${e.opacity ?? 1};transform:rotate(${e.rotation ?? 0}deg)">${content}</div>`;
     }).join("");
@@ -688,7 +691,7 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
     const session = templateSessionRef.current;
     const templateId = template.id;
     const timer = window.setTimeout(() => {
-      void api<Template>(`/admin/documents/templates/${templateId}`, { method: "PATCH", body: { widthMm: template.widthMm, heightMm: template.heightMm, orientation: template.orientation, definition: { elements: frontElementsRef.current, backElements: backElementsRef.current, background: template.definition.background } } })
+      void api<Template>(`/admin/documents/templates/${templateId}`, { method: "PATCH", body: { widthMm: template.widthMm, heightMm: template.heightMm, orientation: template.orientation, definition: { elements: frontElementsRef.current, backElements: backElementsRef.current, background: template.definition.background, hiddenFields: template.definition.hiddenFields } } })
         .then((r) => {
           if (session !== templateSessionRef.current || revision !== editRevisionRef.current) return;
           setTemplate((current) => current?.id === r.data.id ? { ...current, status: r.data.status } : current);
@@ -849,7 +852,7 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
                     : el.kind === "logo" ? <img src="/brand/logo.png" alt="Sipsara logo" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
                     : el.kind === "signature" || el.kind === "seal" || el.kind === "barcode"
                       ? <span style={{ fontSize: 10, textAlign: "center", padding: 4 }}>{el.text}</span>
-                      : resolveBinding(el.binding, previewStudent, locale) ?? (el.binding ? `{{${el.binding}}}` : el.text)}
+                      : resolveBinding(el.binding, previewStudent, locale, hiddenCardFields(template?.definition)) ?? (el.binding ? `{{${el.binding}}}` : el.text)}
                   {selectedId === el.id && !el.locked && <button
                     type="button"
                     aria-label="Resize selected element"
@@ -872,13 +875,7 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
                 <label style={{ marginTop: 8 }}>Dynamic field</label>
                 <select disabled={selected.locked} value={selected.binding ?? ""} onChange={(e) => updateSelected({ binding: e.target.value || undefined })}>
                   <option value="">None</option>
-                  <option value="institute.name">Institute name</option>
-                  <option value="student.fullName">Student full name</option>
-                  <option value="student.preferredName">Preferred name</option>
-                  <option value="student.studentId">Student ID</option>
-                  <option value="student.grade">Grade</option>
-                  <option value="student.branch">Branch</option>
-                  <option value="student.gradeBranch">Student grade and branch</option>
+                  {CARD_FIELDS.map((f) => <option key={f.key} value={f.key}>{locale === "si" ? f.si : f.en}</option>)}
                   <option value="student.photo">Student photo</option>
                   <option value="certificate.number">Certificate number</option>
                   <option value="invoice.number">Invoice number</option>
@@ -933,6 +930,20 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
               </div>
               <label style={{ marginTop: 12 }}>{t("ui.n.cardBackground")}</label>
               <input type="color" value={template.definition.background ?? "#FFFFFF"} onChange={(e) => { setTemplate({ ...template, definition: { ...template.definition, background: e.target.value } }); markTemplateDirty(); }} />
+              <fieldset style={{ marginTop: 12, border: "1px solid var(--line)", borderRadius: 10, padding: ".5rem .75rem" }}>
+                <legend style={{ fontSize: 12, fontWeight: 700 }}>{t("ui.n.cardPrivacy")}</legend>
+                <p className="muted" style={{ fontSize: 12, margin: "0 0 .4rem" }}>{t("ui.n.cardPrivacyHint")}</p>
+                {SENSITIVE_CARD_FIELDS.map((key) => {
+                  const f = CARD_FIELDS.find((x) => x.key === key)!;
+                  const hidden = hiddenCardFields(template.definition).includes(key);
+                  return <label key={key} style={{ display: "flex", gap: ".5rem", alignItems: "center", fontSize: 13, margin: ".2rem 0" }}>
+                    <input type="checkbox" checked={!hidden} onChange={(e) => {
+                      const cur = hiddenCardFields(template.definition).filter((x) => x !== key);
+                      setTemplate({ ...template, definition: { ...template.definition, hiddenFields: e.target.checked ? cur : [...cur, key] } }); markTemplateDirty();
+                    }} />{locale === "si" ? f.si : f.en}
+                  </label>;
+                })}
+              </fieldset>
               {previewStudent && <p className="muted" style={{ marginTop: 8, fontSize: 12 }}>{t("ui.n.previewData")}: {previewStudent.fullNameEn} · {previewStudent.studentNo}</p>}
             </div>}
           </aside>

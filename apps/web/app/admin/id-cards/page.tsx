@@ -9,6 +9,7 @@ import { PortalShell, useMe, can } from '@/components/Portal';
 import { ArtworkImage } from '@/components/ArtworkImage';
 import { DataTable } from '@/components/DataTable';
 import { Dialog, useToast } from '@/components/Ui';
+import { cardElementText, hiddenCardFields } from '@skh/config/src/cardFields';
 
 type Student = { id: string; studentNo: string | null; fullNameEn: string; fullNameSi: string | null; preferredName: string | null; branch: { id?: string; name: string; nameSi: string | null }; grade: { nameEn: string; nameSi: string | null } | null };
 type CardElement = { kind: string; x: number; y: number; w: number; h: number; text?: string; binding?: string; assetId?: string; assetUrl?: string; objectFit?: 'cover' | 'contain'; color?: string; background?: string; fontSize?: number; fontWeight?: number; borderWidth?: number; opacity?: number; rotation?: number; fontFamily?: string; textAlign?: 'left' | 'center' | 'right' };
@@ -22,14 +23,9 @@ function safeNumber(value: unknown, fallback: number, min: number, max: number) 
 function safeColor(value: unknown, fallback: string) {
   return typeof value === 'string' && /^#[0-9a-f]{3,8}$/i.test(value) ? value : fallback;
 }
-function fieldValue(binding: string | undefined, student: any, locale: string) {
-  switch (binding) {
-    case 'student.fullName': return locale === 'si' ? student.fullNameSi || student.fullNameEn : student.fullNameEn;
-    case 'student.studentId': return student.studentNo || '';
-    case 'student.gradeBranch': return `${locale === 'si' ? student.grade?.nameSi || student.grade?.nameEn || '' : student.grade?.nameEn || ''}\n${locale === 'si' ? student.branch?.nameSi || student.branch?.name || '' : student.branch?.name || ''}`;
-    case 'institute.name': return 'SIPSARA KNOWLEDGE HUB';
-    default: return '';
-  }
+/** Real-card text for an element: bound fields use live student data and never the design sample text. */
+function fieldText(el: { binding?: string; text?: string }, student: any, locale: string, definition: unknown) {
+  return cardElementText(el, student?.cardData ?? { fullNameEn: student?.fullNameEn ?? '' }, locale, hiddenCardFields(definition));
 }
 function chooseCardTemplate(templates: CardTemplate[], branchId?: string) {
   const published = templates.filter((item) => item.status === 'PUBLISHED');
@@ -68,7 +64,7 @@ function printTemplateElements(
       return `<img class="element" style="${style};object-fit:${e.objectFit ?? 'contain'}" src="${esc(assetSrc)}" alt="${esc(e.text || 'Card artwork')}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><span class="element artwork-unavailable" style="${style};display:none">${esc(artworkUnavailableLabel)}</span>`;
     }
     if (e.kind === 'logo') return `<div class="element" style="${style}">${esc(e.text || 'SIPSARA KNOWLEDGE HUB')}</div>`;
-    const text = e.binding === 'student.attendanceQr' ? '' : fieldValue(e.binding, student, locale) || e.text || '';
+    const text = fieldText(e, student, locale, template.definition);
     return `<div class="element" style="${style}">${esc(text).replace(/\n/g, '<br>')}</div>`;
   }).join('')}</article>`;
 }
@@ -226,7 +222,7 @@ function CardPreview({ student, onClose, onEdit, canEdit, canUseTemplate }: { st
             if (el.kind === 'photo' && !el.assetUrl) return <div key={index} style={{ ...style, display: 'grid', placeItems: 'center' }}>{card.photoUrl ? <ArtworkImage src={card.photoUrl} alt={t('ui.n.studentPhoto')} unavailableLabel={t('ui.n.studentPhoto')} fit="cover" variant="photo" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} /> : <span>{t('ui.n.studentPhoto')}</span>}</div>;
             if ((el.kind === 'image' || el.kind === 'logo' || el.kind === 'photo') && el.assetUrl) return <ArtworkImage key={index} src={el.assetUrl} alt={el.text || 'Card artwork'} unavailableLabel={t('ui.n.idCardsArtworkMissingLabel')} fit={el.objectFit ?? 'contain'} onUnavailable={() => setTemplateArtworkUnavailable(true)} style={style} />;
             if (el.kind === 'logo') return <div key={index} style={style}>{el.text || 'SIPSARA KNOWLEDGE HUB'}</div>;
-            const text = fieldValue(el.binding, card, l) || el.text || '';
+            const text = fieldText(el, card, l, previewTemplate.definition);
             return <div key={index} style={style}>{text}</div>;
           }) : side === 'front' ? <>
           <div style={{ minWidth: 0 }}>
