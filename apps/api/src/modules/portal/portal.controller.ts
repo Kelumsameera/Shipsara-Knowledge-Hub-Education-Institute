@@ -84,7 +84,7 @@ export class PublicController {
   @Public() @Get('teachers')
   async teachers() {
     // Only teachers the institute has marked public, and only the profile text the institute entered.
-    return { data: await this.db.teacher.findMany({ where: { isPublic: true }, select: { id: true, fullName: true, fullNameSi: true, bio: true, bioSi: true, qualifications: true, photoKey: true, classTeachers: { where: { class: { isActive: true, isPublic: true } }, select: { class: { select: { nameEn: true, nameSi: true } } } } }, orderBy: { fullName: 'asc' } }) };
+    return { data: await this.db.teacher.findMany({ where: { isPublic: true }, select: { id: true, fullName: true, fullNameSi: true, bio: true, bioSi: true, qualifications: true, subjects: true, subjectsSi: true, photoKey: true, classTeachers: { where: { class: { isActive: true, isPublic: true } }, select: { class: { select: { nameEn: true, nameSi: true } } } } }, orderBy: { fullName: 'asc' } }) };
   }
 
   @Public() @Get('announcements')
@@ -152,6 +152,19 @@ export class MeController {
 @Controller('admin')
 export class AdminController {
   constructor(private db: PrismaService) {}
+
+  /** Website contact-form messages (ipHash never leaves the server). */
+  @Get('contact-messages') @RequirePermissions('cms.manage')
+  async contactMessages() {
+    return { data: await this.db.contactMessage.findMany({ orderBy: { createdAt: 'desc' }, take: 500, select: { id: true, name: true, email: true, phone: true, message: true, createdAt: true, handledAt: true } }) };
+  }
+
+  @Post('contact-messages/:id/handled') @HttpCode(204) @RequirePermissions('cms.manage')
+  async contactHandled(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ handled: z.boolean() }))) b: { handled: boolean }) {
+    const r = await this.db.contactMessage.updateMany({ where: { id }, data: { handledAt: b.handled ? new Date() : null } });
+    if (!r.count) throw Errors.notFound();
+    await audit(this.db, a, b.handled ? 'contact.handled' : 'contact.reopened', 'ContactMessage', id, {});
+  }
 
   @Get('stats') @RequirePermissions('students.read')
   async stats(@Auth() a: AuthContext) {

@@ -63,7 +63,7 @@ export function TakeExam({ attemptId }: { attemptId: string }) {
       if (!dirty.current.size) localStorage.removeItem(key);
     } catch (e) { setStatus(e instanceof ApiError ? 'idle' : 'offline'); if (e instanceof ApiError && ['TIME_UP', 'ALREADY_SUBMITTED'].includes(e.code)) router.refresh(); }
   }
-  useEffect(() => { const h = setTimeout(flush, 800); return () => clearTimeout(h); }); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const h = setTimeout(flush, 800); return () => clearTimeout(h); });
   useEffect(() => {
     if (!a || a.submittedAt) return;
     const tick = () => { const ms = new Date(a.deadlineAt).getTime() - (Date.now() + skew.current); setLeft(Math.max(0, Math.floor(ms / 1000))); if (ms <= 0) void submit(true); };

@@ -11,7 +11,7 @@ async function call(method, path, token, body) {
 }
 const login = async (id, pw = 'Shipsara@2026') => (await call('POST', '/auth/login', null, { identifier: id, password: pw })).body?.data?.accessToken;
 for (let i = 0; i < 40; i++) { try { if ((await fetch(API + '/health/live')).ok) break; } catch {} await new Promise((r) => setTimeout(r, 1000)); }
-const [admin, manager, teacher, parent, reception] = await Promise.all(['admin@dev.skh.local', 'manager@dev.skh.local', 'teacher@dev.skh.local', 'parent@dev.skh.local', 'reception@dev.skh.local'].map((x) => login(x)));
+const [admin, _manager, teacher, parent, reception] = await Promise.all(['admin@dev.skh.local', 'manager@dev.skh.local', 'teacher@dev.skh.local', 'parent@dev.skh.local', 'reception@dev.skh.local'].map((x) => login(x)));
 const tag = Date.now().toString(36).slice(-6);
 
 const users = await call('GET', '/admin/users?pageSize=50', admin);

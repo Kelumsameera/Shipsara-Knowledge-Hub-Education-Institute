@@ -3,7 +3,6 @@ import { Injectable } from "@nestjs/common";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Prisma } from "@skh/database";
-import { DEFAULTS } from "@skh/config";
 import type { StudentRegistrationInput } from "@skh/validation";
 import { orderFrom } from "@skh/validation";
 import {

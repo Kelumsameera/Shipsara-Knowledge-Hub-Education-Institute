@@ -62,7 +62,6 @@ import {
   Settings,
   DatabaseBackup,
   Palette,
-  Lock,
   ChevronDown,
   ChevronRight,
   PanelLeftClose,
@@ -388,6 +387,12 @@ const STAFF: NavGroup[] = [
         perm: "cms.manage",
       },
       {
+        href: "/admin/messages",
+        key: "adm.msgs",
+        icon: Mail,
+        perm: "cms.manage",
+      },
+      {
         href: "/admin/media",
         key: "ui.n.media",
         icon: ImageIcon,
@@ -699,13 +704,11 @@ function AdminSidebar({
         className="sb-brand"
         onClick={onNavigate}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           className="logo-wide"
           src="/brand/logo.png"
           alt="Sipsara Knowledge Hub"
         />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           className="logo-icon"
           src="/brand/logo.png"

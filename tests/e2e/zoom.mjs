@@ -61,7 +61,7 @@ check('student cannot get host link', (await call('GET', `/sessions/${S1}/host`,
 const meetings = (await call('GET', `/zoom/meetings`, admin)).body.data;
 const ext = meetings.find((m) => m.id === S1)?.zoomMeeting;
 check('admin meeting list', !!ext && ext.isDev === true);
-const extId = (await call('GET', `/zoom/meetings`, admin)).body.data.length; // touch
+await call('GET', `/zoom/meetings`, admin); // touch
 const post = async (obj, sign = true, tsOff = 0) => {
   const raw = JSON.stringify(obj); const ts = String(Math.floor(Date.now() / 1000) + tsOff);
   const sig = 'v0=' + createHmac('sha256', SECRET).update(`v0:${ts}:${raw}`).digest('hex');

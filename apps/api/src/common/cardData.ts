@@ -1,3 +1,4 @@
+import { resolveContact } from '@skh/config';
 import type { CardData } from '@skh/config';
 import type { Prisma } from '@skh/database';
 import { getSetting } from './settings';
@@ -30,7 +31,9 @@ export type InstituteContact = { phone?: string; email?: string; address?: strin
 
 export async function loadInstituteContact(db: Parameters<typeof getSetting>[0]): Promise<InstituteContact> {
   const c = await getSetting(db, 'institute.contact');
-  return { phone: c.phone || undefined, email: c.email || undefined, address: c.address || undefined, addressSi: c.addressSi || undefined };
+  // Same resolution as the website and email footer (packages/config).
+  const r = resolveContact(c);
+  return { phone: r.phone, email: r.email, address: r.address, addressSi: r.addressSi };
 }
 
 export function toCardData(s: CardStudent, inst: InstituteContact): CardData {

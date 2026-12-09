@@ -673,7 +673,7 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
           ? `<img src="${escapeHtml(logoSrc)}" style="width:100%;height:100%;object-fit:contain"/>`
           : escapeHtml(e.text || "SIPSARA KNOWLEDGE HUB");
       } else {
-        content = String(resolveBinding(e.binding, previewStudent, locale, hiddenCardFields(template?.definition)) ?? e.text ?? "").replace(/[&<>\"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]!)).replace(/\n/g, "<br/>");
+        content = String(resolveBinding(e.binding, previewStudent, locale, hiddenCardFields(template?.definition)) ?? e.text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]!)).replace(/\n/g, "<br/>");
       }
       return `<div style="position:absolute;left:${e.x / template.widthMm * 100}%;top:${e.y / template.heightMm * 100}%;width:${e.w / template.widthMm * 100}%;height:${e.h / template.heightMm * 100}%;overflow:hidden;color:${e.color ?? "#211831"};background:${e.background ?? "transparent"};font:${e.fontWeight ?? 500} ${e.fontSize ?? 12}px ${e.fontFamily ?? "Arial"};text-align:${e.textAlign ?? "left"};border:${e.borderWidth ?? 0}px solid ${e.color ?? "#512DA8"};opacity:${e.opacity ?? 1};transform:rotate(${e.rotation ?? 0}deg)">${content}</div>`;
     }).join("");

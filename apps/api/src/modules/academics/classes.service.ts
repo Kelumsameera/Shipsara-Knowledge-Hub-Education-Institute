@@ -443,14 +443,14 @@ export class ClassesService {
   }
 
   // ── Teachers ──
-  async createTeacher(auth: AuthContext, t: { fullName: string; fullNameSi?: string | null; email?: string | null; phone?: string | null; bio?: string | null; bioSi?: string | null; qualifications?: string | null; isPublic?: boolean; paymentModel?: string; paymentRate?: number | null; branchId?: string | null }) {
+  async createTeacher(auth: AuthContext, t: { fullName: string; fullNameSi?: string | null; email?: string | null; phone?: string | null; bio?: string | null; bioSi?: string | null; qualifications?: string | null; subjects?: string | null; subjectsSi?: string | null; isPublic?: boolean; paymentModel?: string; paymentRate?: number | null; branchId?: string | null }) {
     if (!t.email && !t.phone) throw Errors.badRequest('CONTACT_REQUIRED');
     const token = randomToken();
     const created = await this.db.$transaction(async (tx) => {
       const role = await tx.role.findUniqueOrThrow({ where: { key: 'TEACHER' } });
       const user = await tx.user.create({ data: { displayName: t.fullName, email: t.email?.toLowerCase() || null, phone: t.phone || null, status: 'INVITED', locale: 'si', roles: { create: { roleId: role.id, branchId: t.branchId ?? null } } } });
       const teacher = await tx.teacher.create({
-        data: { userId: user.id, fullName: t.fullName, fullNameSi: t.fullNameSi, bio: t.bio, bioSi: t.bioSi, qualifications: t.qualifications, isPublic: t.isPublic ?? false, paymentModel: (t.paymentModel ?? 'PER_CLASS') as never, paymentRate: t.paymentRate },
+        data: { userId: user.id, fullName: t.fullName, fullNameSi: t.fullNameSi, bio: t.bio, bioSi: t.bioSi, qualifications: t.qualifications, subjects: t.subjects, subjectsSi: t.subjectsSi, isPublic: t.isPublic ?? false, paymentModel: (t.paymentModel ?? 'PER_CLASS') as never, paymentRate: t.paymentRate },
       });
       await tx.verificationToken.create({ data: { userId: user.id, purpose: 'INVITATION', tokenHash: sha256(token), target: t.phone ?? t.email, expiresAt: new Date(Date.now() + 7 * 86_400_000) } });
       await emit(tx, 'user.invited', { userId: user.id, token });

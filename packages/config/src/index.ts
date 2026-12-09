@@ -115,3 +115,4 @@ export function formatSequence(format: string, year: number, seq: number): strin
 }
 export * from './timetable';
 export * from './cardFields';
+export * from './contact';
