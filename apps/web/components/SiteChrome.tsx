@@ -1,38 +1,36 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { BookOpen, Clock, House, Info, Layers, Mail, MapPin, Navigation, Phone, Search, UsersRound } from 'lucide-react';
+import { Clock, Mail, MapPin, Navigation, Phone, Search } from 'lucide-react';
 import { FacebookIcon, InstagramIcon, TiktokIcon, WhatsappIcon, YoutubeIcon } from './SocialIcons';
 import { contactFrom, directionsLink, mapEmbed, socials, waLink, type Contact } from '@/lib/contact';
 import { t } from '@skh/i18n';
 import type { Locale } from '@skh/i18n';
 import { LangSwitch } from './LangSwitch';
 import { SiteAccount } from './SiteAccount';
+import { SiteNav } from './SiteNav';
 import { publicGet } from '@/lib/server';
 
 const links = [
-  { href: '/', label: 'nav.home', icon: House },
-  { href: '/courses', label: 'web.courses', icon: BookOpen },
-  { href: '/classes', label: 'nav.classes', icon: Layers },
-  { href: '/#teachers', label: 'web.teachersTitle', icon: UsersRound },
-  { href: '/p/about', label: 'nav.about', icon: Info },
-  { href: '/#contact', label: 'nav.contact', icon: Phone },
+  { href: '/', label: 'nav.home', icon: 'home' },
+  { href: '/courses', label: 'web.courses', icon: 'courses' },
+  { href: '/classes', label: 'nav.classes', icon: 'classes' },
+  { href: '/#teachers', label: 'web.teachersTitle', icon: 'teachers' },
+  { href: '/p/about', label: 'nav.about', icon: 'about' },
+  { href: '/#contact', label: 'nav.contact', icon: 'contact' },
 ] as const;
 
-export function SiteHeader({ locale, home = false }: { locale: Locale; home?: boolean }) {
+export function SiteHeader({ locale }: { locale: Locale; home?: boolean }) {
   return (
     <header className="site-head sipsara-site-head">
+      <div className="site-head-accent" aria-hidden />
       <div className="wrap sipsara-site-bar">
         <Link href="/" className="brand" aria-label={t(locale, 'app.name')}>
           <Image src="/brand/logo.png" alt="" width={102} height={68} priority />
           <span>{locale === 'si' ? t(locale, 'app.nameSi') : 'Sipsara'}<small>Knowledge Hub</small></span>
         </Link>
-        <nav className="sipsara-primary-nav" aria-label={t(locale, 'web.menu')}>
-          {links.map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={href} aria-current={home && href === '/' ? 'page' : undefined}>
-              <Icon size={19} aria-hidden />{t(locale, label)}
-            </Link>
-          ))}
-        </nav>
+        <SiteNav links={links.map((l) => ({ ...l, label: t(locale, l.label) }))} menuLabel={t(locale, 'web.menu')} closeLabel={t(locale, 'web.closeMenu')}>
+          <SiteAccount />
+        </SiteNav>
         <div className="sipsara-site-actions">
           <LangSwitch className="btn btn-sm sipsara-lang" />
           <Link className="sipsara-site-search" href="/classes" aria-label={t(locale, 'web.findClass')} title={t(locale, 'web.findClass')}><Search size={21} aria-hidden /></Link>

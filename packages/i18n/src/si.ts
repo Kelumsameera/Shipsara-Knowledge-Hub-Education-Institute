@@ -174,6 +174,7 @@ export const si: DeepString<typeof en> = {
     noQrInImage: "එම ඡායාරූපයේ QR කේතයක් හමු නොවීය. වඩා පැහැදිලි, ළඟින් ගත් ඡායාරූපයක් උත්සාහ කරන්න.",
     scanCheckedIn: "පැමිණීම සටහන් විය",
     scanCheckedOut: "පිටවීම සටහන් විය",
+    closeMenu: "මෙනුව වසන්න",
     chatWhatsapp: "WhatsApp හරහා කතා කරන්න",
     cAddress: "ලිපිනය",
     cPhone: "දුරකථනය",
