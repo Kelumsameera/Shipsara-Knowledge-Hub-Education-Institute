@@ -27,6 +27,10 @@ export const SETTING_SCHEMAS = {
       instagram: z.string().trim().url().or(z.literal("")).optional(),
       youtube: z.string().trim().url().or(z.literal("")).optional(),
       tiktok: z.string().trim().url().or(z.literal("")).optional(),
+      // Google Maps: an embed URL (Share → Embed a map → src) and a place link for "Get directions".
+      mapEmbedUrl: z.string().trim().url().regex(/^https:\/\/(www\.)?google\.[a-z.]+\/maps\/embed\?/, "must be a Google Maps embed URL").or(z.literal("")).optional(),
+      mapLink: z.string().trim().url().regex(/^https:\/\/((www\.)?google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps)/, "must be a Google Maps link").or(z.literal("")).optional(),
+      whatsappMessage: z.string().trim().max(200).optional(),
     })
     .strict(),
   "institute.branding": z

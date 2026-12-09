@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowRight, BookOpen, ChartNoAxesCombined, GraduationCap, MonitorPlay, UserPlus, UsersRound } from 'lucide-react';
+import { ArrowRight, BookOpen, ChartNoAxesCombined, GraduationCap, MonitorPlay, Navigation, UserPlus, UsersRound } from 'lucide-react';
 import { t } from '@skh/i18n';
 import { getLocale, publicGet } from '@/lib/server';
-import { SiteHeader, SiteFooter } from '@/components/SiteChrome';
+import { SiteHeader, SiteFooter, ContactList, SocialLinks } from '@/components/SiteChrome';
+import { WhatsappIcon } from '@/components/SocialIcons';
+import { contactFrom, directionsLink, mapEmbed, waLink } from '@/lib/contact';
 import { ClassList, PublicClass } from '@/components/ClassList';
 
 interface Teacher { id: string; fullName: string; fullNameSi: string | null; bio: string | null; bioSi: string | null; qualifications: string | null; classTeachers: { class: { nameEn: string; nameSi: string | null } }[] }
@@ -27,7 +29,7 @@ export default async function Home() {
   const [classes, teachers, catalog, news, homePage, settings, courses] = await Promise.all([
     publicGet<PublicClass[]>('/classes'), publicGet<Teacher[]>('/teachers'), publicGet<Catalog>('/catalog'), publicGet<Announcement[]>('/announcements'), publicGet<HomePage>('/pages/home'), publicGet<PublicSettings>('/settings'), publicGet<PublicCourse[]>('/courses', 30),
   ]);
-  const contact = { address: '275, Kudalunuka, Yawela, Mahiyanganaya, Sri Lanka', phone: '+94775031015', whatsapp: '+94772895859', ...(settings?.['institute.contact'] ?? {}) };
+  const contact = contactFrom(settings); const embed = mapEmbed(contact); const dir = directionsLink(contact);
   const jsonLd = { '@context': 'https://schema.org', '@type': 'EducationalOrganization', name: 'Sipsara Knowledge Hub', alternateName: 'සිප්සරා', slogan: 'හීන විතරක් අරන් එන්න', logo: '/brand/logo.png', address: contact.address, telephone: contact.phone };
   return (
     <>
@@ -154,19 +156,21 @@ export default async function Home() {
 
         <section className="section section-lav" id="contact" aria-labelledby="contact-title">
           <div className="wrap">
-            <h2 id="contact-title">{t(locale, 'web.branchesTitle')}</h2>
-            <div className="grid">
-              {(catalog?.branches ?? []).map((b) => (
-                <address key={b.id} className="panel" style={{ fontStyle: 'normal' }}>
-                  <h3>{si ? b.nameSi || b.name : b.name}</h3>
-                  {(b.address || contact.address) && <p>{b.address || contact.address}</p>}
-                  {(b.phone || contact.phone || contact.whatsapp) && <p>
-                    {b.phone || contact.phone ? <a href={`tel:${b.phone || contact.phone}`}>{b.phone || contact.phone}</a> : null}
-                    {contact.whatsapp && <> · <a href={`https://wa.me/${contact.whatsapp.replace(/\D/g, '')}`}>WhatsApp {contact.whatsapp}</a></>}
-                  </p>}
-                  {b.email && <p><a href={`mailto:${b.email}`}>{b.email}</a></p>}
-                </address>
-              ))}
+            <h2 id="contact-title">{t(locale, 'web.contactTitle')}</h2>
+            <p className="muted" style={{ marginTop: 0 }}>{t(locale, 'web.contactLead')}</p>
+            <div className="contact-grid">
+              <div className="panel contact-card">
+                <ContactList c={contact} locale={locale} />
+                {(catalog?.branches ?? []).length > 1 && <div className="contact-branches">
+                  {(catalog?.branches ?? []).map((b) => <p key={b.id}><b>{si ? b.nameSi || b.name : b.name}</b>{b.address ? ` · ${b.address}` : ''}{b.phone ? <> · <a href={`tel:${b.phone}`}>{b.phone}</a></> : null}</p>)}
+                </div>}
+                <div className="row contact-actions">
+                  {dir && <a className="btn btn-primary" href={dir} target="_blank" rel="noopener noreferrer"><Navigation size={17} aria-hidden />{t(locale, 'web.getDirections')}</a>}
+                  {waLink(contact) && <a className="btn btn-wa" href={waLink(contact)!} target="_blank" rel="noopener noreferrer"><WhatsappIcon size={18} />{t(locale, 'web.chatWhatsapp')}</a>}
+                </div>
+                <SocialLinks c={contact} className="site-social site-social-light" />
+              </div>
+              {embed && <div className="contact-map"><iframe src={embed} title={t(locale, 'web.mapTitle')} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen /></div>}
             </div>
           </div>
         </section>

@@ -1,17 +1,13 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { BookOpen, House, Info, Layers, Phone, Search, UsersRound } from 'lucide-react';
+import { BookOpen, Clock, House, Info, Layers, Mail, MapPin, Navigation, Phone, Search, UsersRound } from 'lucide-react';
+import { FacebookIcon, InstagramIcon, TiktokIcon, WhatsappIcon, YoutubeIcon } from './SocialIcons';
+import { contactFrom, directionsLink, socials, waLink, type Contact } from '@/lib/contact';
 import { t } from '@skh/i18n';
 import type { Locale } from '@skh/i18n';
 import { LangSwitch } from './LangSwitch';
 import { SiteAccount } from './SiteAccount';
 import { publicGet } from '@/lib/server';
-
-const suppliedContact = {
-  address: '275, Kudalunuka, Yawela, Mahiyanganaya, Sri Lanka',
-  phone: '+94775031015',
-  whatsapp: '+94772895859',
-};
 
 const links = [
   { href: '/', label: 'nav.home', icon: House },
@@ -47,64 +43,96 @@ export function SiteHeader({ locale, home = false }: { locale: Locale; home?: bo
   );
 }
 
-/** Contact details appear only when an administrator has entered them in Settings → General. Nothing is invented. */
+const SOCIAL = { facebook: ['Facebook', FacebookIcon], instagram: ['Instagram', InstagramIcon], tiktok: ['TikTok', TiktokIcon], youtube: ['YouTube', YoutubeIcon] } as const;
+
+export function SocialLinks({ c, className = 'site-social' }: { c: Contact; className?: string }) {
+  const list = socials(c); const wa = waLink(c);
+  if (!list.length && !wa) return null;
+  return (
+    <ul className={className} aria-label="Social media">
+      {list.map(({ key, href }) => { const [label, Icon] = SOCIAL[key]; return (
+        <li key={key}><a href={href} target="_blank" rel="noopener noreferrer" aria-label={label} title={label} className={`social-${key}`}><Icon size={19} /></a></li>
+      ); })}
+      {wa && <li><a href={wa} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp" className="social-whatsapp"><WhatsappIcon size={19} /></a></li>}
+    </ul>
+  );
+}
+
+/** Floating WhatsApp contact button for public pages. */
+export function WhatsAppFab({ c, locale }: { c: Contact; locale: Locale }) {
+  const wa = waLink(c); if (!wa) return null;
+  return <a className="wa-fab" href={wa} target="_blank" rel="noopener noreferrer" aria-label={t(locale, 'web.chatWhatsapp')} title={t(locale, 'web.chatWhatsapp')}><WhatsappIcon size={28} /><span className="wa-fab-label">{t(locale, 'web.chatWhatsapp')}</span></a>;
+}
+
+/** Contact list with icons; only details that exist are shown. */
+export function ContactList({ c, locale }: { c: Contact; locale: Locale }) {
+  const si = locale === 'si';
+  const address = si ? c.addressSi || c.address : c.address; const hours = si ? c.hoursSi || c.hours : c.hours; const wa = waLink(c);
+  return (
+    <ul className="contact-list">
+      {address && <li><MapPin size={18} aria-hidden /><span><b>{t(locale, 'web.cAddress')}</b><span style={{ whiteSpace: 'pre-line' }}>{address}</span></span></li>}
+      {c.phone && <li><Phone size={18} aria-hidden /><span><b>{t(locale, 'web.cPhone')}</b><a href={`tel:${c.phone}`}>{c.phone}</a></span></li>}
+      {wa && <li><WhatsappIcon size={18} /><span><b>WhatsApp</b><a href={wa} target="_blank" rel="noopener noreferrer">{c.whatsapp}</a></span></li>}
+      {c.email && <li><Mail size={18} aria-hidden /><span><b>{t(locale, 'web.cEmail')}</b><a href={`mailto:${c.email}`}>{c.email}</a></span></li>}
+      {hours && <li><Clock size={18} aria-hidden /><span><b>{t(locale, 'web.cHours')}</b><span style={{ whiteSpace: 'pre-line' }}>{hours}</span></span></li>}
+    </ul>
+  );
+}
+
+/** Contact details appear only when supplied by the institute or entered in Settings → General. Nothing is invented. */
 export async function SiteFooter({ locale }: { locale: Locale }) {
   const [st, courses] = await Promise.all([publicGet<Record<string, any>>('/settings', 60), publicGet<Array<{slug:string;titleEn:string;titleSi:string|null}>>('/courses', 60)]);
-  const c = { ...suppliedContact, ...(st?.['institute.contact'] ?? {}) }; const b = st?.['institute.branding'] ?? {};
+  const c = contactFrom(st); const b = st?.['institute.branding'] ?? {};
   const si = locale === 'si';
-  const address = si ? c.addressSi || c.address : c.address; const hours = si ? c.hoursSi || c.hours : c.hours;
   const primaryPages: [string, string][] = [
+    ['/', 'nav.home'],
     ['/courses', 'web.courses'],
     ['/classes', 'nav.classes'],
     ['/#teachers', 'web.teachersTitle'],
     ['/p/about', 'nav.about'],
     ['/#contact', 'nav.contact'],
+    ['/register', 'nav.register'],
   ];
   const policyPages: [string, string][] = [
     ['/p/faq', 'nav.faq'],
-    ['/p/privacy', 'Privacy'],
-    ['/p/terms', 'Terms'],
-    ['/p/refunds', 'Refunds'],
-    ['/p/safety', 'Student safety'],
+    ['/p/privacy', 'web.fPrivacy'],
+    ['/p/terms', 'web.fTerms'],
+    ['/p/refunds', 'web.fRefunds'],
+    ['/p/safety', 'web.fSafety'],
   ];
+  const dir = directionsLink(c);
   return (
     <footer className="site-foot">
       <div className="wrap site-foot-grid">
         <div className="site-foot-brand">
           <Link href="/" className="site-foot-logo"><Image src="/brand/logo.png" alt="Sipsara Knowledge Hub" width={72} height={48} /> <span>Sipsara<small>Knowledge Hub</small></span></Link>
-          <strong style={{ color: '#FFC107' }}>Sipsara Knowledge Hub · සිප්සරා</strong>
-          <p lang="si">හීන විතරක් අරන් එන්න</p>
+          <p lang="si" className="site-foot-motto">හීන විතරක් අරන් එන්න</p>
           {(si ? b.taglineSi || b.tagline : b.tagline) && <p>{si ? b.taglineSi || b.tagline : b.tagline}</p>}
-          {(c.phone || c.email || address || hours || c.whatsapp) && <address style={{ fontStyle: 'normal', display: 'grid', gap: '.2rem', marginTop: '.5rem' }}>
-            {c.phone && <a href={`tel:${c.phone}`}>{c.phone}</a>}
-            {c.whatsapp && <a href={`https://wa.me/${String(c.whatsapp).replace(/\D/g, '')}`} rel="noopener">WhatsApp {c.whatsapp}</a>}
-            {c.email && <a href={`mailto:${c.email}`}>{c.email}</a>}
-            {address && <span style={{ whiteSpace: 'pre-line' }}>{address}</span>}
-            {hours && <span>{hours}</span>}
-          </address>}
-          {(c.facebook || c.instagram || c.youtube || c.tiktok) && <nav className="site-social-links" aria-label="Social media">
-            {c.facebook && <a href={c.facebook} target="_blank" rel="noreferrer">Facebook</a>}
-            {c.instagram && <a href={c.instagram} target="_blank" rel="noreferrer">Instagram</a>}
-            {c.youtube && <a href={c.youtube} target="_blank" rel="noreferrer">YouTube</a>}
-            {c.tiktok && <a href={c.tiktok} target="_blank" rel="noreferrer">TikTok</a>}
-          </nav>}
+          <SocialLinks c={c} />
         </div>
-        <nav aria-label="Footer navigation" className="site-foot-nav">
-          <h2>Explore</h2>
+        <nav aria-label={t(locale, 'web.fQuick')} className="site-foot-nav">
+          <h2>{t(locale, 'web.fQuick')}</h2>
           <div className="site-foot-links">
             {primaryPages.map(([href, key]) => <Link key={href} href={href}>{t(locale, key)}</Link>)}
-            {(courses ?? []).map((course) => (
-              <Link key={course.slug} href={`/courses/${course.slug}`}>{si ? course.titleSi || course.titleEn : course.titleEn}</Link>
-            ))}
           </div>
         </nav>
-        <nav aria-label="Policies" className="site-foot-nav">
-          <h2>Information</h2>
+        {!!courses?.length && <nav aria-label={t(locale, 'web.courses')} className="site-foot-nav">
+          <h2>{t(locale, 'web.courses')}</h2>
           <div className="site-foot-links">
-            {policyPages.map(([href, key]) => <Link key={href} href={href}>{key.includes('.') ? t(locale, key) : key}</Link>)}
+            {courses.map((course) => <Link key={course.slug} href={`/courses/${course.slug}`}>{si ? course.titleSi || course.titleEn : course.titleEn}</Link>)}
           </div>
-        </nav>
+        </nav>}
+        <div className="site-foot-nav">
+          <h2>{t(locale, 'nav.contact')}</h2>
+          <address><ContactList c={c} locale={locale} /></address>
+          {dir && <a className="btn btn-sm site-foot-dir" href={dir} target="_blank" rel="noopener noreferrer"><Navigation size={16} aria-hidden />{t(locale, 'web.getDirections')}</a>}
+        </div>
       </div>
+      <div className="wrap site-foot-bottom">
+        <span>© {new Date().getFullYear()} Sipsara Knowledge Hub</span>
+        <nav aria-label={t(locale, 'web.fInfo')}>{policyPages.map(([href, key]) => <Link key={href} href={href}>{t(locale, key)}</Link>)}</nav>
+      </div>
+      <WhatsAppFab c={c} locale={locale} />
     </footer>
   );
 }
