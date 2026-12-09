@@ -46,8 +46,13 @@ export function openSmtp(secret: string, sealed: string): RelaySmtp {
 /** One plain address, no display name or header injection. */
 export const isRelayRecipient = (to: string) => to.length <= 254 && /^[^\s@<>,;"']+@[^\s@<>,;"']+\.[A-Za-z]{2,}$/.test(to);
 
-/** TLS on 465 is implicit; 587/25 use STARTTLS. Accepts True/yes/1 from the settings form. */
-export const smtpSecure = (secure: unknown, port: number) => /^(true|yes|1)$/i.test(String(secure ?? '').trim()) || port === 465;
+/**
+ * Implicit TLS (TLS from the first byte) or STARTTLS. The port decides for the standard ports:
+ * 465 is implicit TLS; 587/25/2525 always use STARTTLS (and the transport requires the upgrade).
+ * Only non-standard ports fall back to the form's TLS value (True/yes/1 accepted).
+ */
+export const smtpSecure = (secure: unknown, port: number) =>
+  port === 465 ? true : [25, 587, 2525].includes(port) ? false : /^(true|yes|1)$/i.test(String(secure ?? '').trim());
 
 /** Map nodemailer/network errors to stable codes for the admin UI. */
 export function classifySmtpError(e: { code?: string; responseCode?: number; message?: string }): string {
