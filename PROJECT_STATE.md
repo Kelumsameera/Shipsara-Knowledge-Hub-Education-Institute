@@ -1,5 +1,17 @@
 # PROJECT_STATE
 
+## 2026-12-09 (later) full audit pass — read first
+
+**HOLD:** local `main` has commit af711e3 (profile photos in DB) NOT pushed. Apply migration `20261211090000_user_photo` to production first (`cd packages/database; set -a; . ../../.env; set +a; npx prisma migrate deploy`), then push. Pushing first breaks `/auth/profile` on Render.
+
+Evidence this pass:
+- E2E (isolated DB, all 19 suites): academics 31, admin 30, announcements 15, assignments 29, attendance-history 14, backup 6, branches 14, exams 49, finance 33, lms 26, notifications 20, profile 24, records 31, scan-manual 14, scheduling 32, settings 24, smoke 24, stream 7, zoom 29 — all pass after fixes. Unit: api 57, worker 24, validation 10, i18n 2.
+- Live crawl as admin of 71 routes (admin, settings, public): 0 failed API calls, 0 console errors. Mobile overflow audit at 320 px: none.
+- Fixed: sitemap/robots/og:image used http://localhost:3000 (SITE_URL now falls back to VERCEL_PROJECT_PRODUCTION_URL); course create ignored isPublished; profile photos lost on every Render deploy (fix held, see HOLD); E2E fixture dependencies (records package, smoke session choice, Zoom test secret in harness).
+- Dependencies: criticals (tinypool) and several highs come only from `@neon/auth` used by the orphan `/auth/signup` page (owner-added Neon Auth sign-up that bypasses admissions) — owner to decide removal. Mobile highs are Expo build tooling. API zod 3 advisory (fixed only in zod 4) mitigated by request size limits; upgrade later.
+- Other durable-storage gap: lesson videos, resources and support attachments are also on Render local disk (wiped on deploy) — needs object storage (owner decision on provider/cost).
+
+
 ## 2026-12-09 production completion pass (read this first)
 
 Live: web https://sipsara-knowledge-hub.vercel.app (deploy with `vercel deploy --prod --yes` from repo root), API on Render (auto-deploys `main`, does NOT run migrations: run `prisma migrate deploy` from packages/database with the root .env). Latest commits: be06bbd (embedded worker), 8969f75 (footer/contact).
