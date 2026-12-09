@@ -1368,7 +1368,7 @@ function BranchSelector({ me }: { me: any }) {
   const t = useT();
   const l = useLocale();
   const branches: { id: string; name: string; nameSi?: string | null }[] =
-    me.branches ?? [];
+    useMemo(() => me.branches ?? [], [me.branches]);
   const [cur, setCur] = useState<string>("");
   useEffect(() => {
     const v = localStorage.getItem(BRANCH_KEY) ?? "";

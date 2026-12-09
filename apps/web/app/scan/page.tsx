@@ -62,7 +62,7 @@ function Scanner() {
       const keep = q.filter((e) => { const x = r.data.find((y) => y.idempotencyKey === e.idempotencyKey); return !x; });
       await writeQueue(keep); setQueued(keep.length); if (!keep.length) setResult({ kind: 'ok', text: t('web.synced') }); loadRoster();
     } catch { /* still offline */ }
-  }, [t, loadRoster]);
+  }, [t, loadRoster, setResult]);
   useEffect(() => { window.addEventListener('online', sync); const i = setInterval(sync, 30_000); sync(); return () => { window.removeEventListener('online', sync); clearInterval(i); }; }, [sync]);
 
   const submit = useCallback(async (raw: string, d0?: 'IN' | 'OUT') => {

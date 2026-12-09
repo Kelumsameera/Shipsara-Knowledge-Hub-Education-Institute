@@ -314,6 +314,7 @@ export const en = {
     money: "Enter a valid amount.",
   },
   errors: {
+    videoStorage: "Video upload is not available yet: the server has no permanent video storage, so uploaded videos would be lost on the next update. Ask the administrator to set up permanent video storage.",
     generic: "Something went wrong. Please try again.",
     forbidden: "You do not have permission to do this.",
     notFound: "We could not find what you were looking for.",

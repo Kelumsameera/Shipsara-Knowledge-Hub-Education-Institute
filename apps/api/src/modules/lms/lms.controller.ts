@@ -9,8 +9,9 @@ import path from 'node:path';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { Prisma } from '@skh/database';
-import { Auth, AuthContext, Errors, assertBranch, PrismaService, Public, RequirePermissions, ZodPipe, audit, emit, hmac, nextDocumentNumber, randomToken, safeEqual } from '../../common/core';
+import { Auth, AuthContext, Errors, assertBranch, PrismaService, Public, RequirePermissions, ZodPipe, audit, emit, hmac, nextDocumentNumber, randomToken, safeEqual, AppError } from '../../common/core';
 import { AccessService } from '../../common/access.service';
+import { isDeployed } from '../../env';
 
 const uuid = z.string().uuid();
 export const STORAGE_DIR = path.resolve(process.env.STORAGE_DIR ?? path.join(__dirname, '../../../../../storage'));
@@ -195,6 +196,12 @@ export class LmsController {
   }))
   async uploadVideo(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @UploadedFile() file?: Upload) {
     if (!file) throw Errors.badRequest('VIDEO_REQUIRED');
+    // Videos are too large for the database store, and a hosted server's local disk is wiped on every deploy.
+    // Refuse rather than accept a file that would silently disappear, until durable video storage is configured.
+    if (isDeployed() && process.env.DURABLE_VIDEO_DIR !== 'true') {
+      try { unlinkSync(file.path); } catch { /* already gone */ }
+      throw new AppError(503, 'VIDEO_STORAGE_NOT_CONFIGURED');
+    }
     try {
       const l = await this.courseOfLesson(id);
       await this.assertCourseEditor(a, l.section.courseId);
