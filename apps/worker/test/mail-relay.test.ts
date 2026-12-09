@@ -35,10 +35,11 @@ describe('validation helpers', () => {
     expect(isRelayRecipient('student@example.lk')).toBe(true);
     for (const bad of ['a@b', 'x@y.com, z@w.com', 'Name <x@y.com>', 'x@y.com\r\nBcc: z@w.com', '']) expect(isRelayRecipient(bad)).toBe(false);
   });
-  it('uses implicit TLS on 465 and accepts True/yes/1', () => {
-    expect(smtpSecure('True', 587)).toBe(true);
+  it('lets the standard port decide between implicit TLS and STARTTLS', () => {
     expect(smtpSecure('false', 465)).toBe(true);
-    expect(smtpSecure('false', 587)).toBe(false);
+    expect(smtpSecure('true', 587)).toBe(false); // STARTTLS; the transport sets requireTLS
+    expect(smtpSecure('True', 2465)).toBe(true);
+    expect(smtpSecure('no', 2465)).toBe(false);
   });
   it('classifies SMTP failures', () => {
     expect(classifySmtpError({ code: 'EAUTH', responseCode: 535 })).toBe('AUTH_FAILED');
