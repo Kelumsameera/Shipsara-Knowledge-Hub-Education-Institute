@@ -685,3 +685,8 @@ a.kpi:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)
     overflow-x: auto;
   }
 }
+
+/* ID card preview: scale the true-size card up so details are readable */
+.idcard-zoom { zoom: 2.2; }
+@media (max-width: 900px) { .idcard-zoom { zoom: 1.6; } }
+@media (max-width: 640px) { .idcard-zoom { zoom: 1; } }
