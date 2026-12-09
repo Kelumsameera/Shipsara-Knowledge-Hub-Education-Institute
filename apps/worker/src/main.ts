@@ -17,6 +17,19 @@ let adaptersAt = 0;
 /** Integration settings can change at runtime; refresh adapters at most once a minute. */
 async function freshAdapters() { if (Date.now() - adaptersAt > 60_000) { adapters = await loadAdapters(db); adaptersAt = Date.now(); } return adapters; }
 const MAX_OUTBOX_ATTEMPTS = 10;
+const VERSION = process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? process.env.WORKER_VERSION ?? 'dev';
+/** Structured one-line logs; never include payloads, recipients or secrets. */
+const log = (event: string, data: Record<string, unknown> = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), svc: 'worker', v: VERSION, event, ...data }));
+/** Liveness and counters persisted to SystemSetting('worker.status') so the API can report them (no HTTP server here). */
+const stats = { startedAt: new Date().toISOString(), lastPollAt: null as string | null, lastJobAt: null as string | null, lastSchedulerAt: null as string | null, processed: 0, failed: 0, noHandler: 0, lastError: null as string | null };
+async function heartbeat() {
+  const value = { ...stats, version: VERSION, heartbeatAt: new Date().toISOString() };
+  await db.systemSetting.upsert({ where: { key: 'worker.status' }, create: { key: 'worker.status', value }, update: { value } });
+}
+function fatal(reason: string): never {
+  console.error(JSON.stringify({ t: new Date().toISOString(), svc: 'worker', v: VERSION, event: 'fatal', reason }));
+  process.exit(1);
+}
 const MAX_DELIVERY_ATTEMPTS = 5;
 export const backoffMs = (attempt: number) => Math.min(30_000 * 2 ** (attempt - 1), 3600_000);
 let stopping = false;
@@ -28,6 +41,7 @@ async function processOutbox(): Promise<number> {
     WHERE id IN (SELECT id FROM "OutboxEvent" WHERE "processedAt" IS NULL AND "availableAt" <= now() AND attempts < ${MAX_OUTBOX_ATTEMPTS}
                  ORDER BY "createdAt" LIMIT 20 FOR UPDATE SKIP LOCKED)
     RETURNING id, type, payload, attempts`;
+  stats.lastPollAt = new Date().toISOString();
   for (const ev of claimed) {
     const handler = handlers[ev.type] as ((tx: Prisma.TransactionClient, p: Record<string, unknown>) => Promise<void>) | undefined;
     try {
@@ -39,8 +53,11 @@ async function processOutbox(): Promise<number> {
           data: { processedAt: new Date(), lastError: handler ? null : 'NO_HANDLER', ...(scrub ? { payload: scrub(ev.payload) as Prisma.InputJsonValue } : {}) },
         });
       }, { timeout: 30_000 });
+      stats.processed++; stats.lastJobAt = new Date().toISOString(); if (!handler) stats.noHandler++;
+      log('job.done', { type: ev.type, id: ev.id, attempt: ev.attempts, handled: !!handler });
     } catch (e) {
       const msg = (e as Error).message.slice(0, 500);
+      stats.failed++; stats.lastError = `${ev.type}: ${msg.slice(0, 200)}`;
       console.error(`outbox ${ev.type} ${ev.id} failed (attempt ${ev.attempts}): ${msg}`);
       await db.outboxEvent.update({ where: { id: ev.id }, data: { lastError: msg, availableAt: new Date(Date.now() + backoffMs(ev.attempts)) } });
     }
@@ -135,13 +152,32 @@ async function loop(name: string, fn: () => Promise<number | void>, idleMs: numb
 }
 
 async function main() {
-  await db.$connect();
-  console.log('Sipsara worker started (PostgreSQL-backed queue).');
-  const shutdown = () => { stopping = true; };
-  process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);
-  await Promise.all([loop('outbox', processOutbox, 1000), loop('delivery', processDeliveries, 2000), loop('scheduler', async () => { await scheduleReminders(); await generateSessions(); await expireSubscriptions(); }, 60_000)]);
+  // Fail loudly instead of idling when required configuration is missing.
+  const missing = ['DATABASE_URL', 'APP_ENCRYPTION_KEY'].filter((k) => !process.env[k]);
+  if (missing.length) fatal(`missing environment: ${missing.join(', ')}`);
+  log('starting', { node: process.version, pid: process.pid });
+  try {
+    await db.$connect();
+    const [row] = await db.$queryRaw<{ db: string; pending: number }[]>`SELECT current_database() AS db, (SELECT count(*)::int FROM "OutboxEvent" WHERE "processedAt" IS NULL) AS pending`;
+    log('db.connected', { database: row.db, pendingOutbox: row.pending });
+  } catch (e) {
+    fatal(`database connection failed: ${(e as Error).message.split(String.fromCharCode(10))[0].slice(0, 200)}`);
+  }
+  const shutdown = (sig: string) => { log('shutdown', { signal: sig }); stopping = true; };
+  process.on('SIGINT', () => shutdown('SIGINT')); process.on('SIGTERM', () => shutdown('SIGTERM'));
+  await heartbeat().catch((e) => fatal(`cannot write heartbeat: ${(e as Error).message.slice(0, 200)}`));
+  const beat = setInterval(() => heartbeat().catch((e) => log('heartbeat.error', { error: (e as Error).message.slice(0, 200) })), 30_000);
+  log('ready', { loops: ['outbox', 'delivery', 'scheduler'] });
+  await Promise.all([
+    loop('outbox', processOutbox, 1000),
+    loop('delivery', processDeliveries, 2000),
+    loop('scheduler', async () => { await scheduleReminders(); await generateSessions(); await expireSubscriptions(); stats.lastSchedulerAt = new Date().toISOString(); }, 60_000),
+  ]);
+  clearInterval(beat);
+  await heartbeat().catch(() => undefined);
   await db.$disconnect();
-  console.log('Worker stopped.');
+  log('stopped');
 }
 
-if (require.main === module) main();
+process.on('unhandledRejection', (e) => fatal(`unhandled rejection: ${(e as Error)?.message?.slice(0, 200) ?? String(e)}`));
+if (require.main === module) main().catch((e) => fatal(`startup failed: ${(e as Error).message.slice(0, 200)}`));

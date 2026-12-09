@@ -25,7 +25,8 @@ class DevAdapter implements Adapter {
   constructor(private channel: string) {}
   async send(target: string, subject: string | null, body: string): Promise<SendResult> {
     // Never print secrets-bearing links in full in shared logs; show enough to test locally.
-    console.log(`[DEV ${this.channel} — NOT DELIVERED] to=${target}${subject ? ` subject="${subject}"` : ''}\n  ${body}`);
+    if (process.env.NODE_ENV === 'production') console.log(`[DEV ${this.channel} — NOT DELIVERED] to=${target.slice(0, 3)}***${target.slice(-2)} chars=${body.length}`);
+    else console.log(`[DEV ${this.channel} — NOT DELIVERED] to=${target}${subject ? ` subject="${subject}"` : ''}\n  ${body}`);
     return { status: 'DEV_LOGGED', provider: `dev-${this.channel.toLowerCase()}`, segments: this.channel === 'SMS' ? smsSegments(body) : undefined };
   }
 }
@@ -106,6 +107,8 @@ export async function loadAdapters(db: PrismaClient): Promise<Record<'EMAIL' | '
     const rows = await db.integrationConfig.findMany({ where: { kind: { in: ['SMS', 'SMTP'] }, isEnabled: true, secretsEnc: { not: null } } });
     for (const r of rows) {
       const sec = JSON.parse(decrypt(r.secretsEnc!)) as Record<string, string>; const pub = (r.publicConfig ?? {}) as Record<string, string>;
+      // Test (sandbox) mode means nothing is sent to real phones: messages are only logged.
+      if (r.kind === 'SMS' && r.isSandbox) { base.SMS = new DevAdapter('SMS'); continue; }
       if (r.kind === 'SMS' && r.provider === 'notifylk' && pub.userId && sec.apiKey && pub.senderId) base.SMS = new NotifyLkAdapter(pub.userId, sec.apiKey, pub.senderId);
       if (r.kind === 'SMTP' && pub.host && pub.from) base.EMAIL = new SmtpAdapter({ host: pub.host, port: Number(pub.port ?? 587), secure: String(pub.secure) === 'true', user: pub.user, pass: sec.pass, from: pub.from, fromName: pub.fromName, replyTo: pub.replyTo });
     }
