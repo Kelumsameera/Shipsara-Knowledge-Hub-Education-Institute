@@ -37,7 +37,8 @@ check('database settings disabled', (await call('PUT', '/admin/integrations/STOR
 check('teacher cannot read storage status', (await call('GET', '/admin/storage', teacher)).status === 403);
 const tst = await call('POST', '/admin/integrations/STORAGE/test', ops);
 console.log('storage test steps', JSON.stringify(tst.body?.data?.steps));
-check('connection test passes (write, read, range, signed range, private, multipart, CORS, delete)', tst.status === 200 && tst.body.data.ok === true, JSON.stringify(tst.body));
+check('connection test passes (write, read, range, signed range, tampered + expired links refused, private, multipart, CORS, delete)', tst.status === 200 && tst.body.data.ok === true, JSON.stringify(tst.body));
+check('connection test checked tampered and expired links', ['signature', 'expiry'].every((n) => tst.body.data.steps?.some((x) => x.step === n && x.ok)));
 check('test result never contains secrets', !JSON.stringify(tst.body).includes(process.env.E2E_S3_SECRET));
 st0 = await call('GET', '/admin/storage', ops);
 check('storage verified, uploads enabled, usage reported', st0.body.data.verified === true && st0.body.data.uploadsEnabled === true && st0.body.data.usage && typeof st0.body.data.usage.videos.bytes === 'number', JSON.stringify(st0.body));
