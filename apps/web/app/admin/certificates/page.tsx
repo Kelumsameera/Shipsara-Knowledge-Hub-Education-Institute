@@ -25,7 +25,7 @@ function IssueDialog({ onClose, onDone }: { onClose: () => void; onDone: () => v
   }
   return (
     <Dialog open onClose={onClose} title={t('ce.issue')}
-      footer={<><button type="button" className="btn btn-ghost" onClick={onClose}>{t('actions.cancel')}</button><button form="ce-f" className="btn btn-primary" disabled={busy}>{t('ce.issue')}</button></>}>
+      footer={<><button type="button" className="btn btn-ghost" onClick={onClose}>{t('actions.cancel')}</button><button type="submit" form="ce-f" className="btn btn-primary" disabled={busy}>{t('ce.issue')}</button></>}>
       <form id="ce-f" onSubmit={submit} noValidate>
         {err && <div className="alert alert-bad" role="alert">{err}</div>}
         <Input name="student" label={t('ce.studentPick')} required placeholder="SKH-2026-000001" />
@@ -48,7 +48,7 @@ function RevokeDialog({ c, onClose, onDone }: { c: any; onClose: () => void; onD
   }
   return (
     <Dialog open onClose={onClose} title={`${t('ce.revokeTitle')} · ${c.number}`}
-      footer={<><button type="button" className="btn btn-ghost" onClick={onClose}>{t('actions.cancel')}</button><button form="rv-f" className="btn btn-danger" disabled={busy}>{t('ce.revoke')}</button></>}>
+      footer={<><button type="button" className="btn btn-ghost" onClick={onClose}>{t('actions.cancel')}</button><button type="submit" form="rv-f" className="btn btn-danger" disabled={busy}>{t('ce.revoke')}</button></>}>
       <form id="rv-f" onSubmit={submit} noValidate>
         {err && <div className="alert alert-bad" role="alert">{err}</div>}
         <p style={{ marginTop: 0 }}><b>{c.titleEn}</b> — {c.student.fullNameEn} ({c.student.studentNo})</p>

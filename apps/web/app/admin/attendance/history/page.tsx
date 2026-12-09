@@ -25,7 +25,7 @@ function Correct({ r, onClose, onDone }: { r: any; onClose: () => void; onDone: 
   }
   return (
     <Dialog open onClose={onClose} title={t('ath.correctTitle')}
-      footer={<><button type="button" className="btn btn-ghost" onClick={onClose}>{t('actions.cancel')}</button><button form="corr-f" className="btn btn-primary" disabled={busy}>{t('ath.correct')}</button></>}>
+      footer={<><button type="button" className="btn btn-ghost" onClick={onClose}>{t('actions.cancel')}</button><button type="submit" form="corr-f" className="btn btn-primary" disabled={busy}>{t('ath.correct')}</button></>}>
       <form id="corr-f" onSubmit={submit} noValidate>
         {err && <div className="alert alert-bad" role="alert">{err}</div>}
         <p style={{ marginTop: 0 }}><b>{r.student.fullNameEn}</b> · {r.session.class.code} · <span className={`chip ${TONE[r.status] ?? ''}`}>{t(`attendanceStatus.${r.status}`)}</span></p>

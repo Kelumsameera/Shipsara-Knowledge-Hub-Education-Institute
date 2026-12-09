@@ -88,7 +88,7 @@ function StartSubscription({
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             {t("actions.cancel")}
           </button>
-          <button
+          <button type="submit"
             form="start-sub"
             className="btn btn-primary"
             disabled={busy || !packages.length}
@@ -169,7 +169,7 @@ function CancelSubscription({
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             {t("actions.cancel")}
           </button>
-          <button form="cancel-sub" className="btn btn-danger" disabled={busy}>
+          <button type="submit" form="cancel-sub" className="btn btn-danger" disabled={busy}>
             {t("actions.cancel")}
           </button>
         </>

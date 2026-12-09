@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createDecipheriv } from 'node:crypto';
 import type { PrismaClient } from '@skh/database';
 import nodemailer from 'nodemailer';
@@ -70,7 +71,7 @@ export class RelayEmailAdapter implements Adapter {
   constructor(private url: string, private secret: string, private smtp: RelaySmtp) {}
   async send(target: string, subject: string | null, body: string, key?: string): Promise<SendResult> {
     const s = subject ?? 'Sipsara Knowledge Hub';
-    const r = await relayPost(this.url, this.secret, 'send', { id: key ?? `adhoc-${Date.now()}-${Math.random().toString(36).slice(2)}`, to: target, subject: s, text: body, html: emailHtml(s, body), smtp: sealSmtp(this.secret, this.smtp) });
+    const r = await relayPost(this.url, this.secret, 'send', { id: key ?? `adhoc-${randomUUID()}`, to: target, subject: s, text: body, html: emailHtml(s, body), smtp: sealSmtp(this.secret, this.smtp) });
     if (r.ok) return { status: 'SENT', provider: 'smtp-via-vercel', providerMsgId: r.messageId };
     const why = `email relay ${r.status} ${r.code ?? ''}`.trim();
     if (r.permanent || r.code === 'BAD_RECIPIENT' || r.code === 'BAD_CONTENT') throw new PermanentError(why);

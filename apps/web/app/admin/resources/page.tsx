@@ -39,7 +39,7 @@ function ResourceUpload({ onDone }: { onDone: () => void }) {
     <Input name="category" label={t('ui.n.resourceCategory')} placeholder="worksheet, handout..." />
     <Input name="file" type="file" label={t('ui.n.resourceFile')} required accept=".pdf,.zip,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.webp" />
     {error && <div className="alert alert-bad" role="alert" style={{ gridColumn: '1 / -1' }}>{error}</div>}
-    <div style={{ gridColumn: '1 / -1' }}><button className="btn btn-primary" disabled={busy}>{busy ? t('ui.a.saving') : t('ui.n.resourceUpload')}</button></div>
+    <div style={{ gridColumn: '1 / -1' }}><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? t('ui.a.saving') : t('ui.n.resourceUpload')}</button></div>
   </form>;
 }
 

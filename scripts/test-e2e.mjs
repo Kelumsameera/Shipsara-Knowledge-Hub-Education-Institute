@@ -42,6 +42,8 @@ const env = {
   // Build a narrow environment so real provider configuration is not inherited by the test worker.
   ...Object.fromEntries(Object.entries(process.env).filter(([key]) => /^(PATH|SYSTEMROOT|WINDIR|TEMP|TMP|USERPROFILE|LOCALAPPDATA|APPDATA|COMSPEC|PATHEXT)$/i.test(key))),
   NODE_ENV: 'test',
+  // The suites watch the dedicated worker's log, so the API must not process jobs itself.
+  EMBEDDED_WORKER: 'false',
   DATABASE_URL: target.href,
   PORT: String(port),
   API: `http://127.0.0.1:${port}/api/v1`,

@@ -10,6 +10,7 @@ import { PrismaClient, Prisma } from '@skh/database';
 import { buildAdapters, loadAdapters } from './adapters';
 import { runEvent, deliverOne, backoffMs } from './dispatch';
 import { occurrences, colomboDate } from '@skh/config';
+import { hostname } from 'node:os';
 
 const db = new PrismaClient();
 let adapters = buildAdapters();
@@ -22,8 +23,12 @@ const VERSION = process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? process.env.WORKER
 const log = (event: string, data: Record<string, unknown> = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), svc: 'worker', v: VERSION, event, ...data }));
 /** Liveness and counters persisted to SystemSetting('worker.status') so the API can report them (no HTTP server here). */
 const stats = { startedAt: new Date().toISOString(), lastPollAt: null as string | null, lastJobAt: null as string | null, lastSchedulerAt: null as string | null, processed: 0, failed: 0, noHandler: 0, lastError: null as string | null };
+/** dedicated = this process is the Render worker; embedded = loops running inside the API as a fallback. */
+let MODE: 'dedicated' | 'embedded' = 'dedicated';
+const OWNER = `${hostname()}:${process.pid}`;
+const STALE_MS = 2 * 60_000;
 async function heartbeat() {
-  const value = { ...stats, version: VERSION, heartbeatAt: new Date().toISOString() };
+  const value = { ...stats, version: VERSION, mode: MODE, owner: OWNER, heartbeatAt: new Date().toISOString() };
   await db.systemSetting.upsert({ where: { key: 'worker.status' }, create: { key: 'worker.status', value }, update: { value } });
 }
 function fatal(reason: string): never {
@@ -111,8 +116,11 @@ async function expireSubscriptions() {
   if (ending.length) console.log(`Expired ${ending.length} subscriptions.`);
 }
 
+/** Embedded mode only works while no other live worker is heart-beating; dedicated mode always works. */
+let active = true;
 async function loop(name: string, fn: () => Promise<number | void>, idleMs: number) {
   while (!stopping) {
+    if (!active) { await new Promise((r) => setTimeout(r, idleMs)); continue; }
     let busy = false;
     try { busy = ((await fn()) ?? 0) > 0; } catch (e) { console.error(`${name} loop error:`, (e as Error).message); }
     if (!busy) await new Promise((r) => setTimeout(r, idleMs));
@@ -147,5 +155,36 @@ async function main() {
   log('stopped');
 }
 
-process.on('unhandledRejection', (e) => fatal(`unhandled rejection: ${(e as Error)?.message?.slice(0, 200) ?? String(e)}`));
-if (require.main === module) main().catch((e) => fatal(`startup failed: ${(e as Error).message.slice(0, 200)}`));
+/**
+ * Run the same loops inside another process (the API) when no dedicated worker is alive. Every 30 s it checks the
+ * shared heartbeat: if a different process wrote it within 2 minutes, this copy stands by; otherwise it takes over
+ * and writes the heartbeat itself. Running two copies briefly is still safe (rows are claimed with SKIP LOCKED and
+ * every reminder/notification has a dedupe key). Never exits the host process on errors.
+ */
+export function startEmbeddedWorker(): { stop: () => Promise<void> } {
+  MODE = 'embedded';
+  active = false;
+  const tick = async () => {
+    try {
+      const row = await db.systemSetting.findUnique({ where: { key: 'worker.status' } });
+      const v = (row?.value ?? null) as { owner?: string; heartbeatAt?: string } | null;
+      const othersAlive = !!v && v.owner !== OWNER && Date.now() - new Date(String(v.heartbeatAt ?? 0)).getTime() < STALE_MS;
+      if (othersAlive !== !active) { active = !othersAlive; log(active ? 'embedded.active' : 'embedded.standby'); }
+      if (active) await heartbeat();
+    } catch (e) { log('embedded.tick.error', { error: (e as Error).message.slice(0, 200) }); }
+  };
+  void tick();
+  const beat = setInterval(() => void tick(), 30_000);
+  const loops = Promise.all([
+    loop('outbox', processOutbox, 1000),
+    loop('delivery', processDeliveries, 2000),
+    loop('scheduler', async () => { await scheduleReminders(); await generateSessions(); await expireSubscriptions(); stats.lastSchedulerAt = new Date().toISOString(); }, 60_000),
+  ]);
+  log('embedded.started', { owner: OWNER });
+  return { stop: async () => { stopping = true; clearInterval(beat); await loops.catch(() => undefined); await db.$disconnect(); } };
+}
+
+if (require.main === module) {
+  process.on('unhandledRejection', (e) => fatal(`unhandled rejection: ${(e as Error)?.message?.slice(0, 200) ?? String(e)}`));
+  main().catch((e) => fatal(`startup failed: ${(e as Error).message.slice(0, 200)}`));
+}

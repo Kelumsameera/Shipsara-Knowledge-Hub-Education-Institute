@@ -12,7 +12,8 @@ import {
 } from "../../common/core";
 import { getSetting } from "../../common/settings";
 
-const md5U = (s: string) =>
+// PayHere's checkout and notify signatures are defined by PayHere as upper-case MD5; not used for passwords or secrets storage.
+const md5U = (s: string) => // NOSONAR
   createHash("md5").update(s).digest("hex").toUpperCase();
 /** PayHere amounts are decimal strings with exactly two places. */
 export const payhereAmount = (minor: number) => (minor / 100).toFixed(2);

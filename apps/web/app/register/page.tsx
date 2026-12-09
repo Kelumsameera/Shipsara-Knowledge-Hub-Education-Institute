@@ -197,7 +197,7 @@ function Register() {
             {steps.map((s, i) => (
               <li
                 key={s}
-                className={i === step ? "chip" : "chip"}
+                className="chip"
                 aria-current={i === step ? "step" : undefined}
                 style={
                   i === step
