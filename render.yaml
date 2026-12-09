@@ -41,3 +41,40 @@ services:
         value: Sipsara Knowledge Hub
       - key: SMTP_REPLY_TO
         sync: false
+
+  # Background worker: sends queued notifications (SMS/email/push) from the outbox,
+  # keeps 21 days of class sessions generated and expires subscriptions.
+  - type: worker
+    name: sipsara-knowledge-hub-worker
+    runtime: node
+    plan: starter
+    region: singapore
+    buildCommand: pnpm install --filter @skh/worker... --frozen-lockfile && pnpm --filter @skh/database generate && pnpm --filter @skh/worker... build
+    startCommand: pnpm --filter @skh/worker start
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Same database and encryption key as the API (integration secrets are decrypted with it).
+      - key: DATABASE_URL
+        fromService: { type: web, name: sipsara-knowledge-hub-api, envVarKey: DATABASE_URL }
+      - key: APP_ENCRYPTION_KEY
+        fromService: { type: web, name: sipsara-knowledge-hub-api, envVarKey: APP_ENCRYPTION_KEY }
+      - key: WEB_ORIGIN
+        fromService: { type: web, name: sipsara-knowledge-hub-api, envVarKey: WEB_ORIGIN }
+      - key: SMTP_HOST
+        fromService: { type: web, name: sipsara-knowledge-hub-api, envVarKey: SMTP_HOST }
+      - key: SMTP_PORT
+        value: 587
+      - key: SMTP_USER
+        fromService: { type: web, name: sipsara-knowledge-hub-api, envVarKey: SMTP_USER }
+      - key: SMTP_PASS
+        fromService: { type: web, name: sipsara-knowledge-hub-api, envVarKey: SMTP_PASS }
+      - key: SMTP_FROM
+        fromService: { type: web, name: sipsara-knowledge-hub-api, envVarKey: SMTP_FROM }
+      - key: SMTP_SECURE
+        value: 'false'
+      - key: SMTP_FROM_NAME
+        value: Sipsara Knowledge Hub
+      - key: SMTP_REPLY_TO
+        fromService: { type: web, name: sipsara-knowledge-hub-api, envVarKey: SMTP_REPLY_TO }
