@@ -10,6 +10,7 @@ const ENV: Record<string, { provider: string; secrets: Record<string, string>; c
   ZOOM: { provider: 'zoom', secrets: { accountId: 'ZOOM_ACCOUNT_ID', clientId: 'ZOOM_CLIENT_ID', clientSecret: 'ZOOM_CLIENT_SECRET', webhookSecret: 'ZOOM_WEBHOOK_SECRET' }, config: { defaultHost: 'ZOOM_DEFAULT_HOST' }, required: ['accountId', 'clientId', 'clientSecret'] },
   PAYHERE: { provider: 'payhere', secrets: { merchantSecret: 'PAYHERE_MERCHANT_SECRET' }, config: { merchantId: 'PAYHERE_MERCHANT_ID' }, required: ['merchantSecret'] },
   SMS: { provider: 'notifylk', secrets: { apiKey: 'NOTIFYLK_API_KEY' }, config: { userId: 'NOTIFYLK_USER_ID', senderId: 'NOTIFYLK_SENDER_ID' }, required: ['apiKey'] },
+  STORAGE: { provider: 's3', secrets: { accessKeyId: 'S3_ACCESS_KEY_ID', secretAccessKey: 'S3_SECRET_ACCESS_KEY' }, config: { endpoint: 'S3_ENDPOINT', region: 'S3_REGION', bucket: 'S3_BUCKET', forcePathStyle: 'S3_FORCE_PATH_STYLE' }, required: ['accessKeyId', 'secretAccessKey', 'bucket'] },
   SMTP: { provider: 'smtp', secrets: { pass: 'SMTP_PASS' }, config: { host: 'SMTP_HOST', port: 'SMTP_PORT', user: 'SMTP_USER', from: 'SMTP_FROM' }, required: ['host'] },
 };
 

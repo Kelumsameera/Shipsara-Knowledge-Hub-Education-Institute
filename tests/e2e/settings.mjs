@@ -29,7 +29,7 @@ check('contact phone must be Sri Lankan format', (await call('PUT', '/admin/sett
 
 // Integrations
 const ints = await call('GET', '/admin/integrations', sup);
-check('integrations listed', ints.status === 200 && ints.body.data.map((x) => x.kind).join() === 'SMS,SMTP,ZOOM,PAYHERE');
+check('integrations listed', ints.status === 200 && ints.body.data.map((x) => x.kind).join() === 'SMS,SMTP,ZOOM,STORAGE,PAYHERE');
 check('accountant cannot manage integrations', (await call('GET', '/admin/integrations', accountant)).status === 403);
 check('institute admin cannot manage integrations (super admin only)', (await call('GET', '/admin/integrations', admin)).status === 403);
 const SECRET = 'sk_e2e_' + Math.random().toString(36).slice(2) + 'WXYZ';

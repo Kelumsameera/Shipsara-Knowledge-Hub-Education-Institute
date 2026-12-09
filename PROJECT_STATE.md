@@ -1,5 +1,23 @@
 # PROJECT_STATE
 
+## 2026-12-09 (storage production readiness)
+
+- Object storage is an integration (Admin → Settings → Integrations → Object storage): providers r2 / b2 / s3, keys AES-GCM encrypted, masked; env `S3_*` remains a fallback. `common/storage.ts` resolves it; uploads and backup copies require the CURRENT settings to have passed the connection test (fingerprint match), otherwise `VIDEO_STORAGE_NOT_CONFIGURED`.
+- Connection test steps: write, read, range, signed range, private (anonymous refused), multipart via presigned part, CORS preflight from WEB_ORIGIN, delete. `/admin/storage` (status, usage, counts) and `/admin/storage/cleanup`; hourly sweep (stale uploads > 48 h, unreferenced `videos/` objects > 24 h, health-check leftovers). System health shows objectStorage.
+- Open item: E2E check "tampered presigned URL refused by storage" FAILS against moto (no signature validation; moto auth mode breaks presigned URLs). Owner authorised MinIO, but MinIO no longer ships binaries (dl.min.io → HTTP 410) and building it from source (`go install github.com/minio/minio@latest`) fails because drive C: has < 2 GB free. Free disk space, build MinIO, then run the storage suite against it (`E2E_S3_ENDPOINT=http://127.0.0.1:9000`, keys via `E2E_S3_ACCESS_KEY`/`E2E_S3_SECRET_KEY`).
+- Local tools: PostgreSQL 18.7 client binaries at `C:/Users/samee/tools/pgsql/bin` (Neon prod is PG 18.7). Run E2E with `PG_BIN=C:/Users/samee/tools/pgsql/bin` for the real backup + restore drill.
+- `scripts/backup/restore-drill.mjs`: decrypts a .skhbak, restores into a NEW local `skh_restore_drill_*` database (UTF-8, refuses non-local targets), re-validates every foreign key, compares row counts with a source, drops the drill DB. Backup suite 20/20 with it (found+fixed: WIN1252 default encoding, CRLF psql output, drop-on-error).
+- Storage suite 34/35 (configuration-change invalidation, masked secrets, endpoint validation, access control, multipart/resume/abort, Range). Migration 20261216090000 applied to production.
+
+## 2026-12-09 (durable storage pass)
+
+- New `apps/api/src/common/objectStore.ts`: S3-compatible private storage (R2/B2/S3/MinIO) from server env only; `objectStoreInfo()` exposes host/bucket, never keys. See `docs/object-storage.md` (Cloudflare R2 free tier recommended; nothing purchased).
+- Videos: resumable direct multipart uploads (`POST /lessons/:id/video/uploads`, `POST /video-uploads/:id/parts`, `/complete`, `DELETE`), presigned 1 h part URLs, completion trusts only the store's part list and checks size, stale uploads aborted after 48 h. Playback: signed stream link → 2-min presigned GET (Range served by the store). Legacy disk upload kept for local dev; refused on hosted servers. Migration `20261216090000_video_object_storage` (additive).
+- Web: `lib/videoUpload.ts` (3 parallel parts, retries, progress bar, pause, resume by choosing the same file).
+- Backups: SHA-256 recorded, copied to the bucket and confirmed, retention (`BACKUP_RETENTION_COUNT`, default 14), server copies pruned to 3 once stored remotely, `POST /admin/backups/:id/verify` (full decrypt + GCM tag + pg_dump header, no plaintext on disk), download falls back to presigned remote URL. Restore remains operator-only (`scripts/backup/restore.mjs`).
+- Tests: unit `object-storage.test.ts`; E2E `storage` suite (needs local `moto_server -p 5055` + `E2E_S3_ENDPOINT`), backup suite extended (verify/remote run where pg_dump exists — not installed on this machine).
+- Render worker finding: live API sleeps and reports NODE_ENV=development although render.yaml says `plan: starter` + `NODE_ENV=production` → the blueprint was never applied; services were created manually on the free plan, which has no background workers. A free external uptime ping of `/api/v1/health/live` every ≤10 min keeps the embedded worker running (one free service fits the 750 h/month allowance).
+
 ## 2026-12-09 (verification pass)
 
 - Production (signed-in /health/system): API and worker at d76cc97, DB up, latest migration 20261215090000_teacher_subjects, worker heartbeat fresh while the API is awake. **NODE_ENV reports `development` on Render** (needs dashboard change). SMTP enabled but sandbox; Notify.lk sandbox (keep until Sender ID approval).
