@@ -20,7 +20,7 @@ const validRule = (s: { startTime: string; endTime: string; validFrom: Date; val
 const scheduleSchema = scheduleBase.extend({ generate: z.boolean().default(true) }).refine(validRule, { message: 'END_BEFORE_START' });
 const scheduleUpdate = scheduleBase.extend({ future: z.enum(['update', 'keep']).default('update') }).refine(validRule, { message: 'END_BEFORE_START' });
 const sessionKind = z.enum(['REGULAR', 'SPECIAL', 'REVISION', 'TRIAL', 'EXTRA', 'MAKEUP', 'EXAM']);
-const range = z.object({ from: z.coerce.date(), to: z.coerce.date(), classId: z.string().uuid().optional(), branchId: z.string().uuid().optional() });
+const range = z.object({ from: z.coerce.date(), to: z.coerce.date(), classId: z.string().uuid().optional(), branchId: z.string().uuid().optional(), teacherId: z.string().uuid().optional(), classroomId: z.string().uuid().optional() });
 const teacherSchema = z.object({
   fullName: z.string().trim().min(2).max(120), fullNameSi: z.string().max(120).optional().nullable(), email: z.string().email().optional().nullable(), phone: lkPhone.optional().nullable(),
   bio: z.string().max(3000).optional().nullable(), bioSi: z.string().max(3000).optional().nullable(), qualifications: z.string().max(2000).optional().nullable(),
@@ -67,6 +67,15 @@ export class ClassesController {
   async endSchedule(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ future: z.enum(['remove', 'keep', 'cancel']), reason: z.string().trim().max(300).optional() }))) b: { future: 'remove' | 'keep' | 'cancel'; reason?: string }) {
     return { data: await this.svc.removeSchedule(a, id, b.future, b.reason) };
   }
+
+  /** Pause a weekly slot (reason required); future sessions: remove, keep, or cancel (families notified). */
+  @Post('schedules/:id/pause') @HttpCode(200) @RequirePermissions('schedules.manage')
+  async pauseSchedule(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ future: z.enum(['remove', 'keep', 'cancel']), reason: z.string().trim().min(3).max(300) }))) b: { future: 'remove' | 'keep' | 'cancel'; reason: string }) {
+    return { data: await this.svc.pauseSchedule(a, id, b.future, b.reason) };
+  }
+
+  @Post('schedules/:id/resume') @HttpCode(200) @RequirePermissions('schedules.manage')
+  async resumeSchedule(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return { data: await this.svc.resumeSchedule(a, id) }; }
 
   @Get('scheduling/status') @RequirePermissions('classes.read')
   async schedulingStatus(@Auth() a: AuthContext) { return { data: await this.svc.schedulingStatus(a) }; }

@@ -218,7 +218,16 @@ export class ClassesService {
     let affected = 0;
     await this.db.$transaction(async (tx) => {
       await tx.schedule.update({ where: { id: scheduleId }, data: { validUntil: yesterday } });
-      if (future === 'remove') affected = (await tx.classSession.deleteMany({ where: this.untouchedFuture(scheduleId) })).count;
+      affected = await this.applyFuture(tx, scheduleId, future, reason);
+      await audit(tx, auth, 'schedule.ended', 'Schedule', scheduleId, { future, affected, reason }, cls.branchId);
+    });
+    return { future, affected };
+  }
+
+  /** Shared by end and pause: what happens to the slot's not-yet-started sessions. */
+  private async applyFuture(tx: any, scheduleId: string, future: 'remove' | 'keep' | 'cancel', reason?: string) {
+    let affected = 0;
+    if (future === 'remove') affected = (await tx.classSession.deleteMany({ where: this.untouchedFuture(scheduleId) })).count;
       if (future === 'cancel') {
         const rows = await tx.classSession.findMany({ where: { scheduleId, startsAt: { gt: new Date() }, status: { in: ['SCHEDULED', 'READY'] } }, select: { id: true } });
         for (const r of rows) {
@@ -227,14 +236,41 @@ export class ClassesService {
         }
         affected = rows.length;
       }
-      await audit(tx, auth, 'schedule.ended', 'Schedule', scheduleId, { future, affected, reason }, cls.branchId);
+    return affected;
+  }
+
+  /** Pause a weekly slot: no new sessions are generated until resumed; future sessions follow the explicit choice. */
+  async pauseSchedule(auth: AuthContext, scheduleId: string, future: 'remove' | 'keep' | 'cancel', reason: string) {
+    const s = await this.db.schedule.findUnique({ where: { id: scheduleId } });
+    if (!s) throw Errors.notFound();
+    const cls = await this.access.assertClass(auth, s.classId, 'schedules.manage');
+    if (s.pausedAt) throw Errors.conflict('ALREADY_PAUSED');
+    if (reason.trim().length < 3) throw Errors.badRequest('REASON_REQUIRED');
+    let affected = 0;
+    await this.db.$transaction(async (tx) => {
+      await tx.schedule.update({ where: { id: scheduleId }, data: { pausedAt: new Date(), pauseReason: reason.trim() } });
+      affected = await this.applyFuture(tx, scheduleId, future, reason);
+      await audit(tx, auth, 'schedule.paused', 'Schedule', scheduleId, { future, affected, reason }, cls.branchId);
     });
     return { future, affected };
   }
 
+  /** Resume a paused slot and regenerate its next 21 days (idempotent; cancelled sessions stay cancelled). */
+  async resumeSchedule(auth: AuthContext, scheduleId: string) {
+    const s = await this.db.schedule.findUnique({ where: { id: scheduleId } });
+    if (!s) throw Errors.notFound();
+    const cls = await this.access.assertClass(auth, s.classId, 'schedules.manage');
+    if (!s.pausedAt) throw Errors.conflict('NOT_PAUSED');
+    await this.db.schedule.update({ where: { id: scheduleId }, data: { pausedAt: null, pauseReason: null } });
+    const [from, to] = SessionHorizon.next(21);
+    const res = await this.generateSessions(s.classId, from, to, scheduleId);
+    await audit(this.db, auth, 'schedule.resumed', 'Schedule', scheduleId, { created: res.created }, cls.branchId);
+    return { created: res.created };
+  }
+
   /** Create sessions from all of a class's weekly rules for a date range. Idempotent (unique scheduleId+startsAt). */
   async generateSessions(classId: string, fromDate: string, toDate: string, scheduleId?: string) {
-    const cls = await this.db.class.findUniqueOrThrow({ where: { id: classId }, include: { schedules: scheduleId ? { where: { id: scheduleId } } : true } });
+    const cls = await this.db.class.findUniqueOrThrow({ where: { id: classId }, include: { schedules: { where: { pausedAt: null, ...(scheduleId ? { id: scheduleId } : {}) } } } });
     const hol = await this.db.holiday.findMany({ where: { date: { gte: new Date(fromDate), lte: new Date(toDate) }, OR: [{ branchId: null }, { branchId: cls.branchId }] } });
     const holidays = new Set(hol.map((h) => h.date.toISOString().slice(0, 10)));
     let created = 0, duplicates = 0, skippedHolidays = 0;
@@ -262,15 +298,16 @@ export class ClassesService {
       where: { ...branchFilter(auth), ...(isTeacher(auth) ? { teachers: { some: { teacherId: auth.teacherId ?? '-' } } } : {}) },
       select: {
         id: true, code: true, nameEn: true, nameSi: true, isActive: true, mode: true,
-        schedules: { select: { id: true, validFrom: true, validUntil: true } },
+        schedules: { select: { id: true, validFrom: true, validUntil: true, pausedAt: true } },
         _count: { select: { sessions: { where: { startsAt: { gte: new Date(), lte: localToUtcEnd(to) }, status: { notIn: ['CANCELLED', 'RESCHEDULED'] } } } } },
       },
       orderBy: { code: 'asc' }, take: 1000,
     });
     return classes.map((c) => {
-      const active = c.schedules.filter((s) => !s.validUntil || s.validUntil >= today);
-      const state = !c.isActive ? 'INACTIVE' : !c.schedules.length ? 'NO_SCHEDULE' : !active.length ? 'SCHEDULE_ENDED' : c._count.sessions === 0 ? 'NO_SESSIONS' : 'OK';
-      return { id: c.id, code: c.code, nameEn: c.nameEn, nameSi: c.nameSi, mode: c.mode, isActive: c.isActive, schedules: c.schedules.length, activeSchedules: active.length, upcomingSessions: c._count.sessions, state };
+      const inEffect = c.schedules.filter((s) => !s.validUntil || s.validUntil >= today);
+      const active = inEffect.filter((s) => !s.pausedAt);
+      const state = !c.isActive ? 'INACTIVE' : !c.schedules.length ? 'NO_SCHEDULE' : !inEffect.length ? 'SCHEDULE_ENDED' : !active.length ? 'PAUSED' : c._count.sessions === 0 ? 'NO_SESSIONS' : 'OK';
+      return { id: c.id, code: c.code, nameEn: c.nameEn, nameSi: c.nameSi, mode: c.mode, isActive: c.isActive, schedules: c.schedules.length, activeSchedules: active.length, pausedSchedules: inEffect.length - active.length, upcomingSessions: c._count.sessions, state };
     });
   }
 
@@ -295,16 +332,23 @@ export class ClassesService {
   }
 
   // ── Sessions ──
-  async sessions(auth: AuthContext, q: { from: Date; to: Date; classId?: string; branchId?: string }) {
+  async sessions(auth: AuthContext, q: { from: Date; to: Date; classId?: string; branchId?: string; teacherId?: string; classroomId?: string }) {
+    if ((q.to.getTime() - q.from.getTime()) / 86_400_000 > 62) throw Errors.badRequest('RANGE_TOO_LARGE');
+    // A requested branch can only narrow the caller's scope, never widen it.
+    const branchIds = q.branchId ? (auth.branchIds === null || auth.branchIds.includes(q.branchId) ? [q.branchId] : []) : auth.branchIds;
     return this.db.classSession.findMany({
       where: {
-        startsAt: { gte: q.from, lte: q.to }, ...(q.classId ? { classId: q.classId } : {}),
+        startsAt: { gte: q.from, lte: q.to }, ...(q.classId ? { classId: q.classId } : {}), ...(q.classroomId ? { classroomId: q.classroomId } : {}),
+        ...(q.teacherId ? { OR: [{ substituteTeacherId: q.teacherId }, { substituteTeacherId: null, class: { teachers: { some: { teacherId: q.teacherId } } } }] } : {}),
         class: {
-          ...(q.branchId ? { branchId: q.branchId } : {}), ...(auth.branchIds ? { branchId: { in: auth.branchIds } } : {}),
+          ...(branchIds ? { branchId: { in: branchIds } } : {}),
           ...(isTeacher(auth) ? { teachers: { some: { teacherId: auth.teacherId ?? '-' } } } : {}),
         },
       },
-      include: { class: { select: { id: true, code: true, nameEn: true, nameSi: true, mode: true } }, classroom: { select: { name: true } } },
+      include: {
+        class: { select: { id: true, code: true, nameEn: true, nameSi: true, mode: true, teachers: { select: { teacher: { select: { id: true, fullName: true } } } } } },
+        classroom: { select: { name: true } }, zoomMeeting: { select: { status: true } },
+      },
       orderBy: { startsAt: 'asc' }, take: 1000,
     });
   }

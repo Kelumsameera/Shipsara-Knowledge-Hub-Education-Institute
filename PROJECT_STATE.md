@@ -129,10 +129,13 @@ Last updated: 2026-12-06
 
 - Class scheduling (2026-12-06): New class dialog with weekly times and "Create class" / "Create class & generate timetable"; schedule drawer per class (add/edit weekly times with update-or-keep future sessions, end a time with remove/keep/cancel-with-reason, Generate sessions now with created/duplicate/holiday counts, one-off EXTRA/MAKEUP/EXAM sessions with note and optional guardian notification via outbox `class.added`); per-class timetable status (OK/NO_SCHEDULE/NO_SESSIONS/SCHEDULE_ENDED/INACTIVE), "only problems" filter, bulk "Generate missing sessions"; class search box (list capped at 100); timetable Week/List views with kind chips, notes, add-session dialog and links to scanner/attendance history. Ending a time sets validUntil to yesterday (Colombo) so the worker cannot re-create it. All changes audited.
 
+- Production ID-card artwork repair (2026-12-09): live 404s were legacy `DocumentAsset` rows whose bytes lived only on Render's ephemeral disk. `scripts/repair/backfill-asset-bytes.cjs` filled NULL `data` only from durable rows with identical name+byte size (3 rows filled; `f8ca363a…` has no source and is unreferenced). Templates, versions and QR untouched. Live browser verification still pending a working admin sign-in.
+- Timetable (2026-12-09): Day/Week/Month/List views; teacher, room and branch filters (`GET /sessions` accepts `teacherId`, `classroomId`; requested branch only narrows scope; range capped at 62 days); session dialog shows teachers and adds Open/Close attendance (today, `attendance.scan`) and Start online class (`zoom.manage`, existing audited host link). Weekly slots can be paused/resumed (`Schedule.pausedAt/pauseReason`, migration `20261209100000_schedule_pause`, `POST /schedules/:id/pause|resume`, audited); paused slots are skipped by API and worker generation, resume regenerates 21 days, class status `PAUSED`. Typechecks pass, 43 API tests + i18n parity pass; not yet exercised end-to-end (local stack was down).
+
 ## Next recommended (exact next task first)
 
 1. Restart `pnpm dev:all` so :4000 API and worker run the scheduling code and the new `class.added` handler (they were started from older source).
-2. Remaining scheduling items: timetable day/month views and teacher/room/branch filters; open/close attendance and start-online actions inside the timetable detail; schedule pause/resume.
+2. Run `tests/e2e/scheduling.mjs` against a restarted stack and add E2E for pause/resume and the new session filters.
 3. Continue closing remaining reporting, integration, and portal gaps from the master specification.
 4. Verify the completed Expo mobile shell on device/emulator, including offline attendance and assignment submission behavior.
 5. Verification at 360/390/768/1024/1366/1440/1920 in all seven themes; fix defects.

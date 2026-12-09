@@ -488,6 +488,8 @@ model Schedule {
   endTime     String
   validFrom   DateTime  @db.Date
   validUntil  DateTime? @db.Date
+  pausedAt    DateTime? // paused slots generate no new sessions until resumed
+  pauseReason String?
   class       Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
   classroom   Classroom? @relation(fields: [classroomId], references: [id])
   sessions    ClassSession[]
