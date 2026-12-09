@@ -9,5 +9,8 @@ export default function Page() {
     { name: 'email', label: t('ui.p.email'), type: 'email' }, { name: 'hours', label: t('st.hours') }, { name: 'hoursSi', label: t('st.hoursSi') },
     { name: 'address', label: t('ref.address'), type: 'textarea' }, { name: 'addressSi', label: t('st.addressSi'), type: 'textarea' },
     { name: 'facebook', label: 'Facebook URL', type: 'text' }, { name: 'instagram', label: 'Instagram URL', type: 'text' },
-    { name: 'youtube', label: 'YouTube URL', type: 'text' }, { name: 'tiktok', label: 'TikTok URL', type: 'text' }]} /></SettingsShell>;
+    { name: 'youtube', label: 'YouTube URL', type: 'text' }, { name: 'tiktok', label: 'TikTok URL', type: 'text' },
+    { name: 'whatsappMessage', label: t('st.whatsappMessage') },
+    { name: 'mapEmbedUrl', label: t('st.mapEmbedUrl'), type: 'text', placeholder: 'https://www.google.com/maps/embed?pb=…' },
+    { name: 'mapLink', label: t('st.mapLink'), type: 'text', placeholder: 'https://maps.app.goo.gl/…' }]} /></SettingsShell>;
 }
