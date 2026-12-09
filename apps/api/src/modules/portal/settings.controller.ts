@@ -27,6 +27,7 @@ import {
   invalidateSetting,
 } from "../../common/settings";
 import { maskSecret, getIntegration } from "../../common/integrations";
+import { relayPost, sealSmtp, smtpSecure } from "@skh/config/dist/mailRelay";
 
 /** Integration field definitions. Secret fields are write-only: the API only ever returns a mask. */
 const KINDS = {
@@ -280,23 +281,14 @@ export class SettingsController {
                 }
               : { ok: false, code: "REJECTED", detail: `HTTP ${r.status}` };
         } else if (kind === "SMTP") {
-          const nodemailer: any = await import("nodemailer" as string).catch(
-            () => null,
-          );
-          if (!nodemailer) result = { ok: false, code: "NOT_AVAILABLE" };
+          // The API never opens SMTP itself: Render blocks mail ports, so the Vercel email service connects.
+          const relay = await getIntegration<{ secret: string }, { url: string }>(this.db, "EMAIL_RELAY");
+          if (!relay.configured || !relay.config.url || !relay.secrets.secret) result = { ok: false, code: "RELAY_NOT_CONFIGURED" };
           else {
-            await nodemailer
-              .createTransport({
-                host: i.config.host,
-                port: Number(i.config.port ?? 587),
-                secure: /^(true|yes|1)$/i.test(String(i.config.secure ?? "").trim()) || Number(i.config.port) === 465,
-                auth: i.config.user
-                  ? { user: i.config.user, pass: i.secrets.pass }
-                  : undefined,
-                connectionTimeout: 10_000,
-              })
-              .verify();
-            result = { ok: true, code: "CONNECTED" };
+            const port = Number(i.config.port ?? 587);
+            const smtp = { host: i.config.host, port, secure: smtpSecure(i.config.secure, port), user: i.config.user || undefined, pass: i.secrets.pass, from: i.config.from, fromName: i.config.fromName, replyTo: i.config.replyTo };
+            const r = await relayPost(relay.config.url, relay.secrets.secret, "test", { smtp: sealSmtp(relay.secrets.secret, smtp) }, 30_000);
+            result = { ok: r.ok, code: r.code ?? (r.ok ? "CONNECTED" : `RELAY_${r.status}`), detail: r.detail ? `via Vercel · ${r.detail}` : "via Vercel" };
           }
         } else if (kind === "ZOOM") {
           const r = await fetch(

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { sendCriticalSoon } from '../../common/dispatch';
 import type { Prisma } from '@skh/database';
 import { PrismaService, AuthContext, Errors, audit, emit, branchFilter, assertBranch, randomToken, sha256 } from '../../common/core';
 import { AccessService } from '../../common/access.service';
@@ -445,7 +446,7 @@ export class ClassesService {
   async createTeacher(auth: AuthContext, t: { fullName: string; fullNameSi?: string | null; email?: string | null; phone?: string | null; bio?: string | null; bioSi?: string | null; qualifications?: string | null; isPublic?: boolean; paymentModel?: string; paymentRate?: number | null; branchId?: string | null }) {
     if (!t.email && !t.phone) throw Errors.badRequest('CONTACT_REQUIRED');
     const token = randomToken();
-    return this.db.$transaction(async (tx) => {
+    const created = await this.db.$transaction(async (tx) => {
       const role = await tx.role.findUniqueOrThrow({ where: { key: 'TEACHER' } });
       const user = await tx.user.create({ data: { displayName: t.fullName, email: t.email?.toLowerCase() || null, phone: t.phone || null, status: 'INVITED', locale: 'si', roles: { create: { roleId: role.id, branchId: t.branchId ?? null } } } });
       const teacher = await tx.teacher.create({
@@ -456,6 +457,8 @@ export class ClassesService {
       await audit(tx, auth, 'teacher.created', 'Teacher', teacher.id, t);
       return teacher;
     });
+    sendCriticalSoon(this.db, created.userId);
+    return created;
   }
 
   listTeachers(auth: AuthContext, q: { q?: string }) {

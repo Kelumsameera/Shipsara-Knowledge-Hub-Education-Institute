@@ -7,8 +7,8 @@
  * if the worker is down — it catches up on start.
  */
 import { PrismaClient, Prisma } from '@skh/database';
-import { handlers, SECRET_FIELDS } from './handlers';
-import { buildAdapters, loadAdapters, PermanentError } from './adapters';
+import { buildAdapters, loadAdapters } from './adapters';
+import { runEvent, deliverOne, backoffMs } from './dispatch';
 import { occurrences, colomboDate } from '@skh/config';
 
 const db = new PrismaClient();
@@ -30,8 +30,7 @@ function fatal(reason: string): never {
   console.error(JSON.stringify({ t: new Date().toISOString(), svc: 'worker', v: VERSION, event: 'fatal', reason }));
   process.exit(1);
 }
-const MAX_DELIVERY_ATTEMPTS = 5;
-export const backoffMs = (attempt: number) => Math.min(30_000 * 2 ** (attempt - 1), 3600_000);
+export { backoffMs };
 let stopping = false;
 
 async function processOutbox(): Promise<number> {
@@ -43,18 +42,10 @@ async function processOutbox(): Promise<number> {
     RETURNING id, type, payload, attempts`;
   stats.lastPollAt = new Date().toISOString();
   for (const ev of claimed) {
-    const handler = handlers[ev.type] as ((tx: Prisma.TransactionClient, p: Record<string, unknown>) => Promise<void>) | undefined;
     try {
-      await db.$transaction(async (tx) => {
-        if (handler) await handler(tx, ev.payload as Record<string, unknown>);
-        const scrub = SECRET_FIELDS[ev.type];
-        await tx.outboxEvent.update({
-          where: { id: ev.id },
-          data: { processedAt: new Date(), lastError: handler ? null : 'NO_HANDLER', ...(scrub ? { payload: scrub(ev.payload) as Prisma.InputJsonValue } : {}) },
-        });
-      }, { timeout: 30_000 });
-      stats.processed++; stats.lastJobAt = new Date().toISOString(); if (!handler) stats.noHandler++;
-      log('job.done', { type: ev.type, id: ev.id, attempt: ev.attempts, handled: !!handler });
+      const handled = await runEvent(db, ev);
+      stats.processed++; stats.lastJobAt = new Date().toISOString(); if (!handled) stats.noHandler++;
+      log('job.done', { type: ev.type, id: ev.id, attempt: ev.attempts, handled });
     } catch (e) {
       const msg = (e as Error).message.slice(0, 500);
       stats.failed++; stats.lastError = `${ev.type}: ${msg.slice(0, 200)}`;
@@ -72,31 +63,8 @@ async function processDeliveries(): Promise<number> {
                  WHERE status IN ('QUEUED','PROCESSING') AND "nextAttemptAt" <= now() AND channel <> 'IN_APP'
                  ORDER BY "nextAttemptAt" LIMIT 25 FOR UPDATE SKIP LOCKED)
     RETURNING id`;
-  for (const { id } of claimed) {
-    const d = await db.notificationDelivery.findUniqueOrThrow({ where: { id }, include: { notification: { select: { category: true } } } });
-    const adapter = (await freshAdapters())[d.channel as 'EMAIL' | 'SMS' | 'PUSH'];
-    try {
-      const r = await adapter.send(d.target, d.subject, d.body);
-      await db.notificationDelivery.update({
-        where: { id },
-        data: {
-          status: r.status, provider: r.provider, providerMsgId: r.providerMsgId, segments: r.segments, sentAt: new Date(),
-          deliveredAt: r.status === 'DELIVERED' ? new Date() : null, lastError: null,
-          // Single-use links must not sit in the database once sent.
-          ...(d.notification.category === 'ACCOUNT' ? { body: d.body.replace(/https?:\/\/\S+token=\S+/g, '[link removed after sending]') } : {}),
-        },
-      });
-    } catch (e) {
-      const permanent = e instanceof PermanentError || d.attempts >= MAX_DELIVERY_ATTEMPTS;
-      const msg = (e as Error).message.slice(0, 500);
-      await db.notificationDelivery.update({
-        where: { id },
-        data: { status: permanent ? 'FAILED' : 'QUEUED', lastError: msg, nextAttemptAt: new Date(Date.now() + backoffMs(d.attempts)) },
-      });
-      if (e instanceof PermanentError && msg === 'DeviceNotRegistered') await db.device.updateMany({ where: { pushToken: d.target }, data: { pushToken: null } });
-      console.error(`delivery ${d.channel} ${id} ${permanent ? 'FAILED' : 'retry'}: ${msg}`);
-    }
-  }
+  const adapters = await freshAdapters();
+  for (const { id } of claimed) await deliverOne(db, id, adapters);
   return claimed.length;
 }
 

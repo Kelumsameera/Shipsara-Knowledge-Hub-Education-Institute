@@ -1,4 +1,5 @@
 import { getSetting } from '../../common/settings';
+import { sendCriticalSoon } from '../../common/dispatch';
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
@@ -164,6 +165,7 @@ export class AuthService {
       });
       await emit(tx, 'auth.password_reset_requested', { userId: user.id, token });
     });
+    sendCriticalSoon(this.db, user.id);
   }
 
   async resetPassword(token: string, newPassword: string) {
@@ -242,5 +244,6 @@ export class AuthService {
       await emit(tx, 'user.invited', { userId, token });
       await audit(tx, auth, 'auth.reinvited', 'User', userId);
     });
+    sendCriticalSoon(this.db, userId);
   }
 }

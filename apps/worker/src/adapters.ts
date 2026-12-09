@@ -1,6 +1,7 @@
 import { createDecipheriv } from 'node:crypto';
 import type { PrismaClient } from '@skh/database';
 import nodemailer from 'nodemailer';
+import { relayPost, sealSmtp, smtpSecure, type RelaySmtp } from '@skh/config/dist/mailRelay';
 
 export interface SendResult {
   /** SENT = accepted by provider; DELIVERED only when the provider confirms handset/inbox delivery; DEV_LOGGED = not sent externally. */
@@ -11,7 +12,8 @@ export interface SendResult {
 }
 export class PermanentError extends Error {}
 
-export interface Adapter { send(target: string, subject: string | null, body: string): Promise<SendResult> }
+/** key: stable idempotency key (the delivery id) so a retry after an ambiguous result is not sent twice by the relay. */
+export interface Adapter { send(target: string, subject: string | null, body: string, key?: string): Promise<SendResult> }
 
 /** GSM-7 messages: 160 chars / 153 per part. Unicode (Sinhala): 70 / 67 per part. */
 export function smsSegments(text: string): number {
@@ -63,6 +65,19 @@ class SmtpAdapter implements Adapter {
   }
 }
 
+/** Email through the Vercel email service (signed HTTPS). Render never opens SMTP connections itself. */
+export class RelayEmailAdapter implements Adapter {
+  constructor(private url: string, private secret: string, private smtp: RelaySmtp) {}
+  async send(target: string, subject: string | null, body: string, key?: string): Promise<SendResult> {
+    const s = subject ?? 'Sipsara Knowledge Hub';
+    const r = await relayPost(this.url, this.secret, 'send', { id: key ?? `adhoc-${Date.now()}-${Math.random().toString(36).slice(2)}`, to: target, subject: s, text: body, html: emailHtml(s, body), smtp: sealSmtp(this.secret, this.smtp) });
+    if (r.ok) return { status: 'SENT', provider: 'smtp-via-vercel', providerMsgId: r.messageId };
+    const why = `email relay ${r.status} ${r.code ?? ''}`.trim();
+    if (r.permanent || r.code === 'BAD_RECIPIENT' || r.code === 'BAD_CONTENT') throw new PermanentError(why);
+    throw new Error(why);
+  }
+}
+
 /** Expo Push API. A ticket "ok" means accepted by Expo, recorded as SENT. */
 class ExpoPushAdapter implements Adapter {
   async send(target: string, subject: string | null, body: string): Promise<SendResult> {
@@ -104,13 +119,18 @@ function decrypt(blob: string): string {
 export async function loadAdapters(db: PrismaClient): Promise<Record<'EMAIL' | 'SMS' | 'PUSH', Adapter>> {
   const base = buildAdapters();
   try {
-    const rows = await db.integrationConfig.findMany({ where: { kind: { in: ['SMS', 'SMTP'] }, isEnabled: true, secretsEnc: { not: null } } });
+    const rows = await db.integrationConfig.findMany({ where: { kind: { in: ['SMS', 'SMTP', 'EMAIL_RELAY'] }, isEnabled: true, secretsEnc: { not: null } } });
+    const relay = rows.find((r) => r.kind === 'EMAIL_RELAY');
+    const relayCfg = relay ? { url: String((relay.publicConfig as Record<string, string> | null)?.url ?? ''), secret: (JSON.parse(decrypt(relay.secretsEnc!)) as Record<string, string>).secret } : null;
     for (const r of rows) {
       const sec = JSON.parse(decrypt(r.secretsEnc!)) as Record<string, string>; const pub = (r.publicConfig ?? {}) as Record<string, string>;
       // Test (sandbox) mode means nothing is sent to real phones: messages are only logged.
       if (r.kind === 'SMS' && r.isSandbox) { base.SMS = new DevAdapter('SMS'); continue; }
       if (r.kind === 'SMS' && r.provider === 'notifylk' && pub.userId && sec.apiKey && pub.senderId) base.SMS = new NotifyLkAdapter(pub.userId, sec.apiKey, pub.senderId);
-      if (r.kind === 'SMTP' && pub.host && pub.from) base.EMAIL = new SmtpAdapter({ host: pub.host, port: Number(pub.port ?? 587), secure: /^(true|yes|1)$/i.test(String(pub.secure ?? '').trim()) || Number(pub.port) === 465, user: pub.user, pass: sec.pass, from: pub.from, fromName: pub.fromName, replyTo: pub.replyTo });
+      if (r.kind === 'SMTP' && pub.host && pub.from) {
+        const cfg = { host: pub.host, port: Number(pub.port ?? 587), secure: smtpSecure(pub.secure, Number(pub.port ?? 587)), user: pub.user, pass: sec.pass, from: pub.from, fromName: pub.fromName, replyTo: pub.replyTo };
+        base.EMAIL = relayCfg?.url && relayCfg.secret ? new RelayEmailAdapter(relayCfg.url, relayCfg.secret, cfg) : new SmtpAdapter(cfg);
+      }
     }
   } catch (e) { console.error('integration settings could not be loaded; using environment adapters:', (e as Error).message); }
   return base;
