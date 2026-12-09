@@ -50,7 +50,7 @@ class NotifyLkAdapter implements Adapter {
 }
 
 type SmtpCfg = { host: string; port: number; secure: boolean; user?: string; pass?: string; from: string; fromName?: string; replyTo?: string };
-const envSmtp = (): SmtpCfg => ({ host: process.env.SMTP_HOST!, port: Number(process.env.SMTP_PORT ?? 587), secure: process.env.SMTP_SECURE === 'true', user: process.env.SMTP_USER, pass: process.env.SMTP_PASS, from: process.env.SMTP_FROM!, fromName: process.env.SMTP_FROM_NAME, replyTo: process.env.SMTP_REPLY_TO });
+const envSmtp = (): SmtpCfg => ({ host: process.env.SMTP_HOST!, port: Number(process.env.SMTP_PORT ?? 587), secure: /^(true|yes|1)$/i.test(process.env.SMTP_SECURE ?? '') || Number(process.env.SMTP_PORT) === 465, user: process.env.SMTP_USER, pass: process.env.SMTP_PASS, from: process.env.SMTP_FROM!, fromName: process.env.SMTP_FROM_NAME, replyTo: process.env.SMTP_REPLY_TO });
 class SmtpAdapter implements Adapter {
   private tx: ReturnType<typeof nodemailer.createTransport>;
   constructor(private c: SmtpCfg = envSmtp()) {
@@ -110,7 +110,7 @@ export async function loadAdapters(db: PrismaClient): Promise<Record<'EMAIL' | '
       // Test (sandbox) mode means nothing is sent to real phones: messages are only logged.
       if (r.kind === 'SMS' && r.isSandbox) { base.SMS = new DevAdapter('SMS'); continue; }
       if (r.kind === 'SMS' && r.provider === 'notifylk' && pub.userId && sec.apiKey && pub.senderId) base.SMS = new NotifyLkAdapter(pub.userId, sec.apiKey, pub.senderId);
-      if (r.kind === 'SMTP' && pub.host && pub.from) base.EMAIL = new SmtpAdapter({ host: pub.host, port: Number(pub.port ?? 587), secure: String(pub.secure) === 'true', user: pub.user, pass: sec.pass, from: pub.from, fromName: pub.fromName, replyTo: pub.replyTo });
+      if (r.kind === 'SMTP' && pub.host && pub.from) base.EMAIL = new SmtpAdapter({ host: pub.host, port: Number(pub.port ?? 587), secure: /^(true|yes|1)$/i.test(String(pub.secure ?? '').trim()) || Number(pub.port) === 465, user: pub.user, pass: sec.pass, from: pub.from, fromName: pub.fromName, replyTo: pub.replyTo });
     }
   } catch (e) { console.error('integration settings could not be loaded; using environment adapters:', (e as Error).message); }
   return base;
