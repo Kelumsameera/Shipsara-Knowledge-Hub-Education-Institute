@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const locale = await getLocale();
   const p = /^[a-z0-9-]{2,60}$/.test(slug) ? await publicGet<Page>(`/pages/${slug}`, 60) : null;
-  if (!p) return { title: 'Sipsara Knowledge Hub' };
+  if (!p) return KNOWN.includes(slug) ? { title: t(locale, `web.page.${slug}`), robots: { index: false } } : { title: 'Sipsara Knowledge Hub' };
   const si = locale === 'si';
   const title = (si ? p.seoTitleSi || p.seoTitleEn : p.seoTitleEn) || (si ? p.titleSi || p.titleEn : p.titleEn);
   const description = (si ? p.seoDescSi || p.seoDescEn : p.seoDescEn) || plain(si ? p.bodySi || p.bodyEn : p.bodyEn).slice(0, 160);
@@ -44,7 +44,9 @@ function Inline({ text }: { text: string }) {
 
 type Block = { kind: 'h2' | 'h3' | 'p' | 'ul' | 'ol' | 'note'; text: string; items?: string[] };
 function parse(body: string): Block[] {
-  return body.trim().split(/\r?\n(?:[ \t]*\r?\n)+/).map((block): Block => {
+  // A heading line always starts its own block, even without a blank line around it.
+  const text = body.replace(/\r\n/g, '\n').replace(/^(#{2,3} .+)$/gm, '\n$1\n');
+  return text.trim().split(/\r?\n(?:[ \t]*\r?\n)+/).map((block): Block => {
     const h = /^(#{2,3}) (.+)$/.exec(block.trim());
     if (h) return { kind: h[1] === '##' ? 'h2' : 'h3', text: h[2] };
     const lines = block.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -74,8 +76,8 @@ function Faq({ blocks }: { blocks: Block[] }) {
     if (b.kind === 'h3') {
       const answer: Block[] = []; i++;
       while (i < blocks.length && blocks[i].kind !== 'h3' && blocks[i].kind !== 'h2') answer.push(blocks[i++]);
-      out.push(<details key={i} className="cms-faq"><summary>{b.text}<ChevronDown size={18} aria-hidden /></summary><div><Blocks blocks={answer} /></div></details>);
-    } else { out.push(<Blocks key={i} blocks={[b]} />); i++; }
+      out.push(<details key={`q${i}`} className="cms-faq"><summary>{b.text}<ChevronDown size={18} aria-hidden /></summary><div><Blocks blocks={answer} /></div></details>);
+    } else { out.push(<Blocks key={`b${i}`} blocks={[b]} />); i++; }
   }
   return <>{out}</>;
 }
