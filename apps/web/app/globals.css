@@ -104,9 +104,6 @@ table { width: 100%; border-collapse: collapse; font-size: var(--fs-2); }
 th, td { text-align: left; padding: .65rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 th { color: var(--text-2); font-weight: 650; font-size: var(--fs-1); }
 @media (max-width: 640px) {
-  .dashboard-hero { grid-template-columns: 1fr; min-height: 220px; }
-  .dashboard-hero-copy { align-self: start; padding: 1.25rem 1.15rem; }
-  .dashboard-hero-art { position: absolute; inset: auto 0 0; height: 96px; min-height: 0; mask-image: linear-gradient(0deg, black, transparent); opacity: .72; }
   table.cards thead { display: none; }
   table.cards tr { display: block; border: 1px solid var(--line); border-radius: var(--r-m); margin-bottom: .75rem; padding: .5rem .75rem; }
   table.cards td { display: flex; justify-content: space-between; gap: 1rem; border: 0; padding: .35rem 0; }
@@ -510,7 +507,7 @@ a.kpi:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)
 .set-nav a[aria-current='page'] { background: var(--primary-soft); color: var(--primary); font-weight: 650; }
 .set-nav a:hover { background: var(--secondary); }
 .set-nav span { color: var(--muted-fg); opacity: .7; }
-@media (max-width: 860px) { .set-layout { grid-template-columns: 1fr; } .set-nav { position: static; display: flex; overflow-x: auto; } .set-nav a, .set-nav span { white-space: nowrap; } }
+@media (max-width: 860px) { .set-layout { grid-template-columns: 1fr; } .set-nav { position: static; display: flex; overflow-x: auto; } .set-nav a, .set-nav span { white-space: nowrap; flex: none; } .set-nav { gap: .25rem; scrollbar-width: thin; } }
 .theme-grid { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .theme-card { all: unset; box-sizing: border-box; cursor: pointer; border: 2px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--card); }
 .theme-card[aria-pressed='true'] { border-color: var(--primary); box-shadow: 0 0 0 3px var(--ring); }
@@ -555,13 +552,13 @@ a.kpi:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)
 }
 @media (max-width: 1199px) {
   .dashboard-layout { grid-template-columns: 1fr; }
-  .dashboard-settings { position: static; order: -1; }
+  .dashboard-settings, .dashboard-settings-reopen { position: static; order: 1; }
 }
 @media (min-width: 1024px) { .drawer-btn { display: none !important; } }
 @media (max-width: 640px) { .who, .crumbs { display: none; } .page-head h1 { font-size: 1.3rem; } }
 @media (max-width: 640px) {
   .dashboard-layout { grid-template-columns: 1fr; }
-  .dashboard-settings { position: static; order: -1; }
+  .dashboard-settings, .dashboard-settings-reopen { position: static; order: 1; }
   .kpis { grid-template-columns: 1fr 1fr; gap: .6rem; }
   .kpi { flex-direction: column; gap: .5rem; min-height: 0; padding: .8rem; }
   .kpi .ico { width: 34px; height: 34px; }
@@ -704,3 +701,18 @@ a.kpi:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)
 .scan-card-name { font-size: 1.2rem; overflow-wrap: anywhere; }
 .scan-card-notify { font-size: .85rem; color: #512DA8; margin-top: .2rem; }
 @media (max-width: 480px) { .scan-card { padding: .75rem; gap: .75rem; } .scan-card-photo { width: 64px; height: 80px; } }
+
+/* Document Studio: stack panels on tablets and phones; canvas scrolls inside its own box */
+@media (max-width: 1100px) {
+  .doc-studio { grid-template-columns: minmax(0, 1fr) !important; min-height: 0 !important; }
+  .doc-studio > * { min-width: 0; }
+  .doc-studio > main { min-height: 360px !important; padding: 12px !important; }
+}
+
+/* Dashboard banner on phones (must follow the base .dashboard-hero rules) */
+@media (max-width: 640px) {
+  .dashboard-hero { grid-template-columns: 1fr; min-height: 220px; }
+  .dashboard-hero-copy { align-self: start; padding: 1.25rem 1.15rem; }
+  .dashboard-hero-art { position: absolute; inset: auto 0 0; height: 96px; min-height: 0; mask-image: linear-gradient(0deg, black, transparent); opacity: .72; }
+  .dashboard-hero-copy { max-width: none; }
+}
