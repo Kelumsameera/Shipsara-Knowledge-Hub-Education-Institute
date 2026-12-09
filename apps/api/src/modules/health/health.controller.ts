@@ -91,6 +91,6 @@ export class HealthController {
   }
 
   private apiInfo() {
-    return { status: 'UP', version: process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? 'dev', node: process.version, uptimeSec: Math.round(process.uptime()), environment: process.env.NODE_ENV ?? 'development' };
+    return { status: 'UP', version: process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? 'dev', node: process.version, uptimeSec: Math.round(process.uptime()), environment: process.env.NODE_ENV ?? 'unset', hosted: process.env.RENDER === 'true' };
   }
 }

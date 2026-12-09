@@ -10,6 +10,12 @@ const schema = z.object({
   WEB_ORIGIN: z.string().default('http://localhost:3000'),
 });
 
+/**
+ * True on any hosted deployment (Render sets RENDER=true), even if NODE_ENV was left unset there.
+ * Used for transport hardening (Secure cookies, no Swagger) so a missing NODE_ENV never weakens production.
+ */
+export const isDeployed = () => process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
+
 export function loadEnv() {
   const r = schema.safeParse(process.env);
   if (!r.success) {

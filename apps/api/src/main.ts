@@ -3,7 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
-import { loadEnv } from './env';
+import { loadEnv, isDeployed } from './env';
 import { requestIdMiddleware } from './common/core';
 
 async function bootstrap() {
@@ -16,7 +16,7 @@ async function bootstrap() {
   app.use(cookieParser());
   app.enableCors({ origin: env.WEB_ORIGIN.split(','), credentials: true });
   (app.getHttpAdapter().getInstance() as { set: (k: string, v: unknown) => void }).set('trust proxy', 1);
-  if (env.NODE_ENV !== 'production') {
+  if (!isDeployed()) {
     const doc = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Sipsara Knowledge Hub API').setVersion('1').addBearerAuth().build());
     SwaggerModule.setup('api/docs', app, doc);
   }

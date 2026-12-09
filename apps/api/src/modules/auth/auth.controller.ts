@@ -1,3 +1,4 @@
+import { isDeployed } from '../../env';
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Req, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -7,7 +8,7 @@ import { loginSchema, password } from '@skh/validation';
 import { Auth, AuthContext, Public, ZodPipe, Errors, RequirePermissions } from '../../common/core';
 import { AuthService, ACCESS_TTL_SECONDS } from './auth.service';
 
-const secure = () => process.env.NODE_ENV === 'production';
+const secure = () => isDeployed();
 function setCookies(res: Response, access: string, refresh: string) {
   const base = { httpOnly: true, secure: secure(), sameSite: 'lax' as const, path: '/' };
   res.cookie('skh_access', access, { ...base, maxAge: ACCESS_TTL_SECONDS * 1000 });
