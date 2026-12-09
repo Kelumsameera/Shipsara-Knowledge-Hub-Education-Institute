@@ -70,9 +70,9 @@ const intBody = z
     provider: z.string().max(40),
     isEnabled: z.boolean(),
     isSandbox: z.boolean(),
-    config: z.record(z.string().max(300)).default({}),
+    config: z.record(z.string(), z.string().max(300)).default({}),
     /** Omit a secret (or send empty) to keep the stored value. */
-    secrets: z.record(z.string().max(500)).default({}),
+    secrets: z.record(z.string(), z.string().max(500)).default({}),
   })
   .strict();
 

@@ -276,6 +276,16 @@ model Student {
   @@index([fullNameEn])
 }
 
+/** Durable bytes for uploaded files (assignments, submissions, support, course resources/images), keyed by storage key. */
+model StoredFile {
+  key       String   @id
+  data      Bytes
+  mimeType  String
+  size      Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
 /** Profile photo bytes in the database: Render's local disk is wiped on every deploy. */
 model UserPhoto {
   userId    String   @id
