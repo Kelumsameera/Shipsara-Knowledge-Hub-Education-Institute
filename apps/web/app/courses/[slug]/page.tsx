@@ -4,13 +4,6 @@ import Link from 'next/link';
 import { getLocale, publicGet } from '@/lib/server';
 import { SiteHeader, SiteFooter } from '@/components/SiteChrome';
 
-const courseGallery: Record<string, string[]> = {
-  'computer-basics': ['/course-banners/computer-basics.png', '/course-banners/computer-basics-banner.png'],
-  'basic-spoken-english': ['/course-banners/basic-spoken-english.png'],
-  'little-coder': ['/course-banners/little-coder.png'],
-  'school-ict': ['/course-banners/school-ict.png', '/course-banners/school-ict-classroom.png', '/course-banners/school-ict-banner.png'],
-  'ms-office-multimedia': ['/course-banners/ms-office-multimedia.png'],
-};
 
 interface CourseDetail {
   id: string;
@@ -77,7 +70,6 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
   const requirements = si ? course.entryRequirementsSi || course.entryRequirementsEn : course.entryRequirementsEn || course.entryRequirementsSi;
   const duration = si ? course.durationTextSi || course.durationTextEn : course.durationTextEn || course.durationTextSi;
   const image = `/course-banners/${course.slug}.png`;
-  const gallery = courseGallery[course.slug] ?? [image];
   return (
     <>
       <SiteHeader locale={locale} />
@@ -86,9 +78,6 @@ export default async function CourseDetailPage({ params }: { params: Promise<{ s
           <Link href="/courses" className="muted">← {si ? 'සියලු පාඨමාලා' : 'All courses'}</Link>
           <article className="stack" style={{ marginTop: '1rem' }}>
             <img src={image} alt={title} style={{ width: '100%', maxHeight: 420, objectFit: 'cover', borderRadius: 16 }} />
-            {gallery.length > 1 && <div className="course-gallery" aria-label={si ? 'Course images' : 'Course images'}>
-              {gallery.map((src) => <img key={src} src={src} alt="" loading="lazy" />)}
-            </div>}
             {course.category && <span className="chip" style={{ alignSelf: 'flex-start' }}>{course.category}</span>}
             <h1 style={{ marginBottom: 0 }}>{title}</h1>
             {description && <p style={{ fontSize: 'var(--fs-3)' }}>{description}</p>}
