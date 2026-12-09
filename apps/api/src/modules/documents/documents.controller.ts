@@ -152,7 +152,7 @@ export class DocumentsController {
       const bg = colour(raw.background, 'transparent');
       if (bg !== 'transparent') doc.save().fillColor(bg).rect(x, y, w, h).fill().restore();
       if (kind === 'qr') {
-        const png = await QRCode.toBuffer(`C1.${student.qrSecret}`, { type: 'png', width: Math.max(128, Math.round(w * 4)), margin: 1, color: { dark: '#000000', light: '#FFFFFF' } });
+        const png = await QRCode.toBuffer(`C1.${student.qrSecret}`, { type: 'png', width: Math.max(256, Math.round(w / 72 * 600)), margin: 1, color: { dark: '#000000', light: '#FFFFFF' } });
         doc.image(png, x, y, { width: w, height: h });
       } else if ((kind === 'image' || kind === 'photo' || kind === 'logo') && typeof raw.assetId === 'string' && assetBytesById.has(raw.assetId)) {
         tryDrawPdfImage(doc, assetBytesById.get(raw.assetId), x, y, w, h);

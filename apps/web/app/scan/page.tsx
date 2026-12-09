@@ -59,14 +59,24 @@ function Scanner() {
     if (!camera) return;
     let stream: MediaStream | null = null, stop = false;
     (async () => {
-      if (!window.BarcodeDetector) { setResult({ kind: 'bad', text: t('web.cameraUnsupported') }); setCamera(false); return; }
-      const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+      // Native BarcodeDetector where available (Chrome/Android); jsQR fallback for iPhone Safari and Firefox.
+      const detector = window.BarcodeDetector ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
+      const jsQR = detector ? null : (await import('jsqr')).default;
+      const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!detector && !ctx) { setResult({ kind: 'bad', text: t('web.cameraUnsupported') }); setCamera(false); return; }
+      if (!navigator.mediaDevices?.getUserMedia) { setResult({ kind: 'bad', text: t('web.cameraUnsupported') }); setCamera(false); return; }
       try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); } catch { setCamera(false); return; }
-      const v = videoRef.current!; v.srcObject = stream; await v.play();
+      const v = videoRef.current!; v.srcObject = stream; v.setAttribute('playsinline', 'true'); v.muted = true; await v.play();
       while (!stop) {
         try {
-          const codes = await detector.detect(v);
-          const c = codes[0]?.rawValue;
+          let c: string | undefined;
+          if (detector) c = (await detector.detect(v))[0]?.rawValue;
+          else if (jsQR && ctx && v.videoWidth) {
+            const scale = Math.min(1, 640 / v.videoWidth);
+            canvas.width = Math.round(v.videoWidth * scale); canvas.height = Math.round(v.videoHeight * scale);
+            ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+            c = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' })?.data || undefined;
+          }
           // Ignore the same code for 4 seconds so one card held up isn't sent repeatedly.
           if (c && !(c === lastCode.current.code && Date.now() - lastCode.current.at < 4000)) { lastCode.current = { code: c, at: Date.now() }; await submit(c); }
         } catch { /* frame not ready */ }
