@@ -747,7 +747,7 @@ function DocumentsStudio({ onTitleChange }: { onTitleChange: (title: string) => 
         </div>}
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: template ? studentIdDesigner ? "210px minmax(420px,1fr) 250px" : "180px 160px minmax(420px,1fr) 230px" : "220px 1fr", gap: "1rem", minHeight: 620 }}>
+      <div className="doc-studio" style={{ display: "grid", gridTemplateColumns: template ? studentIdDesigner ? "210px minmax(420px,1fr) 250px" : "180px 160px minmax(420px,1fr) 230px" : "220px 1fr", gap: "1rem", minHeight: 620 }}>
         <aside style={{ border: "1px solid var(--line)", borderRadius: "12px", background: "var(--white)", padding: ".75rem" }}>
           {studentIdDesigner ? <>
             <b style={{ display: "block", marginBottom: ".5rem" }}>{t("ui.n.designTools")}</b>

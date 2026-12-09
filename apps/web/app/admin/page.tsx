@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import {
@@ -198,7 +198,9 @@ function DashboardHero() {
 function DashboardSettings() {
   const t = useT();
   const { prefs, update } = usePrefs();
+  // Collapsed by default on phones and tablets so the dashboard itself comes first.
   const [closed, setClosed] = useState(false);
+  useEffect(() => { if (window.matchMedia('(max-width: 1199px)').matches) setClosed(true); }, []);
   const accents = ['#6d28d9', '#f5b301', '#ec4899', '#2563eb', '#22c55e', '#20b8c5'];
   if (closed) return <button type="button" className="dashboard-settings-reopen" onClick={() => setClosed(false)}><Palette size={16} aria-hidden />{t('ui.d.openSettings')}</button>;
   const themeLabels: Record<string, string> = { light: t('ui.d.themeLight'), dark: t('ui.d.themeDark'), system: t('ui.d.themeSystem') };
