@@ -9,7 +9,8 @@ import { z } from 'zod';
 import { normalizeLkPhone } from '@skh/validation';
 import { Auth, AuthContext, Errors, PrismaService, ZodPipe, audit, emit, randomToken, sha256 } from '../../common/core';
 import path from 'node:path';
-import { Upload, acceptUpload, discard, privateUpload, sendPrivate, mimeOf, STORAGE_ROOT } from '../../common/files';
+import { Upload, acceptUpload, discard, privateUpload, sendPrivate, sendPrivateInlineBytes, mimeOf, STORAGE_ROOT } from '../../common/files';
+import { existsSync, readFileSync } from 'node:fs';
 
 /** photoKey is `<storage key>.<ext>`; the extension records the verified image type. */
 const fileOf = (photoKey: string) => ({ path: path.join(STORAGE_ROOT, photoKey.replace(/\.\w+$/, '')) } as Upload);
@@ -43,7 +44,10 @@ export class ProfileController {
     const u = await this.db.user.findUniqueOrThrow({ where: { id: a.userId }, select: { id: true, displayName: true, email: true, phone: true, emailVerifiedAt: true, phoneVerifiedAt: true, photoKey: true, locale: true, mfaEnabled: true } });
     const pending = await this.db.verificationToken.findMany({ where: { userId: a.userId, purpose: { in: ['EMAIL_VERIFY', 'PHONE_OTP'] }, usedAt: null, expiresAt: { gt: new Date() } }, select: { purpose: true, target: true, expiresAt: true } });
     const { photoKey, ...rest } = u;
-    return { data: { ...rest, hasPhoto: !!photoKey, pending: pending.map((p) => ({ kind: p.purpose === 'EMAIL_VERIFY' ? 'email' : 'phone', target: p.target, expiresAt: p.expiresAt })) } };
+    const stored = await this.db.userPhoto.findUnique({ where: { userId: a.userId }, select: { userId: true } });
+    // A legacy disk photo counts only while its file still exists (Render's disk is wiped on deploy).
+    const hasPhoto = !!stored || (!!photoKey && existsSync(path.join(STORAGE_ROOT, photoKey.replace(/\.\w+$/, ''))));
+    return { data: { ...rest, hasPhoto, pending: pending.map((p) => ({ kind: p.purpose === 'EMAIL_VERIFY' ? 'email' : 'phone', target: p.target, expiresAt: p.expiresAt })) } };
   }
 
   @Patch()
@@ -57,9 +61,13 @@ export class ProfileController {
   @Post('photo') @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @UseInterceptors(FileInterceptor('file', privateUpload('avatars', 2 * 1024 * 1024, PHOTO_TYPES)))
   async photo(@Auth() a: AuthContext, @UploadedFile() file?: Upload) {
-    const key = acceptUpload(file, 'avatars');
+    acceptUpload(file, 'avatars');
+    const data = readFileSync(file!.path); discard(file);
     const old = await this.db.user.findUniqueOrThrow({ where: { id: a.userId }, select: { photoKey: true } });
-    await this.db.user.update({ where: { id: a.userId }, data: { photoKey: `${key}.${file!.mimetype.split('/')[1]}` } });
+    await this.db.$transaction([
+      this.db.userPhoto.upsert({ where: { userId: a.userId }, create: { userId: a.userId, data, mimeType: file!.mimetype }, update: { data, mimeType: file!.mimetype } }),
+      this.db.user.update({ where: { id: a.userId }, data: { photoKey: null } }),
+    ]);
     if (old.photoKey) discard(fileOf(old.photoKey));
     await audit(this.db, a, 'profile.photo_changed', 'User', a.userId);
     return { data: { hasPhoto: true } };
@@ -68,15 +76,17 @@ export class ProfileController {
   @Delete('photo') @HttpCode(204)
   async removePhoto(@Auth() a: AuthContext) {
     const old = await this.db.user.findUniqueOrThrow({ where: { id: a.userId }, select: { photoKey: true } });
-    if (!old.photoKey) return;
-    await this.db.user.update({ where: { id: a.userId }, data: { photoKey: null } });
-    discard(fileOf(old.photoKey));
+    const { count } = await this.db.userPhoto.deleteMany({ where: { userId: a.userId } });
+    if (!old.photoKey && !count) return;
+    if (old.photoKey) { await this.db.user.update({ where: { id: a.userId }, data: { photoKey: null } }); discard(fileOf(old.photoKey)); }
     await audit(this.db, a, 'profile.photo_removed', 'User', a.userId);
   }
 
   /** Own photo only; the key never leaves the server. */
   @Get('photo')
   async getPhoto(@Auth() a: AuthContext, @Res() res: Response) {
+    const stored = await this.db.userPhoto.findUnique({ where: { userId: a.userId } });
+    if (stored) return sendPrivateInlineBytes(res, stored.data, `photo.${stored.mimeType.split('/')[1]}`, stored.mimeType);
     const u = await this.db.user.findUniqueOrThrow({ where: { id: a.userId }, select: { photoKey: true } });
     if (!u.photoKey) throw Errors.notFound();
     const ext = u.photoKey.split('.').pop()!;
