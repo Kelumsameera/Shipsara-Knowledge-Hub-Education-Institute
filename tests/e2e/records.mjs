@@ -43,7 +43,14 @@ check('invalid status filter rejected', (await call('GET', '/admin/subscriptions
 
 // Subscription start → list → cancel, on the test-owned student.
 const teacher = await login('teacher@dev.skh.local');
-const pkgs = (await call('GET', '/packages', null)).body.data;
+let pkgs = (await call('GET', '/packages', null)).body.data;
+if (!pkgs?.length) {
+  // Test-owned fixture: the seed does not create packages.
+  const tag = Date.now().toString(36).toUpperCase().slice(-6);
+  const made = await call('POST', '/finance/packages', accountant, { code: `REC${tag}`, nameEn: 'Records test package', type: 'SINGLE_COURSE', price: 50000, durationDays: 30, courseIds: [] });
+  check('test package created', made.status === 201, JSON.stringify(made.body));
+  pkgs = (await call('GET', '/packages', null)).body.data;
+}
 if (!pkgs?.length) { check('an active package exists for the subscription workflow', false, 'no active packages seeded'); }
 else {
   const pkgId = pkgs[0].id;

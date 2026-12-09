@@ -47,7 +47,8 @@ check('double approval refused', (await call('POST', `/students/${newId}/approve
 
 // Workflow B: QR attendance
 const sessions = await call('GET', '/attendance/sessions/active', scanner);
-const sessionId = sessions.body?.data?.[0]?.id;
+// Use the seeded class the seeded student is enrolled in; other suites may add active sessions for their own classes.
+const sessionId = (sessions.body?.data?.find((x) => x.class?.code === 'G11-MATH-A') ?? sessions.body?.data?.[0])?.id;
 check('scanner sees active session', !!sessionId, JSON.stringify(sessions.body));
 const qr = (await call('GET', '/attendance/my-qr', student)).body?.data?.qr;
 check('student gets signed QR', /^D1\./.test(qr ?? ''));

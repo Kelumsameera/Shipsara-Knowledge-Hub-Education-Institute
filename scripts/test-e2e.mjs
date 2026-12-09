@@ -44,6 +44,8 @@ const env = {
   NODE_ENV: 'test',
   // The suites watch the dedicated worker's log, so the API must not process jobs itself.
   EMBEDDED_WORKER: 'false',
+  // Local-only webhook secret the Zoom suite signs with (no real Zoom credentials are used).
+  ZOOM_WEBHOOK_SECRET: 'local-zoom-webhook-test-secret',
   DATABASE_URL: target.href,
   PORT: String(port),
   API: `http://127.0.0.1:${port}/api/v1`,
