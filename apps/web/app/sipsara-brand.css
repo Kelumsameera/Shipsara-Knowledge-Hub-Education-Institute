@@ -873,3 +873,4 @@
 [data-theme='dark'] .cms-faq summary svg, [data-theme='dark'] .teacher-qual svg { color: #C9B6FF; }
 [data-theme='dark'] .cms-note { background: rgba(255,193,7,.1); }
 [data-theme='dark'] .teacher-classes li { background: rgba(201,182,255,.14); color: #E4D9FF; }
+.cms-pending > .btn, .cms-pending > .row { justify-self: start; }
