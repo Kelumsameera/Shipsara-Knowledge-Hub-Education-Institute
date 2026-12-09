@@ -1,5 +1,30 @@
 # PROJECT_STATE
 
+## 2026-12-09 production completion pass (read this first)
+
+Live: web https://sipsara-knowledge-hub.vercel.app (deploy with `vercel deploy --prod --yes` from repo root), API on Render (auto-deploys `main`, does NOT run migrations: run `prisma migrate deploy` from packages/database with the root .env). Latest commits: be06bbd (embedded worker), 8969f75 (footer/contact).
+
+Done and verified live:
+- **Background jobs**: production never had a worker heartbeat (the separate Render worker never connected; it is a paid service). The API now runs the same outbox/delivery/scheduler loops (`startEmbeddedWorker` in apps/worker/src/main.ts, started from apps/api/src/main.ts) and stands by while any other process writes a fresh `worker.status` heartbeat. Production shows RUNNING with mode/owner. `EMBEDDED_WORKER=false` disables it (E2E harness sets it).
+- **System health** `/admin/system` + `GET /health/system` (settings.manage): API/DB/migration/worker/email/SMS/Zoom/queue/session-generation/subscription-expiry, all derived from live checks/timestamps, no secrets.
+- **Attendance**: early check-out now returns `TOO_SOON` with `checkOutAllowedAt` (not DUPLICATE). scan-manual E2E 14/14, smoke 24/24, notifications 20/20.
+- **Students**: admins add students (optional approve now) and remove them (soft delete, history kept, ID never reused).
+- **Navigation**: "View website" in portal top bar; public header shows "My dashboard" for signed-in users (localStorage hint set by the portal, cleared on logout).
+- **Security**: Render deploy reports NODE_ENV unset/"development"; code now treats `RENDER=true` as deployed for Secure cookies and no Swagger (`isDeployed()` in apps/api/src/env.ts). Sonar findings fixed: button types, garbled Sinhala aria-label, Math.random in email ids; PayHere MD5 is protocol-mandated.
+- **Mobile**: 70 portal routes + 9 public routes audited at 320 px: no page overflow; profile key/value list fixed.
+- **Footer/contact**: redesigned footer, home contact section with Google Map + Get directions, floating WhatsApp button, social icons. Verified details only (address, phone +94775031015, WhatsApp +94772895859 in apps/web/lib/contact.ts); email, hours, social links, WhatsApp greeting, Maps embed URL and place link are editable in Settings → General and hidden until set.
+- Unit tests: api 57, worker 24, validation 10, i18n 2.
+
+Blocked on the owner (cannot be done by an agent):
+1. Render: set `NODE_ENV=production` on the API service (also enables the JWT-secret startup guard); decide whether to delete the unused paid worker service.
+2. GitHub Actions: jobs do not start, "account is locked due to a billing issue". SonarCloud gate also fails (mostly test-fixture passwords and CI placeholder values).
+3. Email: SMTP saved but in sandbox and no successful delivery; Gmail needs an App Password, then a test send.
+4. SMS: Notify.lk saved in sandbox; keep off until SIPSARA sender ID approval and explicit authorization.
+5. Settings → General: add verified email, opening hours, social links and the exact Google Maps embed/place links (the current map is an address search and may not pin the building).
+6. Real-device camera tests (Android Chrome, iPhone Safari, Firefox) not done.
+7. ID-card back artwork still has baked-in sample text (needs clean artwork); Zoom client secret rotation.
+
+
 ## 2026-12-07 shared mobile responsiveness
 
 - Improved the shared Next.js mobile layout for page headers and action buttons, portal content spacing, form grids, dialogs, exam controls, and non-data tables. Changes apply across public pages and signed-in portals rather than being repeated route by route.
