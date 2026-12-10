@@ -129,6 +129,44 @@ check('ending with keep leaves sessions on the timetable', keep.status === 200 &
 st = (await call('GET', '/scheduling/status', admin)).body.data.find((c) => c.id === A.id);
 check('status shows the schedule ended', st?.state === 'SCHEDULE_ENDED', JSON.stringify(st));
 check('teacher cannot end weekly times', (await call('POST', `/schedules/${id2}/end`, teacher, { future: 'remove' })).status === 403);
+
+// 9. Pause / resume a weekly time: no generation while paused, explicit future choice, regenerate on resume.
+const P = (await mk(`SCP-${tag}`)).body.data;
+const sp = await call('POST', `/classes/${P.id}/schedules`, admin, { dayOfWeek: d1, startTime: `07:${min}`, endTime: `08:${min}`, classroomId: room.body.data.id, validFrom: tomorrow });
+if (sp.body?.data?.schedule) created.push(sp.body.data.schedule.id);
+const pid = sp.body?.data?.schedule?.id;
+const pSessions = async () => (await call('GET', `/sessions?classId=${P.id}&from=${from}T00:00:00%2B05:30&to=${to}T23:59:00%2B05:30`, admin)).body.data;
+const initial = (await pSessions()).length;
+check('pausable weekly time added with sessions', sp.status === 201 && initial > 0, sp.raw);
+check('pause needs a reason', (await call('POST', `/schedules/${pid}/pause`, admin, { future: 'remove' })).status === 400);
+check('teacher cannot pause weekly times', (await call('POST', `/schedules/${pid}/pause`, teacher, { future: 'remove', reason: 'Not allowed' })).status === 403);
+const pr = await call('POST', `/schedules/${pid}/pause`, admin, { future: 'remove', reason: `Exam break ${tag}` });
+check('pause with remove clears future sessions', pr.status === 200 && pr.body.data.affected === initial && (await pSessions()).length === 0, pr.raw);
+check('pausing twice refused', (await call('POST', `/schedules/${pid}/pause`, admin, { future: 'keep', reason: 'Again' })).body?.error?.code === 'ALREADY_PAUSED');
+const gp = (await call('POST', `/classes/${P.id}/sessions/generate`, admin, { from, to })).body.data;
+check('paused weekly time generates nothing', gp?.created === 0 && (await pSessions()).length === 0, JSON.stringify(gp));
+st = (await call('GET', '/scheduling/status', admin)).body.data.find((c) => c.id === P.id);
+check('status shows the class paused', st?.state === 'PAUSED' && st.pausedSchedules === 1 && st.activeSchedules === 0, JSON.stringify(st));
+check('teacher cannot resume weekly times', (await call('POST', `/schedules/${pid}/resume`, teacher)).status === 403);
+const rs = await call('POST', `/schedules/${pid}/resume`, admin);
+check('resume regenerates upcoming sessions', rs.status === 200 && rs.body.data.created > 0 && (await pSessions()).length === rs.body.data.created, rs.raw);
+check('resuming an active weekly time refused', (await call('POST', `/schedules/${pid}/resume`, admin)).body?.error?.code === 'NOT_PAUSED');
+const pc = await call('POST', `/schedules/${pid}/pause`, admin, { future: 'cancel', reason: `Teacher away ${tag}` });
+const afterCancel = await pSessions();
+check('pause with cancel keeps sessions as cancelled with reason', pc.status === 200 && pc.body.data.affected > 0 && afterCancel.length > 0 &&
+  afterCancel.every((s) => s.status === 'CANCELLED' && s.cancelReason === `Teacher away ${tag}`), pc.raw);
+check('pause audited', (await call('GET', `/admin/audit?q=${pid}&action=schedule.paused&pageSize=20`, admin)).body?.data?.filter?.((e) => e.action === 'schedule.paused').length === 2);
+
+// 10. Timetable filters: classroom and teacher narrow the list; range is capped.
+const win = `from=${from}T00:00:00%2B05:30&to=${to}T23:59:00%2B05:30`;
+const byRoom = (await call('GET', `/sessions?${win}&classroomId=${room.body.data.id}`, admin)).body.data;
+check('classroom filter returns only that room', byRoom.length > 0 && byRoom.every((s) => s.classroomId === room.body.data.id) && byRoom.some((s) => s.class.id === P.id), JSON.stringify(byRoom.slice(0, 2)));
+if (teacherId) {
+  const byTeacher = (await call('GET', `/sessions?${win}&teacherId=${teacherId}`, admin)).body.data;
+  check('teacher filter returns only that teacher\'s classes', byTeacher.some((s) => s.class.id === P.id) && !byTeacher.some((s) => s.class.id === B.id) &&
+    byTeacher.every((s) => s.substituteTeacherId === teacherId || s.class.teachers.some((t) => t.teacher.id === teacherId)));
+}
+check('timetable range over 62 days refused', (await call('GET', `/sessions?from=${from}&to=${addDays(today, 70)}`, admin)).body?.error?.code === 'RANGE_TOO_LARGE');
 await cleanup();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
