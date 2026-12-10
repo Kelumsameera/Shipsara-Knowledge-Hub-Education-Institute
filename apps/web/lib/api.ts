@@ -95,7 +95,11 @@ export function errorMessage(e: unknown, t: (k: string) => string) {
   if (c.includes('.')) return t(c);
   if (e.status === 403) return t('errors.forbidden');
   if (e.status === 404) return t('errors.notFound');
-  if (c === 'VALIDATION') return t('validation.required');
+  if (c === 'VALIDATION') {
+    const m = Array.isArray(e.details) ? (e.details as { message?: string }[]).find((d) => typeof d?.message === 'string' && /^validation\.[a-zA-Z]+$/.test(d.message))?.message : undefined;
+    return t(m ?? 'validation.required');
+  }
+  if (c === 'CONTACT_IN_USE') return t('errors.contactInUse');
   if (c === 'VIDEO_STORAGE_NOT_CONFIGURED') return t('errors.videoStorage');
   return t('errors.generic');
 }
