@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Image, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { Image, Pencil, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { GuardianEditDialog } from "@/components/GuardianEdit";
 import { useLocale, useT } from "@/lib/i18n";
 import { api, errorMessage, fetchPrivateDataUrl } from "@/lib/api";
 import { PortalShell, can, useMe } from "@/components/Portal";
@@ -327,6 +328,72 @@ function RemoveStudentDialog({ student, onClose, onDone }: { student: any; onClo
   );
 }
 
+/** Edit a student's details and open their parents for editing. Only changed fields are sent. */
+function EditStudentDialog({ id, onClose, onDone }: { id: string; onClose: () => void; onDone: () => void }) {
+  const t = useT(); const l = useLocale(); const me = useMe(); const toast = useToast();
+  const [s, setS] = useState<any>(null); const [grades, setGrades] = useState<any[]>([]);
+  const [f, setF] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
+  const [guardian, setGuardian] = useState<string | null>(null);
+  const [k, setK] = useState(0);
+  const FIELDS = ["fullNameEn", "fullNameSi", "preferredName", "dateOfBirth", "school", "gradeId", "medium", "address", "phone", "email", "emergencyName", "emergencyPhone"];
+  useEffect(() => {
+    api<any>(`/students/${id}`).then((r) => {
+      const d = r.data; setS(d);
+      setF(Object.fromEntries(FIELDS.map((x) => [x, x === "dateOfBirth" ? (d.dateOfBirth ?? "").slice(0, 10) : x === "gradeId" ? d.grade?.id ?? "" : d[x] ?? ""])));
+    }).catch((e) => setErr(errorMessage(e, t)));
+    api<any>("/public/catalog").then((r) => setGrades(r.data.grades ?? [])).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, k]);
+  const set = (x: string) => (e: any) => setF((v) => ({ ...v, [x]: e.target.value }));
+  async function save() {
+    setBusy(true); setErr("");
+    try {
+      const orig = (x: string) => (x === "dateOfBirth" ? (s.dateOfBirth ?? "").slice(0, 10) : x === "gradeId" ? s.grade?.id ?? "" : s[x] ?? "");
+      const body: Record<string, string> = {};
+      for (const x of FIELDS) if ((f[x] ?? "") !== orig(x) && (f[x] ?? "").trim() !== "") body[x] = f[x].trim();
+      if (Object.keys(body).length) { await api(`/students/${id}`, { method: "PATCH", body }); toast(true, t("dt.saved")); }
+      onDone();
+    } catch (e) { setErr(errorMessage(e, t)); }
+    setBusy(false);
+  }
+  return (
+    <Dialog open onClose={onClose} title={t("se.title")} footer={<>
+      <button type="button" className="btn btn-ghost" onClick={onClose}>{t("actions.cancel")}</button>
+      <button type="button" className="btn btn-primary" disabled={busy || !s || (f.fullNameEn ?? "").trim().length < 2 || !f.dateOfBirth} onClick={() => void save()}>{t("actions.save")}</button>
+    </>}>
+      {err && <div className="alert alert-bad" role="alert">{err}</div>}
+      {!s ? <p className="muted" aria-busy="true">{t("web.loading")}</p> : (<>
+        <p className="muted" style={{ marginTop: 0 }}>{s.studentNo ? `${t("dashboard.studentId")}: ${s.studentNo} · ` : ""}{t("se.idNote")}</p>
+        <div className="form-grid">
+          <label>{t("st.fullNameEn")} *<input value={f.fullNameEn} onChange={set("fullNameEn")} required maxLength={150} /></label>
+          <label>{t("st.fullNameSi")}<input value={f.fullNameSi} onChange={set("fullNameSi")} maxLength={150} /></label>
+          <label>{t("se.preferredName")}<input value={f.preferredName} onChange={set("preferredName")} maxLength={60} /></label>
+          <label>{t("st.dob")} *<input type="date" value={f.dateOfBirth} onChange={set("dateOfBirth")} max={new Date().toISOString().slice(0, 10)} required /></label>
+          <label>{t("st.grade")}<select value={f.gradeId} onChange={set("gradeId")}><option value="">{t("st.choose")}</option>{grades.map((g: any) => <option key={g.id} value={g.id}>{l === "si" ? g.nameSi || g.nameEn : g.nameEn}</option>)}</select></label>
+          <label>{t("se.medium")}<select value={f.medium} onChange={set("medium")}>{["SINHALA", "ENGLISH", "TAMIL"].map((m) => <option key={m} value={m}>{t(`se.m.${m}`)}</option>)}</select></label>
+          <label>{t("se.school")}<input value={f.school} onChange={set("school")} maxLength={150} /></label>
+          <label>{t("ui.p.phone")}<input type="tel" inputMode="tel" placeholder="07X XXX XXXX" value={f.phone} onChange={set("phone")} /></label>
+          <label>{t("ui.p.email")}<input type="email" value={f.email} onChange={set("email")} /></label>
+          <label>{t("se.emergencyName")}<input value={f.emergencyName} onChange={set("emergencyName")} maxLength={120} /></label>
+          <label>{t("se.emergencyPhone")}<input type="tel" inputMode="tel" value={f.emergencyPhone} onChange={set("emergencyPhone")} /></label>
+          <label style={{ gridColumn: "1 / -1" }}>{t("ge.address")}<textarea rows={2} value={f.address} onChange={set("address")} maxLength={300} /></label>
+        </div>
+        <h3 style={{ fontSize: "1rem", marginBottom: ".25rem" }}>{t("ui.n.parents")}</h3>
+        {(s.guardians ?? []).length === 0 ? <p className="muted">—</p> : (
+          <ul style={{ margin: 0, paddingInlineStart: "1.1rem" }}>
+            {s.guardians.map((x: any) => (
+              <li key={x.id} style={{ marginBottom: ".35rem" }}>
+                {x.guardian.fullName} · {x.guardian.phone} · {t(`st.rel${x.relation}`)}{" "}
+                {can(me, "guardians.manage") && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setGuardian(x.guardian.id)}><Pencil size={13} aria-hidden />{t("ge.edit")}</button>}
+              </li>))}
+          </ul>)}
+      </>)}
+      {guardian && <GuardianEditDialog id={guardian} onClose={() => setGuardian(null)} onDone={() => { setGuardian(null); setK((x) => x + 1); }} />}
+    </Dialog>
+  );
+}
+
 function Students() {
   const t = useT();
   const l = useLocale();
@@ -336,6 +403,7 @@ function Students() {
   const [reload, setReload] = useState(0);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<any>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const cols: Column<any>[] = [
     {
       key: "studentNo",
@@ -388,6 +456,9 @@ function Students() {
           align: "end" as const,
           cell: (s: any) => (
             <div className="row" style={{ justifyContent: "flex-end" }}>
+              <button type="button" className="icon-btn" title={t("se.title")} aria-label={`${t("se.title")} ${s.fullNameEn}`} onClick={() => setEditing(s.id)}>
+                <Pencil size={15} />
+              </button>
               <button type="button" className="icon-btn" title={t("pf.photo")} aria-label={t("pf.photo")} onClick={() => setPhoto(s)}>
                 <Image size={15} />
               </button>
@@ -425,6 +496,7 @@ function Students() {
           },
         ]}
       />
+      {editing && <EditStudentDialog id={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); setReload((x) => x + 1); }} />}
       {adding && <AddStudentDialog onClose={() => setAdding(false)} onDone={() => { setAdding(false); setReload((x) => x + 1); }} />}
       {removing && <RemoveStudentDialog student={removing} onClose={() => setRemoving(null)} onDone={() => { setRemoving(null); setReload((x) => x + 1); }} />}
       {consent && (

@@ -1,9 +1,9 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { sendCriticalSoon } from '../../common/dispatch';
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import type { Prisma } from '@skh/database';
-import { paginationSchema, orderFrom } from '@skh/validation';
+import { paginationSchema, orderFrom, lkPhone } from '@skh/validation';
 import { PERMISSIONS } from '@skh/config';
 import { Auth, AuthContext, PrismaService, ZodPipe, Errors, RequirePermissions, audit, emit, randomToken, sha256, branchFilter } from '../../common/core';
 
@@ -177,6 +177,61 @@ export class AccessAdminController {
       this.db.auditLog.findMany({ distinct: ['resource'], select: { resource: true }, orderBy: { resource: 'asc' } }),
     ]);
     return { data: rows, meta: { page: q.page, pageSize: q.pageSize, total, resources: resources.map((r) => r.resource) } };
+  }
+
+  /** One parent/guardian with all linked children in the caller's branch scope. */
+  @Get('guardians/:id') @RequirePermissions('guardians.read')
+  async guardian(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    const g = await this.db.guardian.findFirst({
+      where: { id, ...(a.branchIds === null ? {} : { students: { some: { student: branchFilter(a) } } }) },
+      select: { id: true, fullName: true, phone: true, email: true, nic: true, address: true, userId: true, user: { select: { status: true } },
+        students: { where: { student: branchFilter(a) }, select: { id: true, relation: true, isPrimary: true, verifiedAt: true, student: { select: { id: true, studentNo: true, fullNameEn: true, fullNameSi: true } } } } },
+    });
+    if (!g) throw Errors.notFound();
+    return { data: g };
+  }
+
+  /**
+   * Edit a parent's details. Branch-scoped admins may edit only parents of children in their branches.
+   * If the parent has a portal account, its name, phone and email change with it (refused if another
+   * account already uses that phone or email, so nobody can take over someone else's login).
+   */
+  @Patch('guardians/:id') @RequirePermissions('guardians.manage')
+  async updateGuardian(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(z.object({
+      fullName: z.string().trim().min(2).max(120).optional(),
+      phone: lkPhone.optional(),
+      email: z.string().trim().toLowerCase().email().max(200).nullable().optional().or(z.literal('').transform(() => null)),
+      nic: z.string().trim().regex(/^([0-9]{9}[VvXx]|[0-9]{12})$/, 'validation.nic').nullable().optional().or(z.literal('').transform(() => null)),
+      address: z.string().trim().max(300).nullable().optional().or(z.literal('').transform(() => null)),
+      relation: z.object({ linkId: z.string().uuid(), value: z.enum(['MOTHER', 'FATHER', 'GUARDIAN', 'OTHER']) }).optional(),
+    }).strict())) b: { fullName?: string; phone?: string; email?: string | null; nic?: string | null; address?: string | null; relation?: { linkId: string; value: 'MOTHER' | 'FATHER' | 'GUARDIAN' | 'OTHER' } }) {
+    const before = await this.db.guardian.findFirst({
+      where: { id, ...(a.branchIds === null ? {} : { students: { some: { student: branchFilter(a) } } }) },
+      include: { students: { select: { id: true, studentId: true, relation: true, student: { select: { branchId: true } } } } },
+    });
+    if (!before) throw Errors.notFound();
+    const { relation, ...fields } = b;
+    if (relation && !before.students.some((s) => s.id === relation.linkId && (a.branchIds === null || a.branchIds.includes(s.student.branchId)))) throw Errors.notFound();
+    if (before.userId && (fields.phone || fields.email)) {
+      const clash = await this.db.user.findFirst({ where: { id: { not: before.userId }, OR: [...(fields.phone ? [{ phone: fields.phone }] : []), ...(fields.email ? [{ email: fields.email }] : [])] }, select: { id: true } });
+      if (clash) throw Errors.conflict('CONTACT_IN_USE');
+    }
+    const after = await this.db.$transaction(async (tx) => {
+      const g = await tx.guardian.update({ where: { id }, data: fields });
+      if (before.userId) {
+        const u: Prisma.UserUpdateInput = {};
+        if (fields.fullName) u.displayName = fields.fullName;
+        if (fields.phone) u.phone = fields.phone;
+        if (fields.email !== undefined) u.email = fields.email;
+        if (Object.keys(u).length) await tx.user.update({ where: { id: before.userId }, data: u });
+      }
+      if (relation) await tx.studentGuardian.update({ where: { id: relation.linkId }, data: { relation: relation.value } });
+      return g;
+    });
+    const changed = Object.fromEntries(Object.keys(fields).filter((k) => (before as Record<string, unknown>)[k] !== (after as Record<string, unknown>)[k]).map((k) => [k, { from: (before as Record<string, unknown>)[k], to: (after as Record<string, unknown>)[k] }]));
+    await audit(this.db, a, 'guardian.updated', 'Guardian', id, { ...changed, ...(relation ? { relation: relation.value } : {}), accountSynced: !!before.userId });
+    return { data: after };
   }
 
   @Get('guardians') @RequirePermissions('guardians.read')
