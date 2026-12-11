@@ -1,6 +1,6 @@
 // Scanner session list covers the whole Colombo day, and manual marking by student ID works like a scan.
 // Test-owned class, sessions and student only; deterministic at any time of day.
-import { colomboAt, colomboTodayWindow } from './_fixtures.mjs';
+import { colomboAt, colomboTodayWindow, createTeacher } from './_fixtures.mjs';
 import { isolatedApi } from './_guard.mjs';
 const API = await isolatedApi();
 let pass = 0, fail = 0;
@@ -55,6 +55,25 @@ check('roster shows the manual check-in', roster.find((r) => r.id === sid)?.atte
 check('mark absent needs a reason', (await call('POST', `/attendance/sessions/${sessionId}/correct`, admin, { studentId: sid, status: 'ABSENT', reason: '' })).status === 400);
 check('admin marks absent with a reason', (await call('POST', `/attendance/sessions/${sessionId}/correct`, admin, { studentId: sid, status: 'ABSENT', reason: `Left early, marked absent ${tag}` })).status === 204);
 check('scanner without correct permission cannot mark absent', (await call('POST', `/attendance/sessions/${sessionId}/correct`, scanner, { studentId: sid, status: 'ABSENT', reason: 'not allowed here' })).status === 403);
-await call('POST', `/attendance/sessions/${sessionId}/close`, scanner);
+const { id: teacherId, token: teacher } = await createTeacher(call, admin, `SM-${tag}`);
+const substitute = (teacherId) => call('POST', `/sessions/${sessionId}/substitute`, admin, { teacherId });
+const sessionPath = `/attendance/sessions/${sessionId}`;
+check('teacher cannot read the roster before assignment', (await call('GET', `${sessionPath}/roster`, teacher)).status === 403);
+const assignment = await substitute(teacherId);
+check('admin assigns the substitute', assignment.status === 204, assignment.raw);
+const teacherSessions = (await call('GET', '/attendance/sessions/active', teacher)).body.data;
+check('substitute sees the covered session and no sibling session', teacherSessions.some((s) => s.id === sessionId) && !teacherSessions.some((s) => s.id === farSes.body.data.id));
+check('substitute can see enrolled students', (await call('GET', `${sessionPath}/roster`, teacher)).body.data?.some((s) => s.id === sid));
+check('substitute cannot see sibling roster', (await call('GET', `/attendance/sessions/${farSes.body.data.id}/roster`, teacher)).status === 403);
+check('substitute cannot open sibling session', (await call('POST', `/attendance/sessions/${farSes.body.data.id}/open`, teacher)).status === 403);
+check('substitute can open assigned session', (await call('POST', `${sessionPath}/open`, teacher)).status === 204);
+const checkout = { sessionId, studentNo, direction: 'OUT', idempotencyKey: uuid(), deviceTime: new Date(Date.now() + 3 * 60_000) };
+const synced = await call('POST', '/attendance/sync', teacher, { events: [checkout] });
+check('substitute can sync an attendance update', synced.body?.data?.[0]?.result?.status === 'RECORDED', synced.raw);
+check('substitute can submit attendance', (await call('POST', `${sessionPath}/close`, teacher)).status === 204);
+check('admin revokes the substitution', (await substitute(null)).status === 204);
+check('former substitute cannot replay a scan or view its result', (await call('POST', '/attendance/scan', teacher, checkout)).status === 403);
+check('former substitute cannot reopen the session', (await call('POST', `${sessionPath}/open`, teacher)).status === 403);
+check('authorized staff retain roster access', (await call('GET', `${sessionPath}/roster`, scanner)).status === 200);
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

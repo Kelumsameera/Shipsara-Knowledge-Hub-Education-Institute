@@ -126,7 +126,11 @@ try {
     if (attempt >= 59) throw new Error('Isolated API failed to start.');
     await delay(500);
   }
-  for (const suite of suites) await run(root, [path.join(suiteDir, suite)]);
+  const failed = [];
+  for (const suite of suites) {
+    if (await start(root, [path.join(suiteDir, suite)])) failed.push(suite);
+  }
+  if (failed.length) throw new Error(`Failed E2E suites: ${failed.join(', ')}`);
 } catch (error) {
   console.error(error.message);
   console.error('Test diagnostics: ' + scratch);

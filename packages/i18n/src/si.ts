@@ -343,6 +343,9 @@ export const si: DeepString<typeof en> = {
   notifications: {
     ANNOUNCEMENT: "{{title}}: {{body}} – Sipsara Knowledge Hub",
     ANNOUNCEMENT_URGENT: "හදිසි: {{title}}: {{body}} – Sipsara Knowledge Hub",
+    STUDENT_ATTENDANCE_CHECK_IN: '{{className}} පන්තියට ඔබ පැමිණි වේලාව {{time}} ලෙස සටහන් කර ඇත.',
+    STUDENT_ATTENDANCE_CHECK_OUT: '{{className}} පන්තියෙන් ඔබ පිටවූ වේලාව {{time}} ලෙස සටහන් කර ඇත.',
+    STUDENT_ATTENDANCE_ABSENT: '{{date}} දින {{className}} පන්තියට ඔබ නොපැමිණි බව සටහන් කර ඇත.',
     ATTENDANCE_CHECK_IN:
       "ඔබගේ දරුවා {{studentName}} අද {{time}} ට {{className}} පන්තියට පැමිණ ඇත. – Sipsara Knowledge Hub",
     ATTENDANCE_CHECK_OUT:
@@ -407,6 +410,9 @@ export const si: DeepString<typeof en> = {
   notificationTitles: {
     ANNOUNCEMENT: "නිවේදනය",
     ANNOUNCEMENT_URGENT: "හදිසි නිවේදනය",
+    STUDENT_ATTENDANCE_CHECK_IN: 'පැමිණීම සටහන් කළා',
+    STUDENT_ATTENDANCE_CHECK_OUT: 'පිටවීම සටහන් කළා',
+    STUDENT_ATTENDANCE_ABSENT: 'නොපැමිණීම සටහන් කළා',
     ATTENDANCE_CHECK_IN: "පන්තියට පැමිණියා",
     ATTENDANCE_CHECK_OUT: "පන්තියෙන් පිටවුණා",
     ATTENDANCE_ABSENT: "අද නොපැමිණියා",
