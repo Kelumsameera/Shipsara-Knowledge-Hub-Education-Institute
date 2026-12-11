@@ -880,3 +880,4 @@
 /* Keep the gold wave clear of the hero buttons: solid ghost button and room above the wave. */
 .sipsara-hero-actions .btn-ghost { background: #4b14a8; position: relative; z-index: 4; }
 .sipsara-hero-copy { padding-bottom: 72px; }
+.site-foot-app { margin-top: 1rem; display: inline-flex; gap: .5rem; }

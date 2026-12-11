@@ -71,6 +71,7 @@ export const si: DeepString<typeof en> = {
       "ශ්‍රී ලංකාවේ පාසල් සිසුන් සඳහා භෞතික, ඔන්ලයින් සහ පටිගත කළ පන්ති — දෙමාපියන්ට පැමිණීම් දැනුම්දීම් සමඟ.",
     findClass: "පන්තියක් සොයන්න",
     registerNow: "සිසුවෙකු ලියාපදිංචි කරන්න",
+    downloadApp: "Android ඇප් එක බාගන්න",
     courses: "පාඨමාලා",
     featureLive: "සජීවී පන්තියක් සොයන්න",
     featureLearning: "ඩිජිටල් ඉගෙනීම",

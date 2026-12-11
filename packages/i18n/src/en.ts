@@ -65,6 +65,7 @@ export const en = {
       "Physical, online and recorded classes for school students in Sri Lanka — with attendance alerts for parents.",
     findClass: "Find a class",
     registerNow: "Register a student",
+    downloadApp: "Download the Android app",
     courses: "Courses",
     featureLive: "Find a live class",
     featureLearning: "Digital learning",

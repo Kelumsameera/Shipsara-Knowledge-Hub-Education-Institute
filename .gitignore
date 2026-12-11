@@ -36,3 +36,6 @@ private-storage/
 .neon
 
 .vercel
+
+apps/mobile/android/
+apps/web/public/download/*.apk

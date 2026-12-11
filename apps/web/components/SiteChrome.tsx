@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { Clock, Mail, MapPin, Navigation, Phone, Search } from 'lucide-react';
+import { Clock, Download, Mail, MapPin, Navigation, Phone, Search } from 'lucide-react';
 import { FacebookIcon, InstagramIcon, TiktokIcon, WhatsappIcon, YoutubeIcon } from './SocialIcons';
 import { contactFrom, directionsLink, mapEmbed, socials, waLink, type Contact } from '@/lib/contact';
 import { t } from '@skh/i18n';
@@ -120,6 +120,7 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
           <p lang="si" className="site-foot-motto">හීන විතරක් අරන් එන්න</p>
           {(si ? b.taglineSi || b.tagline : b.tagline) && <p>{si ? b.taglineSi || b.tagline : b.tagline}</p>}
           <SocialLinks c={c} />
+          <a className="btn btn-gold site-foot-app" href="/download/sipsara.apk" download><Download size={18} aria-hidden />{t(locale, 'web.downloadApp')}</a>
         </div>
         <nav aria-label={t(locale, 'web.fQuick')} className="site-foot-nav">
           <h2>{t(locale, 'web.fQuick')}</h2>
