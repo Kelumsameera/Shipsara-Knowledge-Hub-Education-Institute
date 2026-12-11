@@ -353,6 +353,10 @@ export const si: DeepString<typeof en> = {
     PAYMENT_RECEIVED:
       "{{studentName}} සඳහා {{amount}} ක ගෙවීම ලැබුණි. රිසිට්පත: {{receiptNo}}.",
     CLASS_CANCELLED: "{{date}} දින {{className}} පන්තිය අවලංගු කර ඇත.",
+    CLASS_PAUSED:
+      "{{className}} පන්ති තාවකාලිකව නවතා ඇත ({{reason}}). නැවත ආරම්භ කරන විට අපි දන්වන්නෙමු. – සිප්සරා",
+    CLASS_RESUMED:
+      "{{className}} පන්ති නැවත ආරම්භ වේ. ඊළඟ පන්තිය: {{date}} දින {{time}}ට. – සිප්සරා",
     CLASS_ADDED:
       "{{date}} දින {{time}}ට අමතර {{className}} පන්තියක් එක් කර ඇත. – සිප්සරා",
     ASSIGNMENT_NEW:
@@ -410,6 +414,8 @@ export const si: DeepString<typeof en> = {
     CLASS_REMINDER: "පන්තිය ඉක්මනින් ආරම්භ වේ",
     CLASS_CANCELLED: "පන්තිය අවලංගුයි",
     CLASS_RESCHEDULED: "පන්තියේ වේලාව වෙනස් විය",
+    CLASS_PAUSED: "පන්ති තාවකාලිකව නවතා ඇත",
+    CLASS_RESUMED: "පන්ති නැවත ආරම්භ වේ",
     CLASS_ADDED: "අමතර පන්තියක් එක් කළා",
     REGISTRATION_APPROVED: "ලියාපදිංචිය අනුමතයි",
     PAYMENT_RECEIVED: "ගෙවීම ලැබුණි",
@@ -1361,6 +1367,7 @@ export const si: DeepString<typeof en> = {
     listView: "ලැයිස්තුව ලෙස",
   },
   tt: {
+    substitute: "ආදේශක ගුරුවරයා",
     hint: "ඔබගේ විෂය පථයේ පන්ති වාරවල දින, සති සහ මාසික දසුන්. අවලංගු කිරීමට හෝ කාලය වෙනස් කිරීමට වාරයක් තෝරන්න; ලියාපදිංචි පවුල්වලට දැනුම් දෙනු ලැබේ.",
     prev: "පෙර",
     next: "ඊළඟ",

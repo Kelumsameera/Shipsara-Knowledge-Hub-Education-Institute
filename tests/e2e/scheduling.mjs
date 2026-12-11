@@ -137,11 +137,17 @@ if (sp.body?.data?.schedule) created.push(sp.body.data.schedule.id);
 const pid = sp.body?.data?.schedule?.id;
 const pSessions = async () => (await call('GET', `/sessions?classId=${P.id}&from=${from}T00:00:00%2B05:30&to=${to}T23:59:00%2B05:30`, admin)).body.data;
 const initial = (await pSessions()).length;
+// The seeded parent's child joins P, so pause/resume must reach that parent.
+const kids = (await call('GET', '/me/children', parent)).body?.data ?? [];
+if (kids[0]) await call('POST', `/students/${kids[0].id}/enrollments`, admin, { classId: P.id });
+const waitFor = async (token, event, since) => { for (let i = 0; i < 60; i++) { const n = (await call('GET', '/notifications?pageSize=50', token)).body?.data ?? []; const hit = n.find((x) => x.event === event && new Date(x.createdAt) >= since); if (hit) return hit; await sleep(500); } return null; };
+const t0 = new Date(Date.now() - 1000);
 check('pausable weekly time added with sessions', sp.status === 201 && initial > 0, sp.raw);
 check('pause needs a reason', (await call('POST', `/schedules/${pid}/pause`, admin, { future: 'remove' })).status === 400);
 check('teacher cannot pause weekly times', (await call('POST', `/schedules/${pid}/pause`, teacher, { future: 'remove', reason: 'Not allowed' })).status === 403);
 const pr = await call('POST', `/schedules/${pid}/pause`, admin, { future: 'remove', reason: `Exam break ${tag}` });
 check('pause with remove clears future sessions', pr.status === 200 && pr.body.data.affected === initial && (await pSessions()).length === 0, pr.raw);
+if (kids[0]) { const n = await waitFor(parent, 'CLASS_PAUSED', t0); check('parent told the classes are paused, with the reason', !!n && JSON.stringify(n).includes(`Exam break ${tag}`), JSON.stringify(n)); }
 check('pausing twice refused', (await call('POST', `/schedules/${pid}/pause`, admin, { future: 'keep', reason: 'Again' })).body?.error?.code === 'ALREADY_PAUSED');
 const gp = (await call('POST', `/classes/${P.id}/sessions/generate`, admin, { from, to })).body.data;
 check('paused weekly time generates nothing', gp?.created === 0 && (await pSessions()).length === 0, JSON.stringify(gp));
@@ -150,6 +156,7 @@ check('status shows the class paused', st?.state === 'PAUSED' && st.pausedSchedu
 check('teacher cannot resume weekly times', (await call('POST', `/schedules/${pid}/resume`, teacher)).status === 403);
 const rs = await call('POST', `/schedules/${pid}/resume`, admin);
 check('resume regenerates upcoming sessions', rs.status === 200 && rs.body.data.created > 0 && (await pSessions()).length === rs.body.data.created, rs.raw);
+if (kids[0]) check('parent told the classes restart', !!(await waitFor(parent, 'CLASS_RESUMED', t0)));
 check('resuming an active weekly time refused', (await call('POST', `/schedules/${pid}/resume`, admin)).body?.error?.code === 'NOT_PAUSED');
 const pc = await call('POST', `/schedules/${pid}/pause`, admin, { future: 'cancel', reason: `Teacher away ${tag}` });
 const afterCancel = await pSessions();
@@ -166,6 +173,15 @@ if (teacherId) {
   check('teacher filter returns only that teacher\'s classes', byTeacher.some((s) => s.class.id === P.id) && !byTeacher.some((s) => s.class.id === B.id) &&
     byTeacher.every((s) => s.substituteTeacherId === teacherId || s.class.teachers.some((t) => t.teacher.id === teacherId)));
 }
+// Substitute teachers see the sessions they cover (class B has no assigned teacher).
+if (teacherId && exOk) {
+  const sub = await call('POST', `/sessions/${ex.body.data.id}/substitute`, admin, { teacherId });
+  const theirs = (await call('GET', `/sessions?from=${today}T00:00:00%2B05:30&to=${today}T23:59:00%2B05:30`, teacher)).body.data ?? [];
+  const row = theirs.find((s) => s.id === ex.body.data.id);
+  check('substitute teacher sees the covered session on the timetable', sub.status === 204 && !!row, sub.raw);
+  check('covered session names the substitute', row?.substituteTeacher?.id === teacherId, JSON.stringify(row?.substituteTeacher));
+}
+check('student timetable range over 62 days refused', (await call('GET', `/students/${sid}/timetable?from=${from}&to=${addDays(today, 70)}`, admin)).body?.error?.code === 'RANGE_TOO_LARGE');
 check('timetable range over 62 days refused', (await call('GET', `/sessions?from=${from}&to=${addDays(today, 70)}`, admin)).body?.error?.code === 'RANGE_TOO_LARGE');
 await cleanup();
 console.log(`\n${pass} passed, ${fail} failed`);

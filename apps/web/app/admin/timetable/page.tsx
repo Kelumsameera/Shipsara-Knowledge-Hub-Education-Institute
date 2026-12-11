@@ -8,6 +8,7 @@ import { PortalShell, useMe, can } from '@/components/Portal';
 import { Dialog, Input, Textarea, useToast } from '@/components/Ui';
 import { useLoad, State } from '@/components/Views';
 import { ExtraSessionForm } from '@/components/Scheduling';
+import { calDay } from '@/lib/format';
 
 const TZ = 'Asia/Colombo';
 const ymd = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
@@ -54,9 +55,11 @@ function SessionDialog({ s, onClose, onDone }: { s: any; onClose: () => void; on
             {can(me, 'attendance.read') && start.getTime() < Date.now() && <Link className="btn btn-ghost" href={`/admin/attendance/history?classId=${s.class.id}`}>{t('sch.viewAttendance')}</Link>}
             {editable && <><button type="button" className="btn btn-ghost" onClick={() => setMode('move')}>{t('tt.reschedule')}</button><button type="button" className="btn btn-danger" onClick={() => setMode('cancel')}>{t('tt.cancelSession')}</button></>}</>
         : <><button type="button" className="btn btn-ghost" onClick={() => { setMode('view'); setErr(null); }}>{t('actions.cancel')}</button><button type="submit" form="tt-f" className={`btn ${mode === 'cancel' ? 'btn-danger' : 'btn-primary'}`} disabled={busy}>{t(mode === 'cancel' ? 'tt.cancelSession' : 'tt.reschedule')}</button></>}>
-      <p style={{ marginTop: 0 }}>{new Intl.DateTimeFormat(l === 'si' ? 'si-LK' : 'en-LK', { timeZone: TZ, dateStyle: 'full' }).format(start)} · {hm(start)}–{hm(end)} <span className={`chip ${TONE[s.status] ?? ''}`}>{t(`tt.st.${s.status}`)}</span></p>
+      <p style={{ marginTop: 0 }}>{calDay(ymd(start), l, 'full')} · {hm(start)}–{hm(end)} <span className={`chip ${TONE[s.status] ?? ''}`}>{t(`tt.st.${s.status}`)}</span></p>
       <p className="muted" style={{ display: 'flex', gap: '.4rem', alignItems: 'center' }}>{s.class.mode === 'ONLINE' ? <><Video size={15} aria-hidden />{t('tt.online')}</> : <><MapPin size={15} aria-hidden />{s.classroom?.name ?? '—'}</>}</p>
-      {s.class.teachers?.length > 0 && <p className="muted">{s.class.teachers.map((x: any) => x.teacher.fullName).join(', ')}</p>}
+      {s.substituteTeacher
+        ? <p className="muted"><span className="chip chip-warn">{t('tt.substitute')}</span> {s.substituteTeacher.fullName}</p>
+        : s.class.teachers?.length > 0 && <p className="muted">{s.class.teachers.map((x: any) => x.teacher.fullName).join(', ')}</p>}
       {canAttend && <p><span className={`chip ${s.attendanceOpen ? 'chip-ok' : ''}`}>{t(s.attendanceOpen ? 'tt.attOpen' : 'tt.attClosedState')}</span></p>}
       {mode === 'view' && err && <div className="alert alert-bad" role="alert">{err}</div>}
       {s.kind && s.kind !== 'REGULAR' && <p><span className="chip chip-warn">{t(`sch.kinds.${s.kind}`)}</span></p>}
@@ -99,14 +102,13 @@ function Week() {
   const qs = Object.entries(f).filter(([, v]) => v).map(([key, v]) => `&${key}=${v}`).join('');
   const { data, loading, error } = useLoad<any[]>(`/sessions?from=${encodeURIComponent(`${from}T00:00:00+05:30`)}&to=${encodeURIComponent(`${to}T00:00:00+05:30`)}${qs}&k=${k}`, [from, to, qs, k]);
   const byDay = useMemo(() => { const m = new Map<string, any[]>(); for (const s of data ?? []) { const d = ymd(new Date(s.startsAt)); m.set(d, [...(m.get(d) ?? []), s]); } return m; }, [data]);
-  const loc = l === 'si' ? 'si-LK' : 'en-LK';
-  const dayLabel = (d: string) => new Intl.DateTimeFormat(loc, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${d}T12:00:00Z`));
-  const title = view === 'day' ? new Intl.DateTimeFormat(loc, { timeZone: 'UTC', dateStyle: 'full' }).format(new Date(`${anchor}T12:00:00Z`))
-    : view === 'month' ? new Intl.DateTimeFormat(loc, { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${monthStart(anchor)}T12:00:00Z`))
+  const dayLabel = (d: string) => calDay(d, l);
+  const title = view === 'day' ? calDay(anchor, l, 'full')
+    : view === 'month' ? calDay(monthStart(anchor), l, 'month')
     : `${dayLabel(days[0])} – ${dayLabel(days[days.length - 1])}`;
   const isCurrent = view === 'day' ? anchor === today : view === 'month' ? monthStart(anchor) === monthStart(today) : monday(anchor) === monday(today);
   const name = (c: any) => l === 'si' ? c.nameSi || c.nameEn : c.nameEn;
-  const meta = (s: any) => <>{s.class.mode === 'ONLINE' ? t('tt.online') : s.classroom?.name ?? ''}{s.kind && s.kind !== 'REGULAR' && <> · {t(`sch.kinds.${s.kind}`)}</>}{s.status !== 'SCHEDULED' && <> · {t(`tt.st.${s.status}`)}</>}{s.attendanceOpen && <> · {t('tt.attOpen')}</>}</>;
+  const meta = (s: any) => <>{s.class.mode === 'ONLINE' ? t('tt.online') : s.classroom?.name ?? ''}{s.kind && s.kind !== 'REGULAR' && <> · {t(`sch.kinds.${s.kind}`)}</>}{s.substituteTeacher && <> · {t('tt.substitute')}: {s.substituteTeacher.fullName}</>}{s.status !== 'SCHEDULED' && <> · {t(`tt.st.${s.status}`)}</>}{s.attendanceOpen && <> · {t('tt.attOpen')}</>}</>;
   const card = (s: any, withDay = false) => (
     <button key={s.id} type="button" className="tt-s" data-status={s.status} onClick={() => setOpen(s)} style={withDay ? { width: '100%', textAlign: 'start' } : undefined}>
       <span className="tt-time">{withDay && `${dayLabel(ymd(new Date(s.startsAt)))} · `}{hm(new Date(s.startsAt))}–{hm(new Date(s.endsAt))}</span>

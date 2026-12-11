@@ -352,6 +352,10 @@ export const en = {
     PAYMENT_RECEIVED:
       "Payment of {{amount}} received for {{studentName}}. Receipt: {{receiptNo}}.",
     CLASS_CANCELLED: "{{className}} class on {{date}} has been cancelled.",
+    CLASS_PAUSED:
+      "{{className}} classes are paused for now ({{reason}}). We will let you know when they restart. – Sipsara Knowledge Hub",
+    CLASS_RESUMED:
+      "{{className}} classes restart. Next class: {{date}} at {{time}}. – Sipsara Knowledge Hub",
     CLASS_ADDED:
       "An extra {{className}} class has been added on {{date}} at {{time}}. – Sipsara Knowledge Hub",
     ASSIGNMENT_NEW:
@@ -409,6 +413,8 @@ export const en = {
     CLASS_REMINDER: "Class starting soon",
     CLASS_CANCELLED: "Class cancelled",
     CLASS_RESCHEDULED: "Class rescheduled",
+    CLASS_PAUSED: "Classes paused",
+    CLASS_RESUMED: "Classes restarting",
     CLASS_ADDED: "Extra class added",
     REGISTRATION_APPROVED: "Registration approved",
     PAYMENT_RECEIVED: "Payment received",
@@ -1383,6 +1389,7 @@ export const en = {
     listView: "List view",
   },
   tt: {
+    substitute: "Substitute teacher",
     hint: "Day, week and month views of class sessions in your scope. Select a session to cancel or move it; enrolled families are notified.",
     prev: "Previous",
     next: "Next",

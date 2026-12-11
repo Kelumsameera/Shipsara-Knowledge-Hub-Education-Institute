@@ -9,7 +9,7 @@ import { useConfirm, useToast } from '@/components/Ui';
 import { NewClassDialog, ScheduleDrawer, scheduleError, today } from '@/components/Scheduling';
 import { day, money, modeKey, time12 } from '@/lib/format';
 
-const TONE: Record<string, string> = { OK: 'chip-ok', NO_SCHEDULE: 'chip-warn', NO_SESSIONS: 'chip-warn', SCHEDULE_ENDED: '', INACTIVE: '' };
+const TONE: Record<string, string> = { OK: 'chip-ok', NO_SCHEDULE: 'chip-warn', NO_SESSIONS: 'chip-warn', PAUSED: 'chip-warn', SCHEDULE_ENDED: '', INACTIVE: '' };
 
 function Classes() {
   const t = useT(); const l = useLocale(); const me = useMe(); const toast = useToast(); const { ask, node } = useConfirm();
