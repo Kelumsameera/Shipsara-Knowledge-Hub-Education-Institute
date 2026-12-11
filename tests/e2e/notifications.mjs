@@ -66,6 +66,10 @@ check('parent sees own child', (await call('GET', `/students/${sid}`, parent)).s
 
 const enr = await call('POST', `/students/${sid}/enrollments`, admin, { classId: session.class.id });
 check('enrolled', enr.status === 201 && enr.body.data.status === 'ACTIVE', JSON.stringify(enr.body));
+check('parent enrollment notification has arrived before testing unread counts', await waitFor(async () => {
+  const inbox = await call('GET', '/notifications', parent);
+  return inbox.body?.data?.some((n) => n.event === 'ENROLLMENT_CONFIRMED');
+}));
 await call('POST', `/attendance/sessions/${session.id}/open`, scanner);
 const studentNo = appr.body.data.studentNo;
 // Offline check-in recorded 30 minutes ago on the scanner device, synced now.

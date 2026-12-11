@@ -46,12 +46,27 @@ function Scanner() {
   const [facing, setFacing] = useState<'environment' | 'user'>('environment');
   const fileRef = useRef<HTMLInputElement>(null);
   const setResult = useCallback((r: Scan | null) => { setResultRaw((old) => { if (old?.photo) URL.revokeObjectURL(old.photo); return r; }); if (r) beep(r.kind); }, []);
-  const [queued, setQueued] = useState(0); const [camera, setCamera] = useState(false); const [roster, setRoster] = useState<any[]>([]);
+  const [queued, setQueued] = useState(0); const [camera, setCamera] = useState(false);
+  const [rosterRevision, setRosterRevision] = useState(0);
+  const [rosterResult, setRosterResult] = useState<{ key: string; rows: any[]; error: unknown } | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null); const busy = useRef(false); const lastCode = useRef({ code: '', at: 0 });
   const session = sessions?.find((s) => s.id === sid);
 
-  const loadRoster = useCallback(() => { if (sid) api(`/attendance/sessions/${sid}/roster`).then((r) => setRoster(r.data)).catch(() => {}); }, [sid]);
-  useEffect(loadRoster, [loadRoster]);
+  const rosterSessionId = session?.id;
+  const rosterKey = `${rosterSessionId ?? ''}:${rosterRevision}`;
+  const currentRoster = rosterResult?.key === rosterKey ? rosterResult : null;
+  const roster = currentRoster?.rows ?? [];
+  const loadRoster = useCallback(() => setRosterRevision((revision) => revision + 1), []);
+  useEffect(() => {
+    if (!rosterSessionId) return;
+    let current = true;
+    api<any[]>(`/attendance/sessions/${rosterSessionId}/roster`).then(({ data }) => {
+      if (current) setRosterResult({ key: rosterKey, rows: data, error: null });
+    }).catch((error: unknown) => {
+      if (current) setRosterResult({ key: rosterKey, rows: [], error });
+    });
+    return () => { current = false; };
+  }, [rosterKey, rosterSessionId]);
   useEffect(() => { readQueue().then((q) => setQueued(q.length)); }, []);
 
   const sync = useCallback(async () => {
@@ -156,7 +171,7 @@ function Scanner() {
         {queued > 0 && <div className="alert alert-warn" role="status">{t('web.offlineQueued', { n: queued })}</div>}
         <div className="panel">
           <label htmlFor="sess">{t('web.chooseSession')}</label>
-          <select id="sess" value={sid} onChange={(e) => setSid(e.target.value)}>
+          <select id="sess" value={sid} onChange={(e) => { setSid(e.target.value); setResult(null); loadRoster(); }}>
             <option value="">—</option>
             {sessions?.map((s) => <option key={s.id} value={s.id}>{fmtTime(s.startsAt, l)} · {pick(s.class, 'name', l)}{s.classroom ? ` · ${s.classroom.name}` : ''}{s.attendanceOpen ? ' ✓' : ''}</option>)}
           </select>
@@ -189,12 +204,13 @@ function Scanner() {
             {result && <ScanCard r={result} />}
           </div>
         )}
-        {sid && (
+        {session && (
           <div className="panel">
             <h2 style={{ fontSize: 'var(--fs-4)' }}>{t('web.roster')} ({roster.filter((r) => r.attendance).length}/{roster.length})</h2>
             {session?.attendanceOpen
               ? <p className="muted" style={{ marginTop: 0 }}><b>{t('web.manualMark')}:</b> {t('web.manualMarkHint')}</p>
               : <p className="muted" style={{ marginTop: 0 }}>{t('web.openToMark')}</p>}
+            <State loading={!currentRoster} error={currentRoster?.error}>{null}</State>
             <ul className="list">{roster.map((r) => (
               <li key={r.id} className="row" style={{ justifyContent: 'space-between', gap: '.5rem' }}>
                 <span>{r.preferredName ?? (l === 'si' ? r.fullNameSi || r.fullNameEn : r.fullNameEn)} <span className="muted">{r.studentNo}</span></span>
