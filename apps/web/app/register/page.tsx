@@ -1,6 +1,7 @@
 "use client";
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
+import { HelpButton } from "@/components/Help";
 import { useSearchParams } from "next/navigation";
 import { normalizeLkPhone } from "@skh/validation";
 import { useLocale, useT } from "@/lib/i18n";
@@ -179,6 +180,7 @@ function Register() {
 
   return (
     <AuthShell title={t("web.regTitle")} subtitle={t("auth.regSubtitle")} wide>
+      <p className="page-title-help muted" style={{ marginTop: 0 }}><HelpButton ctx="admissions.register" /> <Link href="/help/student-registration">{t("hc.openHelp")}</Link></p>
       {done ? (
         <div role="status">
           <div className="alert alert-ok">✓ {t("web.regDone")}</div>

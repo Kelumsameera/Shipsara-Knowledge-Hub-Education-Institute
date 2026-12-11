@@ -47,4 +47,4 @@ function Admissions() {
     </div>
   );
 }
-export default function Page() { const t = useT(); return <PortalShell title={t('web.admissions')}><Admissions /></PortalShell>; }
+export default function Page() { const t = useT(); return <PortalShell title={t('web.admissions')} help="admissions.review"><Admissions /></PortalShell>; }

@@ -248,4 +248,4 @@ function ScanCard({ r }: { r: Scan }) {
   );
 }
 
-export default function Page() { const t = useT(); return <PortalShell title={t('web.scanTitle')}><Scanner /></PortalShell>; }
+export default function Page() { const t = useT(); return <PortalShell title={t('web.scanTitle')} help="attendance.scan"><Scanner /></PortalShell>; }

@@ -1,0 +1,10 @@
+[
+  { "slug": "getting-started", "order": 10, "icon": "compass", "titleEn": "Getting started", "titleSi": "ආරම්භ කිරීම", "descEn": "Signing in, language, appearance and finding help.", "descSi": "පුරනය වීම, භාෂාව, පෙනුම සහ උදව් සොයා ගැනීම." },
+  { "slug": "portals", "order": 20, "icon": "layout", "titleEn": "Student, parent and teacher portals", "titleSi": "සිසු, දෙමාපිය සහ ගුරු ද්වාර", "descEn": "What each portal shows and how to use it.", "descSi": "එක් එක් ද්වාරයේ ඇති දේ සහ එය භාවිත කරන ආකාරය." },
+  { "slug": "students-and-admissions", "order": 30, "icon": "users", "titleEn": "Students and admissions", "titleSi": "සිසුන් සහ ඇතුළත් කිරීම්", "descEn": "Registration, approval, student records and ID cards.", "descSi": "ලියාපදිංචිය, අනුමැතිය, සිසු වාර්තා සහ හැඳුනුම්පත්." },
+  { "slug": "classes-and-timetable", "order": 40, "icon": "calendar", "titleEn": "Classes and timetable", "titleSi": "පන්ති සහ කාලසටහන", "descEn": "Creating classes, weekly times, pausing and substitutes.", "descSi": "පන්ති සෑදීම, සතිපතා වේලාවන්, නතර කිරීම සහ ආදේශක ගුරුවරුන්." },
+  { "slug": "attendance", "order": 50, "icon": "scan", "titleEn": "Attendance", "titleSi": "පැමිණීම", "descEn": "QR scanning, manual marks and corrections.", "descSi": "QR ස්කෑන් කිරීම, අතින් සලකුණු කිරීම සහ නිවැරදි කිරීම්." },
+  { "slug": "finance", "order": 60, "icon": "wallet", "titleEn": "Fees and payments", "titleSi": "ගාස්තු සහ ගෙවීම්", "descEn": "Invoices, payments, receipts and refunds.", "descSi": "ඉන්වොයිස්, ගෙවීම්, රිසිට්පත් සහ මුදල් ආපසු ගෙවීම්." },
+  { "slug": "learning", "order": 70, "icon": "book", "titleEn": "Exams, assignments and online learning", "titleSi": "විභාග, පැවරුම් සහ මාර්ගගත ඉගෙනුම", "descEn": "Assignments, exam results and online classes.", "descSi": "පැවරුම්, විභාග ප්‍රතිඵල සහ මාර්ගගත පන්ති." },
+  { "slug": "administration", "order": 80, "icon": "settings", "titleEn": "Administration and settings", "titleSi": "පරිපාලනය සහ සැකසුම්", "descEn": "Users, roles, notifications, integrations, backups and documentation.", "descSi": "පරිශීලකයන්, භූමිකා, දැනුම්දීම්, ඒකාබද්ධ කිරීම්, උපස්ථ සහ ලේඛන." }
+]

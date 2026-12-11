@@ -66,4 +66,4 @@ function Classes() {
     {node}
   </>);
 }
-export default function Page() { const t = useT(); return <PortalShell title={t('web.classesAdmin')}><Classes /></PortalShell>; }
+export default function Page() { const t = useT(); return <PortalShell title={t('web.classesAdmin')} help="classes.create"><Classes /></PortalShell>; }

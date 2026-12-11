@@ -56,4 +56,4 @@ function Assignments() {
     {open && <NewAssignment onClose={() => setOpen(false)} />}
   </>);
 }
-export default function Page() { const t = useT(); return <PortalShell title={t('nav.assignments')}><Assignments /></PortalShell>; }
+export default function Page() { const t = useT(); return <PortalShell title={t('nav.assignments')} help="assignments.manage"><Assignments /></PortalShell>; }

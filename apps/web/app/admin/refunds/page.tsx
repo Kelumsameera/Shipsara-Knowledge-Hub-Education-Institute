@@ -28,4 +28,4 @@ function Refunds() {
     {node}
   </>);
 }
-export default function Page() { const t = useT(); return <PortalShell title={t('ui.n.refunds')} subtitle={t('fin.refundHint')}><Refunds /></PortalShell>; }
+export default function Page() { const t = useT(); return <PortalShell title={t('ui.n.refunds')} help="finance.refunds" subtitle={t('fin.refundHint')}><Refunds /></PortalShell>; }

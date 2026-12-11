@@ -49,6 +49,8 @@ jobs:
         run: |
           pnpm --filter @skh/database generate
           for p in config validation types i18n database; do pnpm --filter "@skh/$p" exec tsc -p tsconfig.json; done
+      - name: Documentation checks
+        run: pnpm docs:check
       - name: Typecheck
         run: |
           pnpm --filter @skh/api typecheck

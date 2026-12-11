@@ -19,4 +19,4 @@ function Invoices() {
       { key: 'status', header: t('fin.status'), cell: (r) => <span className={`chip ${TONE[r.status] ?? ''}`}>{t(`fin.statuses.${r.status}`)}</span>, csv: (r) => r.status },
     ]} />;
 }
-export default function Page() { const t = useT(); return <PortalShell title={t('fin.invoices')}><Invoices /></PortalShell>; }
+export default function Page() { const t = useT(); return <PortalShell title={t('fin.invoices')} help="finance.invoices"><Invoices /></PortalShell>; }

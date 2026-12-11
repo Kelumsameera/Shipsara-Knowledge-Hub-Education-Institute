@@ -169,13 +169,15 @@ export function SettingsShell({
   title,
   subtitle,
   children,
+  help,
 }: {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
+  help?: string;
 }) {
   return (
-    <PortalShell title={title} subtitle={subtitle}>
+    <PortalShell title={title} subtitle={subtitle} help={help}>
       <Body>{children}</Body>
     </PortalShell>
   );

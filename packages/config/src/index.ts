@@ -25,6 +25,7 @@ export const PERMISSIONS = [
   'reports.read', 'reports.export',
   'cms.manage', 'settings.manage', 'integrations.manage', 'backups.manage', 'audit.read',
   'support.handle',
+  'docs.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -89,7 +90,7 @@ export const ROLE_PERMISSIONS: Record<SystemRole, Permission[]> = {
   ATTENDANCE_OFFICER: ['students.read', 'classes.read', 'attendance.read', 'attendance.scan'],
   STUDENT: [],
   PARENT: [],
-  CONTENT_MANAGER: ['courses.read', 'courses.manage', 'resources.manage', 'cms.manage', 'announcements.manage'],
+  CONTENT_MANAGER: ['courses.read', 'courses.manage', 'resources.manage', 'cms.manage', 'announcements.manage', 'docs.manage'],
   EXAMINATION_OFFICER: ['exams.read', 'exams.manage', 'exams.mark', 'results.publish', 'students.read', 'reports.read'],
   SUPPORT_OFFICER: ['support.handle', 'students.read', 'guardians.read'],
 };
@@ -116,3 +117,5 @@ export function formatSequence(format: string, year: number, seq: number): strin
 export * from './timetable';
 export * from './cardFields';
 export * from './contact';
+export * from './markdown';
+export * from './help';

@@ -70,4 +70,4 @@ function Exams() {
     {open && <NewExam onClose={() => setOpen(false)} />}
   </>);
 }
-export default function Page() { const t = useT(); return <PortalShell title={t('nav.exams')}><Exams /></PortalShell>; }
+export default function Page() { const t = useT(); return <PortalShell title={t('nav.exams')} help="exams.results"><Exams /></PortalShell>; }

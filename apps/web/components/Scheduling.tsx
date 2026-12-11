@@ -12,6 +12,7 @@ import { day, time12 } from '@/lib/format';
 import { Dialog, Input, Select, Textarea, useToast } from '@/components/Ui';
 import { useLoad, State } from '@/components/Views';
 import { useMe, can } from '@/components/Portal';
+import { HelpButton } from '@/components/Help';
 
 const TZ = 'Asia/Colombo';
 export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
@@ -183,7 +184,7 @@ function EndSlotForm({ slot, pause = false, onDone, onCancel }: { slot: any; pau
     catch (ex) { setErr(scheduleError(ex, t)); setBusy(false); }
   }
   return <form className="panel sch-form" onSubmit={submit}>
-    <h3>{t(pause ? 'sch.pauseTitle' : 'sch.endSlot')}</h3>
+    <h3 className="page-title-help">{t(pause ? 'sch.pauseTitle' : 'sch.endSlot')}{pause && <HelpButton ctx="timetable.pause" />}</h3>
     {pause && <p className="muted" style={{ marginTop: 0 }}>{t('sch.pauseHint')}</p>}
     {err && <div className="alert alert-bad" role="alert">{err}</div>}
     <fieldset className="sch-fieldset"><legend>{t(pause ? 'sch.futurePause' : 'sch.futureEnd')}</legend>

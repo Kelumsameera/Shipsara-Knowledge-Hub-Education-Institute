@@ -1723,3 +1723,97 @@ model UserPreference {
   updatedAt        DateTime @updatedAt
   user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
+
+// ── Help Center ─────────────────────────────────────────
+// Articles are bilingual Markdown, rendered by the sanitising renderer in @skh/config (no raw HTML).
+// Visibility is enforced only on the server: drafts and archived articles are never returned by public endpoints.
+enum HelpStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum HelpVisibility {
+  PUBLIC     // anyone, no login
+  SIGNED_IN  // any signed-in user
+  RESTRICTED // signed-in users whose active role is listed, or who hold one of the listed permissions
+}
+
+enum HelpKind {
+  ARTICLE
+  FAQ
+  RELEASE_NOTE
+}
+
+model HelpCategory {
+  id        String        @id @default(uuid())
+  slug      String        @unique
+  titleEn   String
+  titleSi   String
+  descEn    String?
+  descSi    String?
+  icon      String?
+  sortOrder Int           @default(0)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  articles  HelpArticle[]
+}
+
+model HelpArticle {
+  id          String         @id @default(uuid())
+  slug        String         @unique
+  categoryId  String?
+  category    HelpCategory?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  kind        HelpKind       @default(ARTICLE)
+  status      HelpStatus     @default(DRAFT)
+  visibility  HelpVisibility @default(RESTRICTED)
+  roles       String[]       // role keys for RESTRICTED
+  permissions String[]       // any-of permissions for RESTRICTED
+  titleEn     String
+  titleSi     String
+  summaryEn   String?
+  summarySi   String?
+  bodyEn      String
+  bodySi      String
+  tags        String[]
+  keywords    String[]
+  contextKeys String[]       // contextual help anchors, e.g. "attendance.scan"
+  related     String[]       // related article slugs
+  sortOrder   Int            @default(0)
+  version     Int            @default(1)
+  publishedAt DateTime?
+  createdById String?
+  updatedById String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  revisions   HelpArticleRevision[]
+
+  @@index([status, visibility])
+  @@index([categoryId, sortOrder])
+}
+
+model HelpArticleRevision {
+  id        String      @id @default(uuid())
+  articleId String
+  article   HelpArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  version   Int
+  snapshot  Json        // full editable fields at that version
+  note      String?
+  authorId  String?
+  createdAt DateTime    @default(now())
+
+  @@unique([articleId, version])
+}
+
+/// Per-user onboarding tour state. Purely UI state: the tour never changes any other record.
+model OnboardingState {
+  id        String   @id @default(uuid())
+  userId    String
+  role      String
+  status    String   // ACTIVE | COMPLETED | SKIPPED | DISMISSED
+  step      Int      @default(0)
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([userId, role])
+}
