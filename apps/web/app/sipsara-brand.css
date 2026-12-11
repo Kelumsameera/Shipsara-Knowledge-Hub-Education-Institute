@@ -877,3 +877,6 @@
 .teacher-photo { object-fit: cover; padding: 0; width: 96px; height: 96px; }
 .teacher-subjects { margin: 0; font-weight: 600; color: #512DA8; }
 [data-theme='dark'] .teacher-subjects { color: #C9B6FF; }
+/* Keep the gold wave clear of the hero buttons: solid ghost button and room above the wave. */
+.sipsara-hero-actions .btn-ghost { background: #4b14a8; position: relative; z-index: 4; }
+.sipsara-hero-copy { padding-bottom: 72px; }
