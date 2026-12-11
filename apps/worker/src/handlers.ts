@@ -30,6 +30,29 @@ async function className(tx: Tx, sessionOrClass: { sessionId?: string; classId?:
   const c = await tx.class.findUniqueOrThrow({ where: { id: sessionOrClass.classId! } });
   return { en: c.nameEn, si: c.nameSi ?? c.nameEn, session: null };
 }
+
+/**
+ * Everyone told about a timetable change for a class: verified parents (SMS + push) and the
+ * enrolled students' own accounts (in-app + push only, no extra SMS cost). One entry per account.
+ */
+async function classFamilies(tx: Tx, classId: string) {
+  const enrolled = await tx.enrollment.findMany({ where: { classId, status: 'ACTIVE' }, select: { studentId: true, student: { select: { user: { select: { id: true, locale: true } } } } } });
+  const out = new Map<string, { userId: string; locale: Locale; sms: string | null }>();
+  for (const e of enrolled) {
+    for (const g of await guardiansOf(tx, e.studentId)) out.set(g.guardian.user!.id, { userId: g.guardian.user!.id, locale: g.guardian.user!.locale as Locale, sms: g.guardian.phone });
+    const u = e.student.user;
+    if (u && !out.has(u.id)) out.set(u.id, { userId: u.id, locale: u.locale as Locale, sms: null });
+  }
+  return [...out.values()];
+}
+async function tellFamilies(tx: Tx, classId: string, event: string, key: string, vars: (l: Locale) => Record<string, string>) {
+  for (const r of await classFamilies(tx, classId)) {
+    await notify(tx, {
+      userId: r.userId, event, dedupeKey: `${key}:${r.userId}`, vars: vars(r.locale),
+      channels: [...(r.sms ? [{ channel: 'SMS' as const, target: r.sms }] : []), ...(await pushTargets(tx, r.userId))],
+    });
+  }
+}
 const studentName = (s: { preferredName: string | null; fullNameEn: string; fullNameSi: string | null }, l: Locale) =>
   s.preferredName ?? (l === 'si' ? s.fullNameSi ?? s.fullNameEn : s.fullNameEn);
 
@@ -249,17 +272,7 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
 
   'class.cancelled': async (tx, p) => {
     const cls = await className(tx, { sessionId: p.sessionId });
-    const enrolled = await tx.enrollment.findMany({ where: { classId: cls.session!.classId, status: 'ACTIVE' } });
-    for (const e of enrolled) {
-      for (const g of await guardiansOf(tx, e.studentId)) {
-        const u = g.guardian.user!, l = u.locale as Locale;
-        await notify(tx, {
-          userId: u.id, event: 'CLASS_CANCELLED', dedupeKey: `cancel:${p.sessionId}:${u.id}`,
-          vars: { className: l === 'si' ? cls.si : cls.en, date: dateFor(cls.session!.startsAt, l) },
-          channels: [{ channel: 'SMS', target: g.guardian.phone }, ...(await pushTargets(tx, u.id))],
-        });
-      }
-    }
+    await tellFamilies(tx, cls.session!.classId, 'CLASS_CANCELLED', `cancel:${p.sessionId}`, (l) => ({ className: l === 'si' ? cls.si : cls.en, date: dateFor(cls.session!.startsAt, l) }));
   },
 
   /** A one-off session (extra, revision, makeup, exam…) was added to the timetable. */
@@ -267,33 +280,31 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
     const cls = await className(tx, { sessionId: p.sessionId });
     const s = cls.session!;
     if (s.status === 'CANCELLED' || s.startsAt.getTime() < Date.now()) return;
-    const enrolled = await tx.enrollment.findMany({ where: { classId: s.classId, status: 'ACTIVE' } });
-    for (const e of enrolled) {
-      for (const g of await guardiansOf(tx, e.studentId)) {
-        const u = g.guardian.user!, l = u.locale as Locale;
-        await notify(tx, {
-          userId: u.id, event: 'CLASS_ADDED', dedupeKey: `added:${p.sessionId}:${u.id}`,
-          vars: { className: l === 'si' ? cls.si : cls.en, date: dateFor(s.startsAt, l), time: timeFor(s.startsAt.toISOString(), l) },
-          channels: [{ channel: 'SMS', target: g.guardian.phone }, ...(await pushTargets(tx, u.id))],
-        });
-      }
-    }
+    await tellFamilies(tx, s.classId, 'CLASS_ADDED', `added:${p.sessionId}`, (l) => ({ className: l === 'si' ? cls.si : cls.en, date: dateFor(s.startsAt, l), time: timeFor(s.startsAt.toISOString(), l) }));
   },
 
   'class.rescheduled': async (tx, p) => {
     const cls = await className(tx, { sessionId: p.sessionId });
     const target = await tx.classSession.findUniqueOrThrow({ where: { id: p.newSessionId } });
-    const enrolled = await tx.enrollment.findMany({ where: { classId: cls.session!.classId, status: 'ACTIVE' } });
-    for (const e of enrolled) {
-      for (const g of await guardiansOf(tx, e.studentId)) {
-        const u = g.guardian.user!, l = u.locale as Locale;
-        await notify(tx, {
-          userId: u.id, event: 'CLASS_RESCHEDULED', dedupeKey: `resched:${p.sessionId}:${u.id}`,
-          vars: { className: l === 'si' ? cls.si : cls.en, date: dateFor(cls.session!.startsAt, l), newDate: dateFor(target.startsAt, l), time: timeFor(target.startsAt.toISOString(), l) },
-          channels: [{ channel: 'SMS', target: g.guardian.phone }, ...(await pushTargets(tx, u.id))],
-        });
-      }
-    }
+    await tellFamilies(tx, cls.session!.classId, 'CLASS_RESCHEDULED', `resched:${p.sessionId}`, (l) => ({ className: l === 'si' ? cls.si : cls.en, date: dateFor(cls.session!.startsAt, l), newDate: dateFor(target.startsAt, l), time: timeFor(target.startsAt.toISOString(), l) }));
+  },
+
+  /** A weekly time was paused and its announced future sessions removed. */
+  'schedule.paused': async (tx, p) => {
+    const sch = await tx.schedule.findUnique({ where: { id: p.scheduleId } });
+    if (!sch?.pausedAt) return; // resumed again before delivery: nothing to announce
+    const cls = await className(tx, { classId: sch.classId });
+    await tellFamilies(tx, sch.classId, 'CLASS_PAUSED', `paused:${p.scheduleId}:${sch.pausedAt.getTime()}`, (l) => ({ className: l === 'si' ? cls.si : cls.en, reason: String(p.reason ?? '') }));
+  },
+
+  /** A paused weekly time is back; tells families the next session. */
+  'schedule.resumed': async (tx, p) => {
+    const sch = await tx.schedule.findUnique({ where: { id: p.scheduleId } });
+    if (!sch || sch.pausedAt) return; // paused again before delivery
+    const next = await tx.classSession.findFirst({ where: { scheduleId: sch.id, status: { in: ['SCHEDULED', 'READY'] }, startsAt: { gt: new Date() } }, orderBy: { startsAt: 'asc' } });
+    if (!next) return;
+    const cls = await className(tx, { classId: sch.classId });
+    await tellFamilies(tx, sch.classId, 'CLASS_RESUMED', `resumed:${next.id}`, (l) => ({ className: l === 'si' ? cls.si : cls.en, date: dateFor(next.startsAt, l), time: timeFor(next.startsAt.toISOString(), l) }));
   },
 
   /** Staff re-sent an invitation (older links already revoked by the API). */

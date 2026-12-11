@@ -39,6 +39,9 @@ export function SessionList({ sessions, showAttendance }: { sessions: any[]; sho
           <div>
             <strong>{pick(s.class, 'name', l)}</strong>
             <div className="muted">{fmtDate(s.startsAt, l)} · {fmtTime(s.startsAt, l)}–{fmtTime(s.endsAt, l)}{s.classroom?.name ? ` · ${s.classroom.name}` : ''} · {t(modeKey(s.class.mode))}</div>
+            {s.substituteTeacher && <div className="muted">{t('tt.substitute')}: {s.substituteTeacher.fullName}</div>}
+            {s.note && <div className="muted">{s.note}</div>}
+            {['CANCELLED', 'RESCHEDULED'].includes(s.status) && s.cancelReason && <div className="muted">{t('tt.reason')}: {s.cancelReason}</div>}
           </div>
           <div className="row">
             {s.status === 'CANCELLED' && <span className="chip chip-bad">✗ {t('notificationTitles.CLASS_CANCELLED')}</span>}
@@ -55,8 +58,10 @@ export function SessionList({ sessions, showAttendance }: { sessions: any[]; sho
 
 export function Timetable({ studentId }: { studentId: string }) {
   const t = useT();
-  const from = new Date(Date.now() - 86_400_000).toISOString(), to = new Date(Date.now() + 21 * 86_400_000).toISOString();
-  const { data, loading, error } = useLoad<any[]>(`/students/${studentId}/timetable?from=${from.slice(0, 10)}&to=${to.slice(0, 10)}`, [studentId]);
+  // Dates are Colombo calendar days (a UTC date is a day behind between 00:00 and 05:30 in Sri Lanka).
+  const day = (offset: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(new Date(Date.now() + offset * 86_400_000));
+  const q = `from=${encodeURIComponent(`${day(-1)}T00:00:00+05:30`)}&to=${encodeURIComponent(`${day(21)}T23:59:59+05:30`)}`;
+  const { data, loading, error } = useLoad<any[]>(`/students/${studentId}/timetable?${q}`, [studentId]);
   return <div className="panel"><State loading={loading} error={error} empty={!data?.length} emptyText={t('web.nextNone')}><SessionList sessions={data ?? []} /></State></div>;
 }
 

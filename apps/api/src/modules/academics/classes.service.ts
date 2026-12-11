@@ -251,6 +251,8 @@ export class ClassesService {
     await this.db.$transaction(async (tx) => {
       await tx.schedule.update({ where: { id: scheduleId }, data: { pausedAt: new Date(), pauseReason: reason.trim() } });
       affected = await this.applyFuture(tx, scheduleId, future, reason);
+      // 'cancel' already notifies per session; 'remove' takes announced sessions away, so families are told once.
+      if (future === 'remove' && affected > 0) await emit(tx, 'schedule.paused', { scheduleId, reason: reason.trim() }, `schedule.paused:${scheduleId}:${Date.now()}`);
       await audit(tx, auth, 'schedule.paused', 'Schedule', scheduleId, { future, affected, reason }, cls.branchId);
     });
     return { future, affected };
@@ -265,7 +267,10 @@ export class ClassesService {
     await this.db.schedule.update({ where: { id: scheduleId }, data: { pausedAt: null, pauseReason: null } });
     const [from, to] = SessionHorizon.next(21);
     const res = await this.generateSessions(s.classId, from, to, scheduleId);
-    await audit(this.db, auth, 'schedule.resumed', 'Schedule', scheduleId, { created: res.created }, cls.branchId);
+    await this.db.$transaction(async (tx) => {
+      if (res.created > 0) await emit(tx, 'schedule.resumed', { scheduleId }, `schedule.resumed:${scheduleId}:${Date.now()}`);
+      await audit(tx, auth, 'schedule.resumed', 'Schedule', scheduleId, { created: res.created }, cls.branchId);
+    });
     return { created: res.created };
   }
 
@@ -337,14 +342,15 @@ export class ClassesService {
     if ((q.to.getTime() - q.from.getTime()) / 86_400_000 > 62) throw Errors.badRequest('RANGE_TOO_LARGE');
     // A requested branch can only narrow the caller's scope, never widen it.
     const branchIds = q.branchId ? (auth.branchIds === null || auth.branchIds.includes(q.branchId) ? [q.branchId] : []) : auth.branchIds;
-    return this.db.classSession.findMany({
+    const rows = await this.db.classSession.findMany({
       where: {
         startsAt: { gte: q.from, lte: q.to }, ...(q.classId ? { classId: q.classId } : {}), ...(q.classroomId ? { classroomId: q.classroomId } : {}),
         ...(q.teacherId ? { OR: [{ substituteTeacherId: q.teacherId }, { substituteTeacherId: null, class: { teachers: { some: { teacherId: q.teacherId } } } }] } : {}),
         class: {
           ...(branchIds ? { branchId: { in: branchIds } } : {}),
-          ...(isTeacher(auth) ? { teachers: { some: { teacherId: auth.teacherId ?? '-' } } } : {}),
         },
+        // Teachers see classes they teach and sessions they cover as a substitute.
+        ...(isTeacher(auth) ? { AND: [{ OR: [{ class: { teachers: { some: { teacherId: auth.teacherId ?? '-' } } } }, { substituteTeacherId: auth.teacherId ?? '-' }] }] } : {}),
       },
       include: {
         class: { select: { id: true, code: true, nameEn: true, nameSi: true, mode: true, teachers: { select: { teacher: { select: { id: true, fullName: true } } } } } },
@@ -352,20 +358,30 @@ export class ClassesService {
       },
       orderBy: { startsAt: 'asc' }, take: 1000,
     });
+    return this.withSubstitutes(rows);
   }
 
   /** Student / parent timetable: sessions of the student's active classes. Join links are not included here. */
   async studentTimetable(auth: AuthContext, studentId: string, from: Date, to: Date) {
     await this.access.assertStudent(auth, studentId, 'view');
-    return this.db.classSession.findMany({
+    if ((to.getTime() - from.getTime()) / 86_400_000 > 62) throw Errors.badRequest('RANGE_TOO_LARGE');
+    const rows = await this.db.classSession.findMany({
       where: { startsAt: { gte: from, lte: to }, class: { enrollments: { some: { studentId, status: 'ACTIVE' } } } },
       select: {
-        id: true, startsAt: true, endsAt: true, status: true, kind: true, cancelReason: true,
+        id: true, startsAt: true, endsAt: true, status: true, kind: true, cancelReason: true, note: true, substituteTeacherId: true,
         class: { select: { id: true, code: true, nameEn: true, nameSi: true, mode: true, subject: { select: { nameEn: true, nameSi: true } } } },
         classroom: { select: { name: true } }, zoomMeeting: { select: { status: true } },
       },
       orderBy: { startsAt: 'asc' }, take: 500,
     });
+    return this.withSubstitutes(rows);
+  }
+
+  /** Adds `substituteTeacher: { id, fullName }` (no relation in the schema, so names are looked up once per list). */
+  private async withSubstitutes<T extends { substituteTeacherId: string | null }>(rows: T[]) {
+    const ids = [...new Set(rows.map((r) => r.substituteTeacherId).filter((x): x is string => !!x))];
+    const names = new Map(ids.length ? (await this.db.teacher.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true } })).map((x) => [x.id, x] as const) : []);
+    return rows.map((r) => ({ ...r, substituteTeacher: r.substituteTeacherId ? names.get(r.substituteTeacherId) ?? null : null }));
   }
 
   private async sessionClashes(classId: string, classroomId: string | null | undefined, startsAt: Date, endsAt: Date, ignoreId?: string, substituteTeacherId?: string | null) {
