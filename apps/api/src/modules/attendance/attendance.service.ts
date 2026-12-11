@@ -39,13 +39,16 @@ export class AttendanceService {
   }
 
   async openSession(auth: AuthContext, sessionId: string, open: boolean) {
-    const session = await this.db.classSession.findUnique({ where: { id: sessionId } });
-    if (!session) throw Errors.notFound();
-    await this.access.assertClass(auth, session.classId, 'attendance.scan');
-    if (['CANCELLED', 'RESCHEDULED'].includes(session.status)) throw Errors.conflict('SESSION_CANCELLED');
-    await this.db.classSession.update({ where: { id: sessionId }, data: { attendanceOpen: open, status: open && session.status === 'SCHEDULED' ? 'READY' : session.status } });
-    await audit(this.db, auth, open ? 'attendance.session_opened' : 'attendance.session_closed', 'ClassSession', sessionId);
-    if (!open) await this.finalizeSession(sessionId);
+    await this.db.$transaction(async (tx) => {
+      const session = await this.access.assertAttendanceSession(auth, sessionId, 'attendance.scan', tx);
+      if (['CANCELLED', 'RESCHEDULED'].includes(session.status)) throw Errors.conflict('SESSION_CANCELLED');
+      if (open) {
+        await tx.classSession.update({ where: { id: sessionId }, data: { attendanceOpen: true, status: session.status === 'SCHEDULED' ? 'READY' : session.status } });
+      } else {
+        await this.finalizeSession(tx, sessionId, session.classId);
+      }
+      await audit(tx, auth, open ? 'attendance.session_opened' : 'attendance.session_closed', 'ClassSession', sessionId);
+    });
   }
 
   /** Sessions the scanner may record attendance for today. */
@@ -59,10 +62,13 @@ export class AttendanceService {
       where: {
         startsAt: { lt: new Date(to) }, endsAt: { gt: new Date(from) },
         status: { notIn: ['CANCELLED', 'RESCHEDULED'] },
-        class: {
-          ...(auth.branchIds ? { branchId: { in: auth.branchIds } } : {}),
-          ...(auth.role === 'TEACHER' || auth.role === 'ASSISTANT_TEACHER' ? { teachers: { some: { teacherId: auth.teacherId } } } : {}),
-        },
+        class: auth.branchIds === null ? {} : { branchId: { in: auth.branchIds } },
+        ...(auth.role === 'TEACHER' || auth.role === 'ASSISTANT_TEACHER' ? {
+          OR: auth.teacherId ? [
+            { class: { teachers: { some: { teacherId: auth.teacherId } } } },
+            { substituteTeacherId: auth.teacherId },
+          ] : [],
+        } : {}),
       },
       include: { class: { select: { id: true, code: true, nameEn: true, nameSi: true, branchId: true } }, classroom: { select: { name: true } } },
       orderBy: { startsAt: 'asc' },
@@ -71,17 +77,15 @@ export class AttendanceService {
   }
 
   async scan(auth: AuthContext, input: ScanInput): Promise<ScanResult> {
-    // Idempotency first: a replayed key returns the original outcome and never creates a second event.
+    const session = await this.access.assertAttendanceSession(auth, input.sessionId, 'attendance.scan');
+    // Authorized replays return the original outcome without creating a second event.
     const prior = await this.db.attendanceEvent.findUnique({ where: { idempotencyKey: input.idempotencyKey }, include: { student: true } });
     if (prior) {
-      if (prior.recordedById !== auth.userId) throw Errors.conflict('IDEMPOTENCY_KEY_REUSED');
+      if (prior.recordedById !== auth.userId || prior.sessionId !== session.id) throw Errors.conflict('IDEMPOTENCY_KEY_REUSED');
       const sum = await this.db.attendanceSummary.findUnique({ where: { sessionId_studentId: { sessionId: prior.sessionId, studentId: prior.studentId } } });
       return { status: 'DUPLICATE', studentName: prior.student.preferredName ?? prior.student.fullNameEn, studentNo: prior.student.studentNo, attendanceStatus: sum?.status ?? 'PENDING_VERIFICATION', at: prior.deviceTime.toISOString() };
     }
 
-    const session = await this.db.classSession.findUnique({ where: { id: input.sessionId }, include: { class: true } });
-    if (!session) throw Errors.notFound('SESSION_NOT_FOUND');
-    await this.access.assertClass(auth, session.classId, 'attendance.scan');
     if (['CANCELLED', 'RESCHEDULED'].includes(session.status)) throw Errors.conflict('SESSION_CANCELLED');
     if (!input.offline && !session.attendanceOpen) throw Errors.conflict('errors.sessionClosed');
 
@@ -114,10 +118,11 @@ export class AttendanceService {
     const extra = { studentId: student.id, direction: input.direction, className: session.class.nameEn, classNameSi: session.class.nameSi, hasPhoto: !!student.photoKey || !!(await this.db.studentPhoto.findUnique({ where: { studentId: student.id }, select: { studentId: true } })) };
     let eventId: string | null = null;
     const result: ScanResult = await this.db.$transaction(async (tx) => {
-      // Serialise concurrent scans of the same student in the same session.
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${session.id + ':' + student!.id}))`;
+      const current = await this.access.assertAttendanceSession(auth, session.id, 'attendance.scan', tx);
+      if (['CANCELLED', 'RESCHEDULED'].includes(current.status)) throw Errors.conflict('SESSION_CANCELLED');
+      if (!input.offline && !current.attendanceOpen) throw Errors.conflict('errors.sessionClosed');
       const prev = await tx.attendanceSummary.findUnique({ where: { sessionId_studentId: { sessionId: session.id, studentId: student!.id } } });
-      const d = decide(prev, input.direction, at, session, grace);
+      const d = decide(prev, input.direction, at, current, grace);
       const name = student!.preferredName ?? student!.fullNameEn;
       if (!d.ok) {
         if (d.code === 'TOO_SOON') {
@@ -143,6 +148,7 @@ export class AttendanceService {
         create: { sessionId: session.id, studentId: student!.id, status: status as never, checkInAt: d.checkInAt, checkOutAt: d.checkOutAt },
         update: { status: status as never, checkInAt: d.checkInAt, checkOutAt: d.checkOutAt },
       });
+      await audit(tx, auth, 'attendance.scanned', 'AttendanceEvent', ev.id, { sessionId: session.id, studentId: student!.id, status });
       // Notification goes to the outbox — never block the scan on SMS delivery.
       await emit(tx, d.eventType === 'CHECK_IN' ? 'attendance.check_in' : 'attendance.check_out',
         { eventId: ev.id, studentId: student!.id, sessionId: session.id, at: at.toISOString(), delayed: isDelayed },
@@ -155,10 +161,8 @@ export class AttendanceService {
   }
 
   async scanPhoto(auth: AuthContext, sessionId: string, studentId: string, res: Response) {
-    const session = await this.db.classSession.findUnique({ where: { id: sessionId }, select: { classId: true } });
-    if (!session) throw Errors.notFound();
-    await this.access.assertClass(auth, session.classId, 'attendance.scan');
-    const enrolled = await this.db.enrollment.findUnique({ where: { studentId_classId: { studentId, classId: session.classId } }, select: { student: { select: { status: true, photoKey: true, photo: { select: { data: true, mimeType: true } } } } } });
+    const session = await this.access.assertAttendanceSession(auth, sessionId, 'attendance.scan');
+    const enrolled = await this.db.enrollment.findFirst({ where: { studentId, classId: session.classId, status: 'ACTIVE', student: { deletedAt: null } }, select: { student: { select: { status: true, photoKey: true, photo: { select: { data: true, mimeType: true } } } } } });
     const s = enrolled?.student;
     if (!s || s.status !== 'ACTIVE' || (!s.photo && !s.photoKey)) throw Errors.notFound();
     if (s.photo) return sendPrivateInlineBytes(res, s.photo.data, 'student-photo', s.photo.mimeType);
@@ -185,10 +189,15 @@ export class AttendanceService {
 
   /** Authorised correction: appends a CORRECTION event, never rewrites history. */
   async correct(auth: AuthContext, sessionId: string, studentId: string, status: string, reason: string) {
-    const session = await this.db.classSession.findUnique({ where: { id: sessionId } });
-    if (!session) throw Errors.notFound();
-    await this.access.assertClass(auth, session.classId, 'attendance.correct');
     await this.db.$transaction(async (tx: Tx) => {
+      const session = await this.access.assertAttendanceSession(auth, sessionId, 'attendance.correct', tx);
+      if (auth.role === 'TEACHER' || auth.role === 'ASSISTANT_TEACHER') {
+        const enrolled = await tx.enrollment.findFirst({
+          where: { studentId, classId: session.classId, status: 'ACTIVE', student: { deletedAt: null } },
+          select: { studentId: true },
+        });
+        if (!enrolled) throw Errors.forbidden('errors.notEnrolled');
+      }
       const prev = await tx.attendanceSummary.findUnique({ where: { sessionId_studentId: { sessionId, studentId } } });
       await tx.attendanceEvent.create({
         data: { idempotencyKey: `corr:${sessionId}:${studentId}:${Date.now()}`, sessionId, studentId, type: 'CORRECTION', source: 'CORRECTION', recordedById: auth.userId, deviceTime: new Date(), reason },
@@ -203,27 +212,22 @@ export class AttendanceService {
   }
 
   /** On close: mark enrolled students without a check-in as absent and flag missing check-outs. */
-  async finalizeSession(sessionId: string) {
-    const session = await this.db.classSession.findUniqueOrThrow({ where: { id: sessionId } });
-    const enrolled = await this.db.enrollment.findMany({ where: { classId: session.classId, status: 'ACTIVE' }, select: { studentId: true } });
-    const summaries = await this.db.attendanceSummary.findMany({ where: { sessionId } });
+  private async finalizeSession(tx: Tx, sessionId: string, classId: string) {
+    const enrolled = await tx.enrollment.findMany({ where: { classId, status: 'ACTIVE' }, select: { studentId: true } });
+    const summaries = await tx.attendanceSummary.findMany({ where: { sessionId } });
     const byStudent = new Map(summaries.map((s) => [s.studentId, s]));
-    await this.db.$transaction(async (tx) => {
-      for (const { studentId } of enrolled) {
-        const s = byStudent.get(studentId);
-        if (s && ['EXCUSED', 'CORRECTED', 'PENDING_VERIFICATION'].includes(s.status)) continue;
-        const final = finalize(s ?? null);
-        await tx.attendanceSummary.upsert({ where: { sessionId_studentId: { sessionId, studentId } }, create: { sessionId, studentId, status: final as never }, update: { status: final as never } });
-        if (final === 'ABSENT') await emit(tx, 'attendance.absent', { studentId, sessionId }, `absent:${sessionId}:${studentId}`);
-      }
-      await tx.classSession.update({ where: { id: sessionId }, data: { status: 'COMPLETED', attendanceOpen: false } });
-    });
+    for (const { studentId } of enrolled) {
+      const s = byStudent.get(studentId);
+      if (s && ['EXCUSED', 'CORRECTED', 'PENDING_VERIFICATION'].includes(s.status)) continue;
+      const final = finalize(s ?? null);
+      await tx.attendanceSummary.upsert({ where: { sessionId_studentId: { sessionId, studentId } }, create: { sessionId, studentId, status: final as never }, update: { status: final as never } });
+      if (final === 'ABSENT') await emit(tx, 'attendance.absent', { studentId, sessionId }, `absent:${sessionId}:${studentId}`);
+    }
+    await tx.classSession.update({ where: { id: sessionId }, data: { status: 'COMPLETED', attendanceOpen: false } });
   }
 
   async sessionRoster(auth: AuthContext, sessionId: string) {
-    const session = await this.db.classSession.findUnique({ where: { id: sessionId } });
-    if (!session) throw Errors.notFound();
-    await this.access.assertClass(auth, session.classId, 'attendance.read');
+    const session = await this.access.assertAttendanceSession(auth, sessionId, 'attendance.read');
     const [enrolled, summaries] = await Promise.all([
       this.db.enrollment.findMany({ where: { classId: session.classId, status: 'ACTIVE' }, select: { student: { select: { id: true, studentNo: true, fullNameEn: true, fullNameSi: true, preferredName: true } } } }),
       this.db.attendanceSummary.findMany({ where: { sessionId } }),

@@ -12,7 +12,13 @@ async function call(method, path, token, body) {
   const text = await r.text(); return { status: r.status, body: text ? JSON.parse(text) : null };
 }
 for (let i = 0; i < 30; i++) { try { if ((await fetch(API + '/health/live')).ok) break; } catch {} await sleep(1000); }
-const admin = (await call('POST', '/auth/login', null, { identifier: 'admin@dev.skh.local', password: PW })).body?.data?.accessToken;
+async function login(identifier) {
+  const response = await call('POST', '/auth/login', null, { identifier, password: PW });
+  const token = response.body?.data?.accessToken;
+  if (response.status !== 200 || !token) throw new Error(`Email fixture login failed (HTTP ${response.status}, ${response.body?.error?.code ?? 'unknown'})`);
+  return token;
+}
+const admin = await login('admin@dev.skh.local');
 const tag = Date.now().toString(36);
 /** The worker is off in this harness: every delivery below must come from the API's immediate dispatch. */
 async function deliveriesTo(target, tries = 12, want = null) {
@@ -64,7 +70,7 @@ check('retry re-queues a not-sent delivery', (await call('POST', `/notifications
 check('retry refused when already queued', (await call('POST', `/notifications/deliveries/${devRow.id}/retry`, admin)).status === 409);
 
 // Test email can never target arbitrary addresses
-const superAdmin = (await call('POST', '/auth/login', null, { identifier: 'superadmin@dev.skh.local', password: PW })).body?.data?.accessToken;
+const superAdmin = await login('superadmin@dev.skh.local');
 check('institute admin cannot send test email', (await call('POST', '/admin/integrations/SMTP/test-email', admin, { to: 'x@example.test' })).status === 403);
 const te = await call('POST', '/admin/integrations/SMTP/test-email', superAdmin, { to: 'stranger@example.test' });
 check('test email refuses unrelated recipients', te.status === 400 && ['RECIPIENT_NOT_ALLOWED', 'NOT_CONFIGURED'].includes(te.body?.error?.code), JSON.stringify(te.body));

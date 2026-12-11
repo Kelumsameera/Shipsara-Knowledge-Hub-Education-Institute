@@ -39,11 +39,11 @@ export { backoffMs };
 let stopping = false;
 
 async function processOutbox(): Promise<number> {
-  // Lease rows for 2 minutes; a crashed worker's lease simply expires.
+  // Claim only the job about to run. Waiting behind a batch can outlast a lease.
   const claimed = await db.$queryRaw<{ id: string; type: string; payload: Prisma.JsonObject; attempts: number }[]>`
     UPDATE "OutboxEvent" SET attempts = attempts + 1, "availableAt" = now() + interval '2 minutes'
     WHERE id IN (SELECT id FROM "OutboxEvent" WHERE "processedAt" IS NULL AND "availableAt" <= now() AND attempts < ${MAX_OUTBOX_ATTEMPTS}
-                 ORDER BY "createdAt" LIMIT 20 FOR UPDATE SKIP LOCKED)
+                 ORDER BY "createdAt" LIMIT 1 FOR UPDATE SKIP LOCKED)
     RETURNING id, type, payload, attempts`;
   stats.lastPollAt = new Date().toISOString();
   for (const ev of claimed) {
@@ -62,13 +62,13 @@ async function processOutbox(): Promise<number> {
 }
 
 async function processDeliveries(): Promise<number> {
+  const adapters = await freshAdapters();
   const claimed = await db.$queryRaw<{ id: string }[]>`
     UPDATE "NotificationDelivery" SET status = 'PROCESSING', attempts = attempts + 1, "nextAttemptAt" = now() + interval '5 minutes'
     WHERE id IN (SELECT id FROM "NotificationDelivery"
                  WHERE status IN ('QUEUED','PROCESSING') AND "nextAttemptAt" <= now() AND channel <> 'IN_APP'
-                 ORDER BY "nextAttemptAt" LIMIT 25 FOR UPDATE SKIP LOCKED)
+                 ORDER BY "nextAttemptAt" LIMIT 1 FOR UPDATE SKIP LOCKED)
     RETURNING id`;
-  const adapters = await freshAdapters();
   for (const { id } of claimed) await deliverOne(db, id, adapters);
   return claimed.length;
 }
@@ -89,7 +89,6 @@ async function scheduleReminders() {
 let lastGeneration = 0;
 async function generateSessions() {
   if (Date.now() - lastGeneration < 3600_000) return;
-  lastGeneration = Date.now();
   const from = colomboDate(new Date()), to = colomboDate(new Date(Date.now() + 21 * 86_400_000));
   const classes = await db.class.findMany({ where: { isActive: true }, include: { schedules: { where: { pausedAt: null } } } });
   let created = 0;
@@ -101,6 +100,7 @@ async function generateSessions() {
       created += r.count;
     }
   }
+  lastGeneration = Date.now();
   if (created) console.log(`Generated ${created} class sessions (${from} → ${to}).`);
 }
 
@@ -111,13 +111,13 @@ async function generateSessions() {
 let lastReminderRun = 0;
 export async function scheduleFinanceReminders(now = new Date()) {
   if (now.getTime() - lastReminderRun < 30 * 60_000) return;
-  lastReminderRun = now.getTime();
   const soon = await db.subscription.findMany({ where: { status: 'ACTIVE', endsAt: { gt: now, lte: new Date(now.getTime() + 3 * 86_400_000) } }, select: { id: true }, take: 500 });
   if (soon.length) await db.outboxEvent.createMany({ data: soon.map((x) => ({ type: 'subscription.expiring', payload: { subscriptionId: x.id }, dedupeKey: `subscription.expiring:${x.id}` })), skipDuplicates: true });
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const overdue = await db.invoice.findMany({ where: { status: { in: ['ISSUED', 'PARTIALLY_PAID'] }, dueDate: { lt: today } }, select: { id: true }, take: 500 });
   const week = `${now.getUTCFullYear()}-W${Math.ceil(((today.getTime() - Date.UTC(now.getUTCFullYear(), 0, 1)) / 86_400_000 + 1) / 7)}`;
   if (overdue.length) await db.outboxEvent.createMany({ data: overdue.map((x) => ({ type: 'invoice.overdue', payload: { invoiceId: x.id, week }, dedupeKey: `invoice.overdue:${x.id}:${week}` })), skipDuplicates: true });
+  lastReminderRun = now.getTime();
 }
 
 /** ACTIVE → GRACE_PERIOD after the end date; EXPIRED (access revoked) after grace. Runs every scheduler tick. */

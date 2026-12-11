@@ -59,6 +59,16 @@ const studentName = (s: { preferredName: string | null; fullNameEn: string; full
 async function attendance(tx: Tx, p: Payload, event: 'ATTENDANCE_CHECK_IN' | 'ATTENDANCE_CHECK_OUT') {
   const student = await tx.student.findUniqueOrThrow({ where: { id: p.studentId } });
   const cls = await className(tx, { sessionId: p.sessionId });
+  if (student.userId) {
+    const u = await tx.user.findUniqueOrThrow({ where: { id: student.userId }, select: { locale: true } });
+    const l = u.locale as Locale;
+    await notify(tx, {
+      userId: student.userId, event: `STUDENT_${event}`, dedupeKey: `student:${p.eventId}:${student.userId}`,
+      vars: { className: l === 'si' ? cls.si : cls.en, time: timeFor(p.at, l) },
+      channels: await pushTargets(tx, student.userId), email: false,
+      data: { sessionId: p.sessionId, delayed: !!p.delayed },
+    });
+  }
   for (const g of await guardiansOf(tx, p.studentId, true)) {
     const u = g.guardian.user!;
     const l = u.locale as Locale;
@@ -108,6 +118,16 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
   'attendance.absent': async (tx, p) => {
     const student = await tx.student.findUniqueOrThrow({ where: { id: p.studentId } });
     const cls = await className(tx, { sessionId: p.sessionId });
+    if (student.userId) {
+      const u = await tx.user.findUniqueOrThrow({ where: { id: student.userId }, select: { locale: true } });
+      const l = u.locale as Locale;
+      await notify(tx, {
+        userId: student.userId, event: 'STUDENT_ATTENDANCE_ABSENT',
+        dedupeKey: `student:absent:${p.sessionId}:${student.id}:${student.userId}`,
+        vars: { className: l === 'si' ? cls.si : cls.en, date: dateFor(cls.session!.startsAt, l) },
+        channels: await pushTargets(tx, student.userId), email: false, data: { sessionId: p.sessionId },
+      });
+    }
     for (const g of await guardiansOf(tx, p.studentId, true)) {
       const u = g.guardian.user!, l = u.locale as Locale;
       await notify(tx, {

@@ -342,6 +342,9 @@ export const en = {
   notifications: {
     ANNOUNCEMENT: "{{title}}: {{body}} – Sipsara Knowledge Hub",
     ANNOUNCEMENT_URGENT: "URGENT: {{title}}: {{body}} – Sipsara Knowledge Hub",
+    STUDENT_ATTENDANCE_CHECK_IN: 'Your arrival for {{className}} was recorded at {{time}}.',
+    STUDENT_ATTENDANCE_CHECK_OUT: 'Your departure from {{className}} was recorded at {{time}}.',
+    STUDENT_ATTENDANCE_ABSENT: 'You were marked absent for {{className}} on {{date}}.',
     ATTENDANCE_CHECK_IN:
       "{{studentName}} checked in to {{className}} class at {{time}} today. – Sipsara Knowledge Hub",
     ATTENDANCE_CHECK_OUT:
@@ -406,6 +409,9 @@ export const en = {
   notificationTitles: {
     ANNOUNCEMENT: "Announcement",
     ANNOUNCEMENT_URGENT: "Urgent announcement",
+    STUDENT_ATTENDANCE_CHECK_IN: 'Arrival recorded',
+    STUDENT_ATTENDANCE_CHECK_OUT: 'Departure recorded',
+    STUDENT_ATTENDANCE_ABSENT: 'Absence recorded',
     ATTENDANCE_CHECK_IN: "Arrived at class",
     ATTENDANCE_CHECK_OUT: "Left class",
     ATTENDANCE_ABSENT: "Absent today",
