@@ -8,7 +8,7 @@ export const si: DeepString<typeof en> = {
   app: {
     name: "Sipsara Knowledge Hub",
     tagline: "හීන විතරක් අරන් එන්න",
-    nameSi: "සිප්සරා",
+    nameSi: "සිප්සාරා",
   },
   nav: {
     home: "මුල් පිටුව",
@@ -201,7 +201,7 @@ export const si: DeepString<typeof en> = {
     cfLimit: "පණිවිඩ වැඩියි. පසුව උත්සාහ කරන්න හෝ අපට කතා කරන්න.",
     contactTitle: "අප අමතන්න",
     contactLead: "ආයතනයට පැමිණෙන්න, අපට කතා කරන්න හෝ WhatsApp පණිවිඩයක් එවන්න.",
-    mapTitle: "Google Maps හි සිප්සරා ඥාන කේන්ද්‍රයේ ස්ථානය",
+    mapTitle: "Google Maps හි සිප්සාරා ඥාන කේන්ද්‍රයේ ස්ථානය",
     duplicateWarn: "දැනටමත් සටහන් කර ඇත — මෙම ස්කෑන් කිරීම නැවත ගණන් නොගැනිණි.",
     tooSoonWarn: "පිටවීම සටහන් කිරීමට තවම කල් වැඩියි — අවම රැඳී සිටීම මිනිත්තු {{n}}කි. {{time}} සිට පිටවීම භාර ගනී. කිසිවක් සටහන් නොවීය.",
     notifySent: "දෙමාපියන්ට යෙදුමෙන් දැනුම් දෙන ලදී ({{n}})",
@@ -292,7 +292,7 @@ export const si: DeepString<typeof en> = {
   },
   auth: {
     subtitle: "ඔබගේ පන්ති, පාඨමාලා සහ ඉගෙනුම් සම්පත් වෙත පිවිසෙන්න",
-    regSubtitle: "සිප්සරා Knowledge Hub වෙත සිසුවෙකු ලියාපදිංචි කරන්න",
+    regSubtitle: "සිප්සාරා Knowledge Hub වෙත සිසුවෙකු ලියාපදිංචි කරන්න",
     haveAccount: "දැනටමත් ගිණුමක් තිබේද?",
     title: "ඔබගේ ගිණුමට ඇතුල් වන්න",
     identifier: "ඊමේල්, දුරකථන අංකය හෝ සිසු අංකය",
@@ -357,11 +357,11 @@ export const si: DeepString<typeof en> = {
       "{{studentName}} සඳහා {{amount}} ක ගෙවීම ලැබුණි. රිසිට්පත: {{receiptNo}}.",
     CLASS_CANCELLED: "{{date}} දින {{className}} පන්තිය අවලංගු කර ඇත.",
     CLASS_PAUSED:
-      "{{className}} පන්ති තාවකාලිකව නවතා ඇත ({{reason}}). නැවත ආරම්භ කරන විට අපි දන්වන්නෙමු. – සිප්සරා",
+      "{{className}} පන්ති තාවකාලිකව නවතා ඇත ({{reason}}). නැවත ආරම්භ කරන විට අපි දන්වන්නෙමු. – සිප්සාරා",
     CLASS_RESUMED:
-      "{{className}} පන්ති නැවත ආරම්භ වේ. ඊළඟ පන්තිය: {{date}} දින {{time}}ට. – සිප්සරා",
+      "{{className}} පන්ති නැවත ආරම්භ වේ. ඊළඟ පන්තිය: {{date}} දින {{time}}ට. – සිප්සාරා",
     CLASS_ADDED:
-      "{{date}} දින {{time}}ට අමතර {{className}} පන්තියක් එක් කර ඇත. – සිප්සරා",
+      "{{date}} දින {{time}}ට අමතර {{className}} පන්තියක් එක් කර ඇත. – සිප්සාරා",
     ASSIGNMENT_NEW:
       "{{className}} සඳහා නව පැවරුමක්: {{title}}. භාර දිය යුතු දිනය {{dueAt}}.",
     ASSIGNMENT_MARKED: 'ඔබගේ "{{title}}" පැවරුම ලකුණු කර ඇත.',
@@ -1895,7 +1895,7 @@ export const si: DeepString<typeof en> = {
     },
     a: {
       title: "පෙනුම",
-      desc: "සිප්සරා ඔබට පෙනෙන ආකාරය තෝරන්න. වෙනස්කම් වහාම පෙනෙන අතර ඔබගේ ගිණුමේ සුරැකෙනවා.",
+      desc: "සිප්සාරා ඔබට පෙනෙන ආකාරය තෝරන්න. වෙනස්කම් වහාම පෙනෙන අතර ඔබගේ ගිණුමේ සුරැකෙනවා.",
       theme: "තේමාව",
       accent: "ප්‍රධාන වර්ණය",
       accentHint: "බොත්තම් සහ ඉස්මතු කිරීම් සඳහා ඔබේම වර්ණයක් යොදන්න.",

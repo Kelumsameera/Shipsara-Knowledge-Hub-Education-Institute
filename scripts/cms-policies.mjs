@@ -24,7 +24,7 @@ export const POLICIES = {
   privacy: {
     seoTitleEn: 'Privacy policy', seoTitleSi: 'පෞද්ගලිකත්ව ප්‍රතිපත්තිය',
     seoDescEn: 'How Sipsara Knowledge Hub collects, uses and protects the personal data of students and parents, in line with Sri Lanka’s Personal Data Protection Act.',
-    seoDescSi: 'සිප්සර දැනුම් කේන්ද්‍රය සිසුන්ගේ සහ දෙමාපියන්ගේ පුද්ගලික දත්ත එකතු කරන, භාවිතා කරන සහ ආරක්ෂා කරන ආකාරය.',
+    seoDescSi: 'සිප්සාරා දැනුම් කේන්ද්‍රය සිසුන්ගේ සහ දෙමාපියන්ගේ පුද්ගලික දත්ත එකතු කරන, භාවිතා කරන සහ ආරක්ෂා කරන ආකාරය.',
     bodyEn: `${NOTE_EN}
 
 Sipsara Knowledge Hub ("the institute", "we") respects the privacy of every student, parent and guardian. This policy explains what personal data we collect, why we collect it, who can see it and the choices you have. We follow the Personal Data Protection Act No. 9 of 2022 of Sri Lanka. Effective date: [ADMIN REVIEW: date of publication].
@@ -75,7 +75,7 @@ Questions or requests about privacy: [ADMIN REVIEW: name or title of the respons
 We will post any change on this page and, for important changes, notify parents through the portal.`,
     bodySi: `${NOTE_SI}
 
-සිප්සර දැනුම් කේන්ද්‍රය ("ආයතනය", "අපි") සෑම සිසුවෙකුගේම, දෙමාපියෙකුගේම සහ භාරකරුවෙකුගේම පෞද්ගලිකත්වයට ගරු කරයි. අප එකතු කරන පුද්ගලික දත්ත මොනවාද, ඇයි, ඒවා දැකිය හැක්කේ කාටද සහ ඔබට ඇති තේරීම් මොනවාද යන්න මෙම ප්‍රතිපත්තිය පැහැදිලි කරයි. අපි ශ්‍රී ලංකාවේ 2022 අංක 9 දරන පුද්ගලික දත්ත ආරක්ෂණ පනත අනුගමනය කරමු. බලාත්මක දිනය: [ADMIN REVIEW: ප්‍රකාශ කරන දිනය].
+සිප්සාරා දැනුම් කේන්ද්‍රය ("ආයතනය", "අපි") සෑම සිසුවෙකුගේම, දෙමාපියෙකුගේම සහ භාරකරුවෙකුගේම පෞද්ගලිකත්වයට ගරු කරයි. අප එකතු කරන පුද්ගලික දත්ත මොනවාද, ඇයි, ඒවා දැකිය හැක්කේ කාටද සහ ඔබට ඇති තේරීම් මොනවාද යන්න මෙම ප්‍රතිපත්තිය පැහැදිලි කරයි. අපි ශ්‍රී ලංකාවේ 2022 අංක 9 දරන පුද්ගලික දත්ත ආරක්ෂණ පනත අනුගමනය කරමු. බලාත්මක දිනය: [ADMIN REVIEW: ප්‍රකාශ කරන දිනය].
 
 ## අප එකතු කරන තොරතුරු
 - **සිසු විස්තර** (ලියාපදිංචියේදී): සම්පූර්ණ නම, උපන් දිනය, ස්ත්‍රී/පුරුෂ භාවය, ශ්‍රේණිය, පාසල, ලිපිනය, දුරකථන අංකය, ඊමේල් සහ ඡායාරූපය.
@@ -117,7 +117,7 @@ We will post any change on this page and, for important changes, notify parents 
 පුද්ගලික දත්ත ආරක්ෂණ පනත යටතේ ඔබට හෝ ඔබේ දරුවා ගැන අප සතු දත්ත බැලීමට, නිවැරදි කිරීමට, විකල්ප භාවිතයන් (SMS දැනුම්දීම් හෝ ඡායාරූප ප්‍රකාශ කිරීම වැනි) සඳහා දුන් එකඟතාව ඉවත් කර ගැනීමට, නැත්නම් නීතිය ඉඩ දෙන විට මකා දැමීමට ඉල්ලිය හැකියි. අපි වැඩ කරන දින 21 ක් ඇතුළත පිළිතුරු දෙන්නෙමු.
 
 ## සම්බන්ධ වන්න
-පෞද්ගලිකත්වය පිළිබඳ ප්‍රශ්න හෝ ඉල්ලීම්: [ADMIN REVIEW: වගකිව යුතු පුද්ගලයාගේ නම හෝ තනතුර], සිප්සර දැනුම් කේන්ද්‍රය — දුරකථන, ඊමේල් සහ ලිපිනය සඳහා [සම්බන්ධ වීමේ පිටුව](/contact) බලන්න.
+පෞද්ගලිකත්වය පිළිබඳ ප්‍රශ්න හෝ ඉල්ලීම්: [ADMIN REVIEW: වගකිව යුතු පුද්ගලයාගේ නම හෝ තනතුර], සිප්සාරා දැනුම් කේන්ද්‍රය — දුරකථන, ඊමේල් සහ ලිපිනය සඳහා [සම්බන්ධ වීමේ පිටුව](/contact) බලන්න.
 
 ## මෙම ප්‍රතිපත්තියේ වෙනස්කම්
 ඕනෑම වෙනසක් මෙම පිටුවේ පළ කරන අතර, වැදගත් වෙනස්කම් portal එක හරහා දෙමාපියන්ට දැනුම් දෙනු ලැබේ.`,
@@ -125,7 +125,7 @@ We will post any change on this page and, for important changes, notify parents 
   terms: {
     seoTitleEn: 'Terms and conditions', seoTitleSi: 'නියම සහ කොන්දේසි',
     seoDescEn: 'Terms for admission, fees, attendance, conduct, online classes and accounts at Sipsara Knowledge Hub.',
-    seoDescSi: 'සිප්සර දැනුම් කේන්ද්‍රයේ ඇතුළත් කිරීම, ගාස්තු, පැමිණීම, හැසිරීම, මාර්ගගත පන්ති සහ ගිණුම් පිළිබඳ නියම.',
+    seoDescSi: 'සිප්සාරා දැනුම් කේන්ද්‍රයේ ඇතුළත් කිරීම, ගාස්තු, පැමිණීම, හැසිරීම, මාර්ගගත පන්ති සහ ගිණුම් පිළිබඳ නියම.',
     bodyEn: `${NOTE_EN}
 
 These terms apply to every student, parent and guardian who uses the classes, courses, website, mobile app and portals of Sipsara Knowledge Hub. By registering, you agree to them. Effective date: [ADMIN REVIEW: date of publication].
@@ -181,7 +181,7 @@ The institute takes reasonable care of students on its premises and during its a
 These terms are governed by the laws of Sri Lanka. Questions: see the [contact page](/contact).`,
     bodySi: `${NOTE_SI}
 
-සිප්සර දැනුම් කේන්ද්‍රයේ පන්ති, පාඨමාලා, වෙබ් අඩවිය, ජංගම app සහ portal භාවිතා කරන සෑම සිසුවෙකුටම, දෙමාපියෙකුටම සහ භාරකරුවෙකුටම මෙම නියම අදාළ වේ. ලියාපදිංචි වීමෙන් ඔබ ඒවාට එකඟ වේ. බලාත්මක දිනය: [ADMIN REVIEW: ප්‍රකාශ කරන දිනය].
+සිප්සාරා දැනුම් කේන්ද්‍රයේ පන්ති, පාඨමාලා, වෙබ් අඩවිය, ජංගම app සහ portal භාවිතා කරන සෑම සිසුවෙකුටම, දෙමාපියෙකුටම සහ භාරකරුවෙකුටම මෙම නියම අදාළ වේ. ලියාපදිංචි වීමෙන් ඔබ ඒවාට එකඟ වේ. බලාත්මක දිනය: [ADMIN REVIEW: ප්‍රකාශ කරන දිනය].
 
 ## 1. ඇතුළත් කිරීම
 - සෑම අයදුම්පතක්ම ආයතනය විසින් සමාලෝචනය කෙරේ. අයදුම්පත අනුමත කර සිසු අංකයක් නිකුත් කළ විට පමණක් ස්ථානය තහවුරු වේ.
@@ -236,7 +236,7 @@ These terms are governed by the laws of Sri Lanka. Questions: see the [contact p
   refunds: {
     seoTitleEn: 'Refund policy', seoTitleSi: 'මුදල් ආපසු ගෙවීමේ ප්‍රතිපත්තිය',
     seoDescEn: 'When and how fees paid to Sipsara Knowledge Hub can be refunded.',
-    seoDescSi: 'සිප්සර දැනුම් කේන්ද්‍රයට ගෙවූ ගාස්තු ආපසු ගෙවිය හැකි අවස්ථා සහ ක්‍රමය.',
+    seoDescSi: 'සිප්සාරා දැනුම් කේන්ද්‍රයට ගෙවූ ගාස්තු ආපසු ගෙවිය හැකි අවස්ථා සහ ක්‍රමය.',
     bodyEn: `${NOTE_EN}
 
 This policy explains when fees paid to Sipsara Knowledge Hub can be refunded and how to ask for a refund. Effective date: [ADMIN REVIEW: date of publication].
@@ -268,7 +268,7 @@ This policy explains when fees paid to Sipsara Knowledge Hub can be refunded and
 If you disagree with a refund decision, ask for it to be reviewed by [ADMIN REVIEW: the director or manager]. Nothing in this policy limits your rights under the Consumer Affairs Authority Act of Sri Lanka.`,
     bodySi: `${NOTE_SI}
 
-සිප්සර දැනුම් කේන්ද්‍රයට ගෙවූ ගාස්තු ආපසු ගෙවිය හැක්කේ කවදාද සහ ඉල්ලීම් කරන්නේ කෙසේද යන්න මෙම ප්‍රතිපත්තිය පැහැදිලි කරයි. බලාත්මක දිනය: [ADMIN REVIEW: ප්‍රකාශ කරන දිනය].
+සිප්සාරා දැනුම් කේන්ද්‍රයට ගෙවූ ගාස්තු ආපසු ගෙවිය හැක්කේ කවදාද සහ ඉල්ලීම් කරන්නේ කෙසේද යන්න මෙම ප්‍රතිපත්තිය පැහැදිලි කරයි. බලාත්මක දිනය: [ADMIN REVIEW: ප්‍රකාශ කරන දිනය].
 
 ## සැමවිටම සම්පූර්ණයෙන් ආපසු ගෙවනු ලැබේ
 - **ආයතනය විසින් අවලංගු කළ පන්තියක් හෝ පාඨමාලාවක්** — ආරම්භ වීමට පෙර, ආදේශකයක් පිළි නොගන්නා විට.
@@ -299,7 +299,7 @@ If you disagree with a refund decision, ask for it to be reviewed by [ADMIN REVI
   safety: {
     seoTitleEn: 'Student safety and child protection', seoTitleSi: 'සිසු ආරක්ෂාව සහ ළමා ආරක්ෂණය',
     seoDescEn: 'How Sipsara Knowledge Hub keeps students safe in class and online, and how to raise a concern.',
-    seoDescSi: 'සිප්සර දැනුම් කේන්ද්‍රය පන්තියේදී සහ මාර්ගගතව සිසුන් ආරක්ෂිතව තබා ගන්නා ආකාරය සහ ගැටලුවක් දැනුම් දෙන ආකාරය.',
+    seoDescSi: 'සිප්සාරා දැනුම් කේන්ද්‍රය පන්තියේදී සහ මාර්ගගතව සිසුන් ආරක්ෂිතව තබා ගන්නා ආකාරය සහ ගැටලුවක් දැනුම් දෙන ආකාරය.',
     bodyEn: `${NOTE_EN}
 
 The safety and wellbeing of every student comes first at Sipsara Knowledge Hub. This policy applies to all staff, teachers, volunteers, students and visitors, in the institute and online. Effective date: [ADMIN REVIEW: date of publication].
@@ -346,7 +346,7 @@ The institute will act to protect the child first, record the concern, inform pa
 This policy is reviewed every year and after any serious incident.`,
     bodySi: `${NOTE_SI}
 
-සිප්සර දැනුම් කේන්ද්‍රයේදී සෑම සිසුවෙකුගේම ආරක්ෂාව සහ යහපැවැත්ම මුල් තැන ගනී. මෙම ප්‍රතිපත්තිය ආයතනය තුළ සහ මාර්ගගතව සියලු කාර්ය මණ්ඩලයට, ගුරුවරුන්ට, ස්වේච්ඡා සේවකයන්ට, සිසුන්ට සහ අමුත්තන්ට අදාළ වේ. බලාත්මක දිනය: [ADMIN REVIEW: ප්‍රකාශ කරන දිනය].
+සිප්සාරා දැනුම් කේන්ද්‍රයේදී සෑම සිසුවෙකුගේම ආරක්ෂාව සහ යහපැවැත්ම මුල් තැන ගනී. මෙම ප්‍රතිපත්තිය ආයතනය තුළ සහ මාර්ගගතව සියලු කාර්ය මණ්ඩලයට, ගුරුවරුන්ට, ස්වේච්ඡා සේවකයන්ට, සිසුන්ට සහ අමුත්තන්ට අදාළ වේ. බලාත්මක දිනය: [ADMIN REVIEW: ප්‍රකාශ කරන දිනය].
 
 ## අපගේ කැපවීම
 - සෑම දරුවෙකුටම ගෞරවයෙන් සලකන අතර ශාරීරික, මානසික සහ ලිංගික අපයෝජන, නොසලකා හැරීම, හිරිහැර සහ වෙනස්කම්වලින් ආරක්ෂා කෙරේ.

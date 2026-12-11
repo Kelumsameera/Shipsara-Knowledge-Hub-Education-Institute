@@ -24,7 +24,7 @@ const wantDocx = !process.argv.includes('--no-docx');
 
 const INTRO = {
   en: (title) => `This manual is generated from the Help Center articles of Sipsara Knowledge Hub. It describes only features that exist in the system. The same articles are available, always up to date, under **Help** in the portal.\n\nThis edition: **${title}**. Screens and menus you see depend on your role and branch.`,
-  si: (title) => `මෙම අත්පොත සකස් කර ඇත්තේ සිප්සර දැනුම් කේන්ද්‍රයේ උදව් මධ්‍යස්ථාන ලිපි වලිනි. එහි විස්තර කරන්නේ පද්ධතියේ ඇති විශේෂාංග පමණි. එම ලිපිම, සැමවිටම යාවත්කාලීනව, ද්වාරයේ **උදව්** යටතේ ලබා ගත හැක.\n\nමෙම සංස්කරණය: **${title}**. ඔබට පෙනෙන තිර සහ මෙනු ඔබේ භූමිකාව සහ ශාඛාව අනුව වෙනස් වේ.`,
+  si: (title) => `මෙම අත්පොත සකස් කර ඇත්තේ සිප්සාරා දැනුම් කේන්ද්‍රයේ උදව් මධ්‍යස්ථාන ලිපි වලිනි. එහි විස්තර කරන්නේ පද්ධතියේ ඇති විශේෂාංග පමණි. එම ලිපිම, සැමවිටම යාවත්කාලීනව, ද්වාරයේ **උදව්** යටතේ ලබා ගත හැක.\n\nමෙම සංස්කරණය: **${title}**. ඔබට පෙනෙන තිර සහ මෙනු ඔබේ භූමිකාව සහ ශාඛාව අනුව වෙනස් වේ.`,
 };
 const L = {
   en: { contents: 'Contents', intro: 'About this manual', generated: 'Generated', page: 'Page', of: 'of', audience: 'For' },
@@ -79,7 +79,7 @@ img{max-width:100%;border:1px solid #d8cff0;border-radius:4pt} a{color:#512DA8}`
   const toc = chs.map((c) => `<li><a href="#a-${c.slug}">${config.escapeHtml(c.title)}</a></li>`).join('');
   const body = chs.map((c) => `<section class="chapter" id="a-${c.slug}">${R(c.body, { idPrefix: `${c.slug}-`, imageBase }).html.replaceAll('src="/help-media/', `src="${imageBase}/`)}</section>`).join('\n');
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${config.escapeHtml(title)}</title><style>${css}</style></head><body>
-<section class="cover"><p class="kicker">SIPSARA KNOWLEDGE HUB · සිප්සර දැනුම් කේන්ද්‍රය</p><h1>${config.escapeHtml(title)}</h1>
+<section class="cover"><p class="kicker">SIPSARA KNOWLEDGE HUB · සිප්සාරා දැනුම් කේන්ද්‍රය</p><h1>${config.escapeHtml(title)}</h1>
 <p>${L[lang].generated}: ${ed.date}</p></section>
 <section class="chapter toc"><h2>${L[lang].contents}</h2><ol><li><a href="#intro">${L[lang].intro}</a></li>${toc}</ol></section>
 <section class="chapter" id="intro"><h2>${L[lang].intro}</h2>${R(INTRO[lang](title)).html}</section>
@@ -121,7 +121,7 @@ function pngSize(buf) { return buf.readUInt32BE(0) === 0x89504e47 ? { w: buf.rea
 function docx(manual, lang, chs, ed) {
   const media = []; const body = [];
   const title = lang === 'si' ? manual.titleSi : manual.titleEn;
-  body.push(para('SIPSARA KNOWLEDGE HUB · සිප්සර දැනුම් කේන්ද්‍රය', { style: 'Subtitle' }), para(title, { style: 'Title' }), para(`${L[lang].generated}: ${ed.date}`));
+  body.push(para('SIPSARA KNOWLEDGE HUB · සිප්සාරා දැනුම් කේන්ද්‍රය', { style: 'Subtitle' }), para(title, { style: 'Title' }), para(`${L[lang].generated}: ${ed.date}`));
   body.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>', para(L[lang].contents, { style: 'Heading1' }));
   chs.forEach((c, i) => body.push(para(`${i + 1}. ${c.title}`)));
   const blocks = [{ title: L[lang].intro, body: INTRO[lang](title) }, ...chs.map((c) => ({ title: null, body: c.body }))];

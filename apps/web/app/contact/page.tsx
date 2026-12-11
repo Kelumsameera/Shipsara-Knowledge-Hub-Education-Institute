@@ -22,7 +22,7 @@ export default async function ContactPage() {
       <SiteHeader locale={locale} />
       <main id="main">
         <section className="cms-hero"><div className="wrap cms-hero-inner"><div className="cms-hero-text">
-          <p className="cms-kicker">Sipsara Knowledge Hub · සිප්සර</p>
+          <p className="cms-kicker">Sipsara Knowledge Hub · සිප්සාරා</p>
           <h1>{t(locale, 'web.contactTitle')}</h1>
           <p className="cms-lead">{t(locale, 'web.contactLead')}</p>
         </div></div></section>

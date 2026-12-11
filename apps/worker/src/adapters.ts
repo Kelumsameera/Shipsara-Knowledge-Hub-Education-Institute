@@ -120,7 +120,7 @@ export function emailHtml(subject: string, body: string) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden">
 <tr><td style="background:#310D70;padding:18px 28px;border-bottom:4px solid #FFC107">
 <img src="${site}/brand/logo.png" width="44" height="44" alt="" style="vertical-align:middle;border-radius:10px;background:#fff">
-<span style="color:#FFC107;font-weight:700;font-size:17px;vertical-align:middle;margin-left:10px">Sipsara Knowledge Hub · සිප්සර</span></td></tr>
+<span style="color:#FFC107;font-weight:700;font-size:17px;vertical-align:middle;margin-left:10px">Sipsara Knowledge Hub · සිප්සාරා</span></td></tr>
 <tr><td style="padding:26px 28px 8px"><h1 style="margin:0 0 14px;color:#512DA8;font-size:20px;line-height:1.35">${esc(subject)}</h1>
 <p style="margin:0 0 18px;font-size:16px;line-height:1.7">${text}</p></td></tr>
 ${button}

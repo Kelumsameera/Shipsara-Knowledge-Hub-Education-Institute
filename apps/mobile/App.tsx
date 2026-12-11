@@ -66,7 +66,7 @@ function Login({ onDone }: { onDone: (c: Context) => void }) {
     <SafeAreaView style={styles.safe}>
       <StatusBar style="light" />
       <View style={styles.login}>
-        <Text style={styles.brand}>සිප්සර</Text>
+        <Text style={styles.brand}>සිප්සාරා</Text>
         <Text style={styles.title}>Welcome back</Text>
         <Text style={styles.mutedLight}>
           Sign in to your classes and learning hub
