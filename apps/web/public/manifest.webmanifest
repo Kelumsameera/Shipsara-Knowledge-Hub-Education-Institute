@@ -1,2 +1,16 @@
-{ "name": "Sipsara Knowledge Hub", "short_name": "සිප්සාරා", "start_url": "/portal", "display": "standalone", "background_color": "#FFFFFF", "theme_color": "#310D70",
-  "icons": [{ "src": "/brand/logo.png", "sizes": "1536x1024", "type": "image/png" }] }
+{
+  "id": "/portal",
+  "name": "Sipsara Knowledge Hub",
+  "short_name": "සිප්සාරා",
+  "start_url": "/portal",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#310D70",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
