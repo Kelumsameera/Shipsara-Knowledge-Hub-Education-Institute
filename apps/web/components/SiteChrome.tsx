@@ -121,6 +121,14 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
           {(si ? b.taglineSi || b.tagline : b.tagline) && <p>{si ? b.taglineSi || b.tagline : b.tagline}</p>}
           <SocialLinks c={c} />
           <a className="btn btn-gold site-foot-app" href="/download/sipsara.apk" download><Download size={18} aria-hidden />{t(locale, 'web.downloadApp')}</a>
+          <details className="site-foot-ios">
+            <summary>{t(locale, 'web.iosInstallTitle')}</summary>
+            <ol>
+              <li>{t(locale, 'web.iosInstallStep1')}</li>
+              <li>{t(locale, 'web.iosInstallStep2')}</li>
+              <li>{t(locale, 'web.iosInstallStep3')}</li>
+            </ol>
+          </details>
         </div>
         <nav aria-label={t(locale, 'web.fQuick')} className="site-foot-nav">
           <h2>{t(locale, 'web.fQuick')}</h2>

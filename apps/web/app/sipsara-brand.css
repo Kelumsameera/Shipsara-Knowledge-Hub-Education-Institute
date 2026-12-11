@@ -881,3 +881,6 @@
 .sipsara-hero-actions .btn-ghost { background: #4b14a8; position: relative; z-index: 4; }
 .sipsara-hero-copy { padding-bottom: 72px; }
 .site-foot-app { margin-top: 1rem; display: inline-flex; gap: .5rem; }
+.site-foot-ios { margin-top: .75rem; font-size: .9rem; max-width: 26rem; }
+.site-foot-ios summary { cursor: pointer; font-weight: 600; }
+.site-foot-ios ol { margin: .5rem 0 0 1.25rem; padding: 0; line-height: 1.6; }
