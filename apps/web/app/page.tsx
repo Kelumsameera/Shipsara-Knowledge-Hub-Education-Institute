@@ -31,7 +31,7 @@ export default async function Home() {
     publicGet<PublicClass[]>('/classes'), publicGet<Teacher[]>('/teachers'), publicGet<Catalog>('/catalog'), publicGet<Announcement[]>('/announcements'), publicGet<HomePage>('/pages/home'), publicGet<PublicSettings>('/settings'), publicGet<PublicCourse[]>('/courses', 30),
   ]);
   const contact = contactFrom(settings); const dir = directionsLink(contact);
-  const jsonLd = { '@context': 'https://schema.org', '@type': 'EducationalOrganization', name: 'Sipsara Knowledge Hub', alternateName: 'සිප්සරා', slogan: 'හීන විතරක් අරන් එන්න', logo: '/brand/logo.png', address: contact.address, telephone: contact.phone };
+  const jsonLd = { '@context': 'https://schema.org', '@type': 'EducationalOrganization', name: 'Sipsara Knowledge Hub', alternateName: 'සිප්සාරා', slogan: 'හීන විතරක් අරන් එන්න', logo: '/brand/logo.png', address: contact.address, telephone: contact.phone };
   return (
     <>
       <SiteHeader locale={locale} home />

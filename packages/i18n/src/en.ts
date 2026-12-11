@@ -2,7 +2,7 @@ export const en = {
   app: {
     name: "Sipsara Knowledge Hub",
     tagline: "Just bring your dreams",
-    nameSi: "සිප්සරා",
+    nameSi: "සිප්සාරා",
   },
   nav: {
     home: "Home",

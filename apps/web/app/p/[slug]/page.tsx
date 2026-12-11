@@ -101,7 +101,7 @@ export default async function CmsPage({ params }: { params: Promise<{ slug: stri
         <section className="cms-hero">
           <div className="wrap cms-hero-inner">
             <div className="cms-hero-text">
-              <p className="cms-kicker">Sipsara Knowledge Hub · සිප්සර</p>
+              <p className="cms-kicker">Sipsara Knowledge Hub · සිප්සාරා</p>
               <h1>{page ? (si ? page.titleSi || page.titleEn : page.titleEn) : t(locale, `web.page.${slug}`)}</h1>
               {lead && <p className="cms-lead"><Inline text={lead.text} /></p>}
             </div>

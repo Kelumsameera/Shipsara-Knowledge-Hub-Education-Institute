@@ -1,2 +1,2 @@
-{ "name": "Sipsara Knowledge Hub", "short_name": "සිප්සරා", "start_url": "/portal", "display": "standalone", "background_color": "#FFFFFF", "theme_color": "#310D70",
+{ "name": "Sipsara Knowledge Hub", "short_name": "සිප්සාරා", "start_url": "/portal", "display": "standalone", "background_color": "#FFFFFF", "theme_color": "#310D70",
   "icons": [{ "src": "/brand/logo.png", "sizes": "1536x1024", "type": "image/png" }] }

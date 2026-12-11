@@ -1,6 +1,6 @@
 # Architecture
 
-> **සිංහල සාරාංශය:** සිප්සර පද්ධතිය එක් monorepo එකක ඇති මොඩියුලර් මොනොලිතයකි. වෙබ් යෙදුම (Next.js) `/api/v1` ඉල්ලීම් API (NestJS) වෙත යවයි. API දත්ත PostgreSQL හි ගබඩා කරයි. SMS, ඊමේල් සහ push පණිවිඩ සෘජුවම නොයවයි: ඒවා එම ගනුදෙනුව තුළම `OutboxEvent` වගුවට ලියා, worker ක්‍රියාවලිය පසුව යවයි.
+> **සිංහල සාරාංශය:** සිප්සාරා පද්ධතිය එක් monorepo එකක ඇති මොඩියුලර් මොනොලිතයකි. වෙබ් යෙදුම (Next.js) `/api/v1` ඉල්ලීම් API (NestJS) වෙත යවයි. API දත්ත PostgreSQL හි ගබඩා කරයි. SMS, ඊමේල් සහ push පණිවිඩ සෘජුවම නොයවයි: ඒවා එම ගනුදෙනුව තුළම `OutboxEvent` වගුවට ලියා, worker ක්‍රියාවලිය පසුව යවයි.
 
 Sipsara Knowledge Hub is a **modular monolith** in a pnpm + Turborepo monorepo.
 

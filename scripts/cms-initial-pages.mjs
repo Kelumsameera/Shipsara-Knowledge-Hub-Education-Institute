@@ -15,10 +15,10 @@ const DRAFT_SI = '> ආයතනයේ සමාලෝචනය සඳහා ක
 export const PAGES = [
   {
     slug: 'about', isPublished: true, heroImage: '/brand/classroom-learning.png',
-    titleEn: 'About Sipsara Knowledge Hub', titleSi: 'සිප්සර දැනුම් කේන්ද්‍රය ගැන',
+    titleEn: 'About Sipsara Knowledge Hub', titleSi: 'සිප්සාරා දැනුම් කේන්ද්‍රය ගැන',
     seoTitleEn: 'About us', seoTitleSi: 'අප ගැන',
     seoDescEn: 'Sipsara Knowledge Hub in Mahiyanganaya: classes and courses in English and Sinhala, with QR attendance, parent updates and online learning.',
-    seoDescSi: 'මහියංගණයේ සිප්සර දැනුම් කේන්ද්‍රය: සිංහල සහ ඉංග්‍රීසි මාධ්‍යයෙන් පන්ති සහ පාඨමාලා, QR පැමිණීම, දෙමාපිය දැනුම්දීම් සහ මාර්ගගත ඉගෙනුම.',
+    seoDescSi: 'මහියංගණයේ සිප්සාරා දැනුම් කේන්ද්‍රය: සිංහල සහ ඉංග්‍රීසි මාධ්‍යයෙන් පන්ති සහ පාඨමාලා, QR පැමිණීම, දෙමාපිය දැනුම්දීම් සහ මාර්ගගත ඉගෙනුම.',
     bodyEn: `Sipsara Knowledge Hub is a learning centre in Mahiyanganaya that helps students build practical knowledge and confidence, in Sinhala and English. Our message to every learner is simple: **"හීන විතරක් අරන් එන්න" — just bring your dreams.**
 
 ## Who we are
@@ -53,7 +53,7 @@ A community where every student, wherever they start from, can learn with confid
 
 ## Visit or contact us
 Find our address, opening hours and map on the [contact page](/contact), or message us on WhatsApp.`,
-    bodySi: `සිප්සර දැනුම් කේන්ද්‍රය මහියංගණයේ පිහිටි අධ්‍යාපන ආයතනයකි. සිසුන්ට ප්‍රායෝගික දැනුම සහ ආත්ම විශ්වාසය ගොඩනඟා ගැනීමට අපි සිංහල සහ ඉංග්‍රීසි මාධ්‍යයෙන් සහාය දෙමු. සෑම සිසුවෙකුටම අපගේ පණිවිඩය සරලයි: **"හීන විතරක් අරන් එන්න."**
+    bodySi: `සිප්සාරා දැනුම් කේන්ද්‍රය මහියංගණයේ පිහිටි අධ්‍යාපන ආයතනයකි. සිසුන්ට ප්‍රායෝගික දැනුම සහ ආත්ම විශ්වාසය ගොඩනඟා ගැනීමට අපි සිංහල සහ ඉංග්‍රීසි මාධ්‍යයෙන් සහාය දෙමු. සෑම සිසුවෙකුටම අපගේ පණිවිඩය සරලයි: **"හීන විතරක් අරන් එන්න."**
 
 ## අප කවුද
 පාසල් සිසුන් සහ තරුණ ඉගෙනුම්කරුවන් සඳහා ඉංග්‍රීසි කථනය, පරිගණක දැනුම, ළමුන් සඳහා කේතකරණය සහ පාසල් ICT ඇතුළු පන්ති සහ පාඨමාලා අපි පවත්වමු. සෑම වැඩසටහනක්ම, කාලසටහන් සහ ගාස්තු අපගේ [පාඨමාලා](/courses) සහ [පන්ති](/classes) පිටුවල දැක්වේ.
@@ -229,7 +229,7 @@ Only authorised institute staff who need it for their role, the student, and par
 You may ask to see or correct the information we hold, or ask us to delete it where the law allows. Contact: [email / phone].`,
     bodySi: `${DRAFT_SI}
 
-සිප්සර දැනුම් කේන්ද්‍රය එකතු කරන පුද්ගලික තොරතුරු මොනවාද, ඇයි, සහ ඒවා ආරක්ෂා කරන්නේ කෙසේද යන්න මෙම ප්‍රතිපත්තිය පැහැදිලි කරයි. අවසන් යාවත්කාලීන කළේ: [දිනය].
+සිප්සාරා දැනුම් කේන්ද්‍රය එකතු කරන පුද්ගලික තොරතුරු මොනවාද, ඇයි, සහ ඒවා ආරක්ෂා කරන්නේ කෙසේද යන්න මෙම ප්‍රතිපත්තිය පැහැදිලි කරයි. අවසන් යාවත්කාලීන කළේ: [දිනය].
 
 ## අප එකතු කරන තොරතුරු
 - ලියාපදිංචියේදී දෙන සිසු විස්තර: නම, උපන් දිනය, ශ්‍රේණිය, පාසල, සම්බන්ධතා විස්තර සහ ඡායාරූපය
@@ -284,7 +284,7 @@ These terms apply to students, parents and guardians who use Sipsara Knowledge H
 The institute may update class schedules, fees or these terms with notice to students and parents. [Contact for questions.]`,
     bodySi: `${DRAFT_SI}
 
-සිප්සර දැනුම් කේන්ද්‍රයේ පන්ති, පාඨමාලා, වෙබ් අඩවිය සහ portal භාවිතා කරන සිසුන්, දෙමාපියන් සහ භාරකරුවන්ට මෙම නියම අදාළ වේ. අවසන් යාවත්කාලීන කළේ: [දිනය].
+සිප්සාරා දැනුම් කේන්ද්‍රයේ පන්ති, පාඨමාලා, වෙබ් අඩවිය සහ portal භාවිතා කරන සිසුන්, දෙමාපියන් සහ භාරකරුවන්ට මෙම නියම අදාළ වේ. අවසන් යාවත්කාලීන කළේ: [දිනය].
 
 ## ඇතුළත් කිරීම
 - සෑම අයදුම්පතක්ම සමාලෝචනය කෙරේ. ආයතනය අනුමත කර සිසු අංකයක් නිකුත් කළ විට පමණක් ස්ථානය තහවුරු වේ.
@@ -331,7 +331,7 @@ This policy explains when fees paid to Sipsara Knowledge Hub can be refunded. La
 3. Approved refunds are paid by [method] within [N] working days. A refund record is kept with the original receipt.`,
     bodySi: `${DRAFT_SI}
 
-සිප්සර දැනුම් කේන්ද්‍රයට ගෙවූ ගාස්තු ආපසු ගෙවිය හැක්කේ කවදාද යන්න මෙම ප්‍රතිපත්තිය පැහැදිලි කරයි. අවසන් යාවත්කාලීන කළේ: [දිනය].
+සිප්සාරා දැනුම් කේන්ද්‍රයට ගෙවූ ගාස්තු ආපසු ගෙවිය හැක්කේ කවදාද යන්න මෙම ප්‍රතිපත්තිය පැහැදිලි කරයි. අවසන් යාවත්කාලීන කළේ: [දිනය].
 
 ## ආපසු ගෙවිය හැකි අවස්ථා
 - [උදා: ආරම්භ වීමට පෙර ආයතනය විසින් පන්තියක් හෝ පාඨමාලාවක් අවලංගු කළහොත් සම්පූර්ණ මුදල.]
@@ -372,7 +372,7 @@ The safety and wellbeing of every student comes first at Sipsara Knowledge Hub. 
 Any student, parent or staff member can raise a concern with [designated person, phone, email]. Urgent risks are reported to the relevant authorities, such as the National Child Protection Authority (hotline 1929).`,
     bodySi: `${DRAFT_SI}
 
-සිප්සර දැනුම් කේන්ද්‍රයේදී සෑම සිසුවෙකුගේම ආරක්ෂාව සහ යහපැවැත්ම මුල් තැන ගනී. අවසන් යාවත්කාලීන කළේ: [දිනය].
+සිප්සාරා දැනුම් කේන්ද්‍රයේදී සෑම සිසුවෙකුගේම ආරක්ෂාව සහ යහපැවැත්ම මුල් තැන ගනී. අවසන් යාවත්කාලීන කළේ: [දිනය].
 
 ## අපගේ කැපවීම
 - සෑම දරුවෙකුටම ගෞරවයෙන් සලකන අතර හානි, අපයෝජන, හිරිහැර සහ වෙනස්කම්වලින් ආරක්ෂා කෙරේ.
