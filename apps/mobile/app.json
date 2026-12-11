@@ -6,9 +6,29 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "scheme": "sipsara",
-    "assetBundlePatterns": ["**/*"],
-    "plugins": [["expo-camera", { "cameraPermission": "Allow Sipsara to scan attendance QR codes." }], "expo-notifications"],
-    "android": { "package": "lk.sipsara.knowledgehub" },
-    "ios": { "bundleIdentifier": "lk.sipsara.knowledgehub" }
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Sipsara to scan attendance QR codes."
+        }
+      ],
+      "expo-notifications"
+    ],
+    "android": {
+      "package": "lk.sipsara.knowledgehub",
+      "versionCode": 2,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "lk.sipsara.knowledgehub"
+    },
+    "icon": "./assets/icon.png"
   }
 }
