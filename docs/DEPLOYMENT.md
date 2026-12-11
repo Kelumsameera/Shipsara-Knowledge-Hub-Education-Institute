@@ -31,6 +31,8 @@ Redis is not required: the worker uses a PostgreSQL-backed queue.
    - `WEB_ORIGIN=https://your-domain`
    - `API_PUBLIC_URL=https://your-domain`
 
+   For the live `sipsara.com` domain (Vercel + LankaHost DNS, Render env values) see [DOMAIN_SETUP.md](DOMAIN_SETUP.md).
+
    The API refuses to start in production if `JWT_SECRET` still contains "dev" or "change".
 3. Start the stack:
    ```sh
