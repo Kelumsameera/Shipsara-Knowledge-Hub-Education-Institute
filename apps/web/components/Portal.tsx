@@ -78,10 +78,13 @@ import {
   CheckCheck,
   CornerDownLeft,
   MessageCircle,
+  LifeBuoy,
+  BookMarked,
   type LucideIcon,
 } from "lucide-react";
 import { useLocale, useT, setLocale } from "@/lib/i18n";
 import { usePrefs } from "@/lib/theme";
+import { HelpButton, OnboardingCard } from "@/components/Help";
 import { api, BRANCH_KEY } from "@/lib/api";
 
 export interface Me {
@@ -410,6 +413,12 @@ const STAFF: NavGroup[] = [
         icon: SearchIcon,
         perm: "settings.manage",
       },
+      {
+        href: "/admin/documentation",
+        key: "hc.adm.title",
+        icon: BookMarked,
+        perm: "docs.manage",
+      },
     ],
   },
   {
@@ -458,6 +467,7 @@ const STAFF: NavGroup[] = [
         icon: DatabaseBackup,
         perm: "backups.manage",
       },
+      { href: "/help", key: "hc.menu", icon: LifeBuoy },
     ],
   },
 ];
@@ -466,6 +476,7 @@ const ACCOUNT: NavGroup = {
   items: [
     { href: "/settings/appearance", key: "ui.n.appearance", icon: Palette },
     { href: "/settings", key: "ui.s.title", icon: Settings },
+    { href: "/help", key: "hc.menu", icon: LifeBuoy },
   ],
 };
 
@@ -1484,8 +1495,11 @@ export function PortalShell({
   children,
   roles,
   showPageHead = true,
+  help,
 }: {
   title: string;
+  /** Contextual help key (see HELP_CONTEXTS in @skh/config): shows a (?) button next to the title. */
+  help?: string;
   subtitle?: React.ReactNode;
   actions?: React.ReactNode;
   children: React.ReactNode;
@@ -1592,6 +1606,9 @@ export function PortalShell({
               <Home size={18} aria-hidden />
               <span className="site-home-label">{t("ui.viewWebsite")}</span>
             </Link>
+            <Link href="/help" className="icon-btn" aria-label={t("hc.menu")} title={t("hc.menu")}>
+              <LifeBuoy size={18} aria-hidden />
+            </Link>
             <LanguageSwitcher />
             <ThemeToggle />
             <NotificationPopover />
@@ -1601,12 +1618,13 @@ export function PortalShell({
             {showPageHead && (
               <div className="page-head">
                 <div>
-                  <h1>{title}</h1>
+                  <h1 className="page-title-help">{title}{help && <HelpButton ctx={help} />}</h1>
                   {subtitle && <p>{subtitle}</p>}
                 </div>
                 {actions && <div className="actions">{actions}</div>}
               </div>
             )}
+            {path === homeFor(me.activeRole) && <OnboardingCard role={me.activeRole} />}
             {children}
           </main>
         </div>

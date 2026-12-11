@@ -8,6 +8,7 @@ import { PortalShell, useMe, can } from '@/components/Portal';
 import { Dialog, Input, Textarea, useToast } from '@/components/Ui';
 import { useLoad, State } from '@/components/Views';
 import { ExtraSessionForm } from '@/components/Scheduling';
+import { HelpButton } from '@/components/Help';
 import { calDay } from '@/lib/format';
 
 const TZ = 'Asia/Colombo';
@@ -58,7 +59,7 @@ function SessionDialog({ s, onClose, onDone }: { s: any; onClose: () => void; on
       <p style={{ marginTop: 0 }}>{calDay(ymd(start), l, 'full')} · {hm(start)}–{hm(end)} <span className={`chip ${TONE[s.status] ?? ''}`}>{t(`tt.st.${s.status}`)}</span></p>
       <p className="muted" style={{ display: 'flex', gap: '.4rem', alignItems: 'center' }}>{s.class.mode === 'ONLINE' ? <><Video size={15} aria-hidden />{t('tt.online')}</> : <><MapPin size={15} aria-hidden />{s.classroom?.name ?? '—'}</>}</p>
       {s.substituteTeacher
-        ? <p className="muted"><span className="chip chip-warn">{t('tt.substitute')}</span> {s.substituteTeacher.fullName}</p>
+        ? <p className="muted"><span className="chip chip-warn">{t('tt.substitute')}</span> {s.substituteTeacher.fullName} <HelpButton ctx="timetable.substitute" /></p>
         : s.class.teachers?.length > 0 && <p className="muted">{s.class.teachers.map((x: any) => x.teacher.fullName).join(', ')}</p>}
       {canAttend && <p><span className={`chip ${s.attendanceOpen ? 'chip-ok' : ''}`}>{t(s.attendanceOpen ? 'tt.attOpen' : 'tt.attClosedState')}</span></p>}
       {mode === 'view' && err && <div className="alert alert-bad" role="alert">{err}</div>}
@@ -174,4 +175,4 @@ function Week() {
     {open && <SessionDialog s={open} onClose={() => setOpen(null)} onDone={() => { setOpen(null); setK(k + 1); }} />}
   </>);
 }
-export default function Page() { const t = useT(); return <PortalShell title={t('ui.n.timetable')} subtitle={t('tt.hint')}><Week /></PortalShell>; }
+export default function Page() { const t = useT(); return <PortalShell title={t('ui.n.timetable')} help="timetable.weekly" subtitle={t('tt.hint')}><Week /></PortalShell>; }

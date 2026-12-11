@@ -301,7 +301,7 @@ function Integrations() {
 export default function Page() {
   const t = useT();
   return (
-    <SettingsShell title={t("ui.s.integrations")} subtitle={t("st.intDesc")}>
+    <SettingsShell title={t("ui.s.integrations")} help="settings.integrations" subtitle={t("st.intDesc")}>
       <Integrations />
     </SettingsShell>
   );

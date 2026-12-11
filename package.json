@@ -16,13 +16,18 @@
     "db:seed:demo": "pnpm --filter @skh/database seed:demo",
     "admin:create": "pnpm --filter @skh/api admin:create",
     "dev:all": "node scripts/dev.mjs",
-    "check:i18n": "node scripts/check-i18n-keys.mjs apps/web/app apps/web/components"
+    "check:i18n": "node scripts/check-i18n-keys.mjs apps/web/app apps/web/components",
+    "docs:import": "node --env-file-if-exists=.env scripts/docs/import-help.mjs",
+    "docs:generate": "node scripts/docs/generate.mjs",
+    "docs:manuals": "node scripts/docs/build-manuals.mjs",
+    "docs:check": "node scripts/docs/check.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@next/eslint-plugin-next": "^15.5.29",
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "fflate": "0.8.3",
     "globals": "^17.15.0",
     "prettier": "^3.5.0",
     "turbo": "^2.5.0",

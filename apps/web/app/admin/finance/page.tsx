@@ -155,4 +155,4 @@ function Finance() {
     </div>
   );
 }
-export default function Page() { const t = useT(); return <PortalShell title={t('nav.finance')}><Finance /></PortalShell>; }
+export default function Page() { const t = useT(); return <PortalShell title={t('nav.finance')} help="finance.payments"><Finance /></PortalShell>; }

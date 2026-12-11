@@ -43,6 +43,7 @@ import { SettingsController } from "./modules/portal/settings.controller";
 import { StorageController } from "./modules/portal/storage.controller";
 import { SupportController } from "./modules/portal/support.controller";
 import { DocumentsController } from "./modules/documents/documents.controller";
+import { HelpController } from "./modules/help/help.controller";
 
 @Module({
   imports: [
@@ -83,6 +84,7 @@ import { DocumentsController } from "./modules/documents/documents.controller";
     BackupController,
     RecordsController,
     IdCardsController,
+    HelpController,
   ],
   providers: [
     PrismaService,

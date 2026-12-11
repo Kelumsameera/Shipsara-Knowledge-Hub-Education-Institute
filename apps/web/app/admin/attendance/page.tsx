@@ -21,4 +21,4 @@ function Live() {
     </State></div>
   );
 }
-export default function Page() { const t = useT(); return <PortalShell title={t('web.liveAttendance')}><Live /></PortalShell>; }
+export default function Page() { const t = useT(); return <PortalShell title={t('web.liveAttendance')} help="attendance.mark"><Live /></PortalShell>; }

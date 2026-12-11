@@ -33,4 +33,4 @@ function Payments() {
     {node}
   </>);
 }
-export default function Page() { const t = useT(); return <PortalShell title={t('fin.payments')} actions={<Link className="btn btn-primary btn-sm" href="/admin/finance">{t('fin.recordPayment')}</Link>}><Payments /></PortalShell>; }
+export default function Page() { const t = useT(); return <PortalShell title={t('fin.payments')} help="finance.payments" actions={<Link className="btn btn-primary btn-sm" href="/admin/finance">{t('fin.recordPayment')}</Link>}><Payments /></PortalShell>; }

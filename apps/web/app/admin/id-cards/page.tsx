@@ -333,4 +333,4 @@ function Cards() {
   </>;
 }
 
-export default function Page() { const t = useT(); return <PortalShell title={t('ui.n.idCards')} subtitle={t('ui.idCardsHint')}><Cards /></PortalShell>; }
+export default function Page() { const t = useT(); return <PortalShell title={t('ui.n.idCards')} help="idcards.designer" subtitle={t('ui.idCardsHint')}><Cards /></PortalShell>; }
