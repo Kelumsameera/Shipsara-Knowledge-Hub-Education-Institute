@@ -131,16 +131,18 @@ export class AccessAdminController {
     return { data: { ok: true, sessionsRevoked: loginChanged } };
   }
 
+  /** Sets a password. For someone still invited this also activates the account and cancels the invitation link. */
   @Post('users/:id/password') @HttpCode(204) @RequirePermissions('users.manage')
   async setPassword(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(setPasswordSchema)) b: z.infer<typeof setPasswordSchema>) {
     const u = await this.manageable(a, id);
-    if (u.status === 'INVITED') throw Errors.badRequest('NOT_ACCEPTED');
+    const activate = u.status === 'INVITED';
     const passwordHash = await hashPassword(b.password);
     await this.db.$transaction(async (tx) => {
-      await tx.user.update({ where: { id }, data: { passwordHash, failedLogins: 0, lockedUntil: null } });
+      await tx.user.update({ where: { id }, data: { passwordHash, failedLogins: 0, lockedUntil: null, ...(activate ? { status: 'ACTIVE' } : {}) } });
+      if (activate) await tx.verificationToken.updateMany({ where: { userId: id, purpose: 'INVITATION', usedAt: null }, data: { usedAt: new Date() } });
       if (b.revokeSessions) await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
       await emit(tx, 'auth.password_changed', { userId: id, via: 'admin', nonce: randomToken(12) });
-      await audit(tx, a, 'user.password.set', 'User', id, { revokeSessions: b.revokeSessions });
+      await audit(tx, a, 'user.password.set', 'User', id, { revokeSessions: b.revokeSessions, activated: activate });
     });
   }
 
