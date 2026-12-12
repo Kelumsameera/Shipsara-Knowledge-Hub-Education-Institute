@@ -879,3 +879,22 @@ a.kpi:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)
 .home-teacher-head > div:last-child { min-width: 0; display: grid; gap: .3rem; }
 .teacher-card .home-teacher-head { margin-bottom: 0; }
 .home-teachers p { font-size: .95rem; line-height: 1.65; }
+
+/* Class search: live results with suggestions under the text box. */
+.class-finder { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem 1rem; margin-bottom: 1rem; }
+.class-finder-q { grid-column: 1 / -1; position: relative; }
+.class-finder-box { position: relative; display: flex; align-items: center; }
+.class-finder-box > svg { position: absolute; left: .9rem; color: var(--muted-fg); pointer-events: none; }
+.class-finder-box input { width: 100%; padding-left: 2.7rem; padding-right: 3rem; }
+.class-finder-x { all: unset; box-sizing: border-box; position: absolute; right: 0; width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer; color: var(--muted-fg); border-radius: 8px; }
+.class-finder-x:focus-visible { outline: 2px solid var(--primary); outline-offset: -4px; }
+.class-finder-list { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: .35rem; list-style: none; max-height: min(60vh, 420px); overflow-y: auto; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 16px 36px rgba(33,24,49,.18); }
+.class-finder-list li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 44px; padding: .45rem .7rem; border-radius: 8px; cursor: pointer; }
+.class-finder-list li:hover, .class-finder-list li[aria-selected='true'] { background: color-mix(in srgb, var(--primary) 12%, transparent); }
+.class-finder-list li span { min-width: 0; display: grid; }
+.class-finder-list li small { color: var(--muted-fg); }
+.class-finder-list li i { flex: none; font-style: normal; font-size: .8rem; color: var(--muted-fg); border: 1px solid var(--border); border-radius: 999px; padding: .1rem .6rem; }
+.class-finder-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; min-height: 40px; }
+.class-finder-status p { margin: 0; font-weight: 600; }
+.class-finder-more { margin: 2rem 0 0; font-size: 1.25rem; }
+@media (max-width: 640px) { .class-finder { grid-template-columns: 1fr; } }
