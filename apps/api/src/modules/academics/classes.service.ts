@@ -77,21 +77,43 @@ export class ClassesService {
     const cls = await this.access.assertClass(auth, id, 'classes.manage');
     if (input.branchId) assertBranch(auth, input.branchId);
     const { teacherIds, ...data } = input;
+    const today = new Date(`${colomboDate(new Date())}T00:00:00Z`);
+    if (teacherIds) await this.assertTeachersFree(id, teacherIds.filter((x) => !cls.teachers.some((t) => t.teacherId === x)), today);
+    if (input.branchId && input.branchId !== cls.branchId) {
+      // A room belongs to one branch, so weekly times and coming sessions that use one must be changed first.
+      const otherRoom = { classId: id, classroom: { branchId: { not: input.branchId } } };
+      const slots = await this.db.schedule.count({ where: { ...otherRoom, OR: [{ validUntil: null }, { validUntil: { gte: today } }] } });
+      const sessions = await this.db.classSession.count({ where: { ...otherRoom, startsAt: { gt: new Date() }, status: { in: ['SCHEDULED', 'READY'] } } });
+      if (slots || sessions) throw Errors.conflict('CLASSROOM_OTHER_BRANCH');
+    }
     return this.db.$transaction(async (tx) => {
       if (data.capacity !== undefined) {
         const active = await tx.enrollment.count({ where: { classId: id, status: 'ACTIVE' } });
         if (data.capacity < active) throw Errors.conflict('CAPACITY_BELOW_ENROLLED');
       }
+      const before = await tx.class.findUniqueOrThrow({ where: { id }, select: { isActive: true } });
       const c = await tx.class.update({ where: { id }, data });
+      // A class that is switched off leaves the timetable; the weekly times stay, so switching it on again brings the sessions back.
+      const removed = before.isActive && data.isActive === false ? (await tx.classSession.deleteMany({ where: this.untouched({ classId: id, scheduleId: { not: null } }) })).count : 0;
       if (teacherIds) {
         await tx.classTeacher.deleteMany({ where: { classId: id } });
         await tx.classTeacher.createMany({ data: teacherIds.map((teacherId, i) => ({ classId: id, teacherId, isPrimary: i === 0 })) });
       }
       // Capacity raised: promote waitlisted students in order.
       if (data.capacity !== undefined) await this.promoteWaitlist(tx, id);
-      await audit(tx, auth, 'class.updated', 'Class', id, input, cls.branchId);
+      await audit(tx, auth, 'class.updated', 'Class', id, removed ? { ...input, removedSessions: removed } : input, cls.branchId);
       return c;
     });
+  }
+
+  /** A teacher added to a class must not already teach another class at one of its weekly times. */
+  private async assertTeachersFree(classId: string, added: string[], today: Date) {
+    if (!added.length) return;
+    const running = { OR: [{ validUntil: null }, { validUntil: { gte: today } }] };
+    const mine = await this.db.schedule.findMany({ where: { classId, ...running } });
+    const theirs = await this.db.schedule.findMany({ where: { classId: { not: classId }, class: { teachers: { some: { teacherId: { in: added } } } }, ...running }, include: { class: { select: { code: true } } } });
+    const clashes = theirs.filter((s) => mine.some((m) => weeklyRulesClash(m, s)));
+    if (clashes.length) throw Errors.badRequest('SCHEDULE_CONFLICT', clashes.map((c) => ({ type: 'TEACHER', classCode: c.class.code, scheduleId: c.id })));
   }
 
   async promoteWaitlist(tx: Prisma.TransactionClient, classId: string) {
@@ -174,8 +196,9 @@ export class ClassesService {
   }
 
   /** Future sessions of a slot that nobody has touched: not started, still SCHEDULED, no attendance, no Zoom meeting. */
-  private untouchedFuture(scheduleId: string): Prisma.ClassSessionWhereInput {
-    return { scheduleId, startsAt: { gt: new Date() }, status: 'SCHEDULED', attendanceOpen: false, attendanceEvents: { none: {} }, zoomMeeting: null };
+  private untouchedFuture(scheduleId: string) { return this.untouched({ scheduleId }); }
+  private untouched(of: Prisma.ClassSessionWhereInput): Prisma.ClassSessionWhereInput {
+    return { ...of, startsAt: { gt: new Date() }, status: 'SCHEDULED', attendanceOpen: false, attendanceEvents: { none: {} }, zoomMeeting: null };
   }
 
   /** Classroom and teacher clashes block; student clashes (enrolled in another class at the same time) warn. */
@@ -277,6 +300,8 @@ export class ClassesService {
   /** Create sessions from all of a class's weekly rules for a date range. Idempotent (unique scheduleId+startsAt). */
   async generateSessions(classId: string, fromDate: string, toDate: string, scheduleId?: string) {
     const cls = await this.db.class.findUniqueOrThrow({ where: { id: classId }, include: { schedules: { where: { pausedAt: null, ...(scheduleId ? { id: scheduleId } : {}) } } } });
+    // A class that is switched off gets no sessions; the worker adds them after it is switched on again.
+    if (!cls.isActive) return { created: 0, duplicates: 0, skippedHolidays: 0, schedules: cls.schedules.length, from: fromDate, to: toDate };
     const hol = await this.db.holiday.findMany({ where: { date: { gte: new Date(fromDate), lte: new Date(toDate) }, OR: [{ branchId: null }, { branchId: cls.branchId }] } });
     const holidays = new Set(hol.map((h) => h.date.toISOString().slice(0, 10)));
     let created = 0, duplicates = 0, skippedHolidays = 0;

@@ -19,6 +19,7 @@ import { NotificationStreamController } from "./modules/notifications/stream.con
 import { AttendanceController } from "./modules/attendance/attendance.controller";
 import { AttendanceService } from "./modules/attendance/attendance.service";
 import { ClassesController } from "./modules/academics/classes.controller";
+import { ClassPictureController } from "./modules/academics/class-picture.controller";
 import { TeacherPhotoController } from "./modules/academics/teacher-photo.controller";
 import { ClassesService } from "./modules/academics/classes.service";
 import { ReferenceController } from "./modules/academics/reference.controller";
@@ -66,6 +67,7 @@ import { HelpController } from "./modules/help/help.controller";
     ReferenceController,
     ClassesController,
     TeacherPhotoController,
+    ClassPictureController,
     PublicController,
     MeController,
     AdminController,

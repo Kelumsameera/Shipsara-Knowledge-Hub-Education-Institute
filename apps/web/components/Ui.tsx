@@ -1,5 +1,5 @@
 'use client';
-import { Component, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Component, createContext, useCallback, useContext, useEffect, useRef, useState, useId } from 'react';
 import { X } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { api, errorMessage } from '@/lib/api';
@@ -8,13 +8,14 @@ import { api, errorMessage } from '@/lib/api';
 export function Dialog({ open, onClose, title, children, footer, drawer, wide }: {
   open: boolean; onClose: () => void; title: string; children: React.ReactNode; footer?: React.ReactNode; drawer?: boolean; wide?: boolean;
 }) {
-  const ref = useRef<HTMLDialogElement>(null); const t = useT();
+  const ref = useRef<HTMLDialogElement>(null); const pressed = useRef(false); const titleId = useId(); const t = useT();
   useEffect(() => { const d = ref.current; if (!d) return; if (open && !d.open) d.showModal(); if (!open && d.open) d.close(); }, [open]);
   return (
-    <dialog ref={ref} className={`dlg${drawer ? ' dlg-drawer' : ''}${wide ? ' dlg-wide' : ''}`} onClose={onClose} onCancel={(e) => { e.preventDefault(); onClose(); }}
-      onClick={(e) => { if (e.target === ref.current) onClose(); }} aria-labelledby="dlg-title">
+    <dialog ref={ref} className={`dlg${drawer ? ' dlg-drawer' : ''}${wide ? ' dlg-wide' : ''}`} onClose={onClose} onCancel={(e) => { if (e.target !== ref.current) return; e.preventDefault(); onClose(); }} // a file picker inside also sends "cancel"
+      onMouseDown={(e) => { pressed.current = e.target === ref.current; }} // selecting text that ends outside is not a click outside
+      onClick={(e) => { if (e.target === ref.current && pressed.current) onClose(); }} aria-labelledby={titleId}>
       {open && <div className="dlg-in">
-        <header className="dlg-h"><h2 id="dlg-title">{title}</h2><button type="button" className="icon-btn" onClick={onClose} aria-label={t('dt.close')}><X size={18} /></button></header>
+        <header className="dlg-h"><h2 id={titleId}>{title}</h2><button type="button" className="icon-btn" onClick={onClose} aria-label={t('dt.close')}><X size={18} /></button></header>
         <div className="dlg-b">{children}</div>
         {footer && <footer className="dlg-f">{footer}</footer>}
       </div>}

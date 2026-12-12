@@ -4,7 +4,7 @@
  * sessions). Everything goes through the same /classes, /schedules and /sessions API the timetable, scanner,
  * student and parent portals read, so all views stay on one set of session records.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarPlus, Pause, Pencil, Play, Plus, RefreshCw, Square, Trash2 } from 'lucide-react';
 import { useLocale, useT, pick } from '@/lib/i18n';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -29,7 +29,7 @@ export function scheduleError(e: unknown, t: (k: string, v?: Record<string, stri
       const why = [...new Set(list.map((c) => t(`sch.err.${c.type}`, { code: c.classCode })))];
       return [t('sch.err.SCHEDULE_CONFLICT'), ...why].join(' · ');
     }
-    if (['END_BEFORE_START', 'RANGE_TOO_LARGE', 'REASON_REQUIRED', 'SESSION_IN_PAST'].includes(e.code)) return t(`sch.err.${e.code}`);
+    if (['END_BEFORE_START', 'RANGE_TOO_LARGE', 'REASON_REQUIRED', 'SESSION_IN_PAST', 'CAPACITY_BELOW_ENROLLED', 'CLASSROOM_OTHER_BRANCH'].includes(e.code)) return t(`sch.err.${e.code}`);
     if (e.code === 'VALIDATION' && JSON.stringify(e.details ?? '').includes('END_BEFORE_START')) return t('sch.err.END_BEFORE_START');
   }
   return errorMessage(e, t);
@@ -133,6 +133,8 @@ export function NewClassDialog({ onClose, onDone }: { onClose: () => void; onDon
 function SlotForm({ cls, slot, rooms, onDone, onCancel }: { cls: any; slot?: any; rooms: any[]; onDone: () => void; onCancel: () => void }) {
   const t = useT(); const l = useLocale(); const toast = useToast();
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  // The room already chosen is always offered, also while the list is still loading; otherwise saving would drop it.
+  const all = slot?.classroom && !rooms.some((r) => r.id === slot.classroom.id) ? [slot.classroom, ...rooms] : rooms;
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); if (busy) return;
     const fd = new FormData(e.currentTarget); const v = (k: string) => String(fd.get(k) ?? '').trim();
@@ -153,7 +155,7 @@ function SlotForm({ cls, slot, rooms, onDone, onCancel }: { cls: any; slot?: any
       <Select name="dayOfWeek" label={t('sch.day')} defaultValue={String(slot?.dayOfWeek ?? 6)} options={DAYS.map((x) => [String(x), day(x, l)])} />
       <Input name="startTime" type="time" label={t('sch.start')} required defaultValue={slot?.startTime ?? '08:00'} />
       <Input name="endTime" type="time" label={t('sch.end')} required defaultValue={slot?.endTime ?? '10:00'} />
-      <Select name="classroomId" label={t('sch.classroom')} defaultValue={slot?.classroomId ?? slot?.classroom?.id ?? ''} options={[['', t('sch.noClassroom')], ...rooms.map((r) => [r.id, r.name] as [string, string])]} />
+      <Select name="classroomId" label={t('sch.classroom')} defaultValue={slot?.classroomId ?? slot?.classroom?.id ?? ''} options={[['', t('sch.noClassroom')], ...all.map((r) => [r.id, r.name] as [string, string])]} />
       <Input name="validFrom" type="date" label={t('sch.validFrom')} defaultValue={d(slot?.validFrom) || today()} />
       <Input name="validUntil" type="date" label={t('sch.endDate')} defaultValue={d(slot?.validUntil)} />
     </div>
@@ -266,14 +268,13 @@ export function ExtraSessionForm({ cls, classes, onDone, onCancel }: { cls?: any
   </form>;
 }
 
-/** Drawer with everything needed to put a class on the timetable. */
-export function ScheduleDrawer({ classId, onClose, onChanged }: { classId: string; onClose: () => void; onChanged: () => void }) {
+/** Weekly times of one class: add, edit, pause and stop. `full` adds generating sessions and one-off sessions. */
+export function WeeklyTimes({ cls, onChanged, onEditing, full = false }: { cls: any; onChanged: () => void; onEditing?: (open: boolean) => void; full?: boolean }) {
   const t = useT(); const l = useLocale(); const me = useMe(); const toast = useToast();
-  const [k, setK] = useState(0);
-  const { data: cls, loading, error } = useLoad<any>(`/classes/${classId}?k=${k}`, [classId, k]);
   const { data: rooms } = useLoad<any[]>('/academics/classrooms');
   const [mode, setMode] = useState<{ kind: 'add' | 'edit' | 'end' | 'pause' | 'extra'; slot?: any } | null>(null);
   const [resuming, setResuming] = useState(false);
+  useEffect(() => onEditing?.(!!mode), [mode, onEditing]);
   async function resume(slot: any) {
     if (resuming) return; setResuming(true);
     try { const r = await api(`/schedules/${slot.id}/resume`, { method: 'POST' }); toast(true, t('sch.slotResumed', { n: r.data.created })); done(); }
@@ -281,40 +282,48 @@ export function ScheduleDrawer({ classId, onClose, onChanged }: { classId: strin
     setResuming(false);
   }
   const manage = can(me, 'schedules.manage'); const sessions = can(me, 'sessions.manage');
-  const done = () => { setMode(null); setK(k + 1); onChanged(); };
-  const branchRooms = (rooms ?? []).filter((r) => r.branchId === cls?.branchId);
+  const done = () => { setMode(null); onChanged(); };
+  const branchRooms = (rooms ?? []).filter((r) => r.branchId === cls.branchId);
   const ended = (s: any) => s.validUntil && String(s.validUntil).slice(0, 10) < today();
+  return <div className="stack">
+    <section>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <h3 style={{ margin: 0 }}>{t('sch.slots')}</h3>
+        {manage && !mode && <button type="button" className="btn btn-primary btn-sm" onClick={() => setMode({ kind: 'add' })}><Plus size={15} aria-hidden />{t('sch.addSlot')}</button>}
+      </div>
+      {!cls.schedules.length ? <div className="alert alert-warn" style={{ marginTop: '.75rem' }}>{t('sch.noSlots')}</div> :
+        <ul className="list sch-list">{cls.schedules.map((s: any) => (
+          <li key={s.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: '.5rem', opacity: ended(s) ? 0.6 : 1 }}>
+            <span><b>{day(s.dayOfWeek, l)}</b> {time12(s.startTime, l)}–{time12(s.endTime, l)}{s.classroom ? ` · ${s.classroom.name}` : ''}
+              {s.pausedAt && !ended(s) && <span className="chip chip-warn" style={{ marginInlineStart: '.4rem' }} title={s.pauseReason ?? ''}>{t('sch.paused')}</span>}
+              <small className="muted" style={{ display: 'block' }}>{t('sch.validFrom')} {String(s.validFrom).slice(0, 10)}{s.validUntil ? ` · ${t('sch.validUntil')} ${String(s.validUntil).slice(0, 10)}` : ''}</small></span>
+            {ended(s) ? <span className="chip">{t('sch.ended')}</span> : manage && !mode && <span className="row" style={{ gap: '.25rem' }}>
+              <button type="button" className="icon-btn" aria-label={t('sch.editSlot')} title={t('sch.editSlot')} onClick={() => setMode({ kind: 'edit', slot: s })}><Pencil size={16} /></button>
+              {s.pausedAt
+                ? <button type="button" className="icon-btn" aria-label={t('sch.resume')} title={t('sch.resume')} disabled={resuming} onClick={() => resume(s)}><Play size={16} /></button>
+                : <button type="button" className="icon-btn" aria-label={t('sch.pause')} title={t('sch.pause')} onClick={() => setMode({ kind: 'pause', slot: s })}><Pause size={16} /></button>}
+              <button type="button" className="icon-btn" aria-label={t('sch.endSlot')} title={t('sch.endSlot')} onClick={() => setMode({ kind: 'end', slot: s })}><Square size={16} /></button>
+            </span>}
+          </li>))}</ul>}
+    </section>
+    {mode?.kind === 'add' && <SlotForm cls={cls} rooms={branchRooms} onDone={done} onCancel={() => setMode(null)} />}
+    {mode?.kind === 'edit' && <SlotForm cls={cls} slot={mode.slot} rooms={branchRooms} onDone={done} onCancel={() => setMode(null)} />}
+    {mode?.kind === 'end' && <EndSlotForm slot={mode.slot} onDone={done} onCancel={() => setMode(null)} />}
+    {mode?.kind === 'pause' && <EndSlotForm pause slot={mode.slot} onDone={done} onCancel={() => setMode(null)} />}
+    {full && !mode && manage && cls.schedules.length > 0 && <GenerateForm cls={cls} onDone={onChanged} />}
+    {full && !mode && sessions && <button type="button" className="btn btn-ghost" onClick={() => setMode({ kind: 'extra' })}><CalendarPlus size={16} aria-hidden />{t('sch.extra')}</button>}
+    {mode?.kind === 'extra' && <ExtraSessionForm cls={cls} onDone={done} onCancel={() => setMode(null)} />}
+  </div>;
+}
+
+/** Drawer with everything needed to put a class on the timetable. */
+export function ScheduleDrawer({ classId, onClose, onChanged }: { classId: string; onClose: () => void; onChanged: () => void }) {
+  const t = useT(); const l = useLocale();
+  const [k, setK] = useState(0);
+  const { data: cls, loading, error } = useLoad<any>(`/classes/${classId}?k=${k}`, [classId, k]);
   return <Dialog open drawer onClose={onClose} title={t('sch.drawerTitle', { name: cls ? `${cls.code} · ${pick(cls, 'name', l)}` : '' })}>
     <State loading={loading && !cls} error={error}>
-      {cls && <div className="stack">
-        <section>
-          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ margin: 0 }}>{t('sch.slots')}</h3>
-            {manage && !mode && <button type="button" className="btn btn-primary btn-sm" onClick={() => setMode({ kind: 'add' })}><Plus size={15} aria-hidden />{t('sch.addSlot')}</button>}
-          </div>
-          {!cls.schedules.length ? <div className="alert alert-warn" style={{ marginTop: '.75rem' }}>{t('sch.noSlots')}</div> :
-            <ul className="list sch-list">{cls.schedules.map((s: any) => (
-              <li key={s.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: '.5rem', opacity: ended(s) ? 0.6 : 1 }}>
-                <span><b>{day(s.dayOfWeek, l)}</b> {time12(s.startTime, l)}–{time12(s.endTime, l)}{s.classroom ? ` · ${s.classroom.name}` : ''}
-                  {s.pausedAt && !ended(s) && <span className="chip chip-warn" style={{ marginInlineStart: '.4rem' }} title={s.pauseReason ?? ''}>{t('sch.paused')}</span>}
-                  <small className="muted" style={{ display: 'block' }}>{t('sch.validFrom')} {String(s.validFrom).slice(0, 10)}{s.validUntil ? ` · ${t('sch.validUntil')} ${String(s.validUntil).slice(0, 10)}` : ''}</small></span>
-                {ended(s) ? <span className="chip">{t('sch.ended')}</span> : manage && !mode && <span className="row" style={{ gap: '.25rem' }}>
-                  <button type="button" className="icon-btn" aria-label={t('sch.editSlot')} title={t('sch.editSlot')} onClick={() => setMode({ kind: 'edit', slot: s })}><Pencil size={16} /></button>
-                  {s.pausedAt
-                    ? <button type="button" className="icon-btn" aria-label={t('sch.resume')} title={t('sch.resume')} disabled={resuming} onClick={() => resume(s)}><Play size={16} /></button>
-                    : <button type="button" className="icon-btn" aria-label={t('sch.pause')} title={t('sch.pause')} onClick={() => setMode({ kind: 'pause', slot: s })}><Pause size={16} /></button>}
-                  <button type="button" className="icon-btn" aria-label={t('sch.endSlot')} title={t('sch.endSlot')} onClick={() => setMode({ kind: 'end', slot: s })}><Square size={16} /></button>
-                </span>}
-              </li>))}</ul>}
-        </section>
-        {mode?.kind === 'add' && <SlotForm cls={cls} rooms={branchRooms} onDone={done} onCancel={() => setMode(null)} />}
-        {mode?.kind === 'edit' && <SlotForm cls={cls} slot={mode.slot} rooms={branchRooms} onDone={done} onCancel={() => setMode(null)} />}
-        {mode?.kind === 'end' && <EndSlotForm slot={mode.slot} onDone={done} onCancel={() => setMode(null)} />}
-        {mode?.kind === 'pause' && <EndSlotForm pause slot={mode.slot} onDone={done} onCancel={() => setMode(null)} />}
-        {!mode && manage && cls.schedules.length > 0 && <GenerateForm cls={cls} onDone={() => { setK(k + 1); onChanged(); }} />}
-        {!mode && sessions && <button type="button" className="btn btn-ghost" onClick={() => setMode({ kind: 'extra' })}><CalendarPlus size={16} aria-hidden />{t('sch.extra')}</button>}
-        {mode?.kind === 'extra' && <ExtraSessionForm cls={cls} onDone={done} onCancel={() => setMode(null)} />}
-      </div>}
+      {cls && <WeeklyTimes full cls={cls} onChanged={() => { setK((x) => x + 1); onChanged(); }} />}
     </State>
   </Dialog>;
 }
