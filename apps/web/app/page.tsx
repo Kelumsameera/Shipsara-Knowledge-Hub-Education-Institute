@@ -142,11 +142,13 @@ export default async function Home() {
           <div className="wrap">
             <h2 id="teachers-title">{t(locale, 'web.teachersTitle')}</h2>
             {teachers && teachers.length ? (
-              <div className="grid">
+              <div className="grid home-teachers">
                 {teachers.map((tr) => (
                   <article key={tr.id} className="panel">
-                    <TeacherAvatar teacher={tr} name={si ? tr.fullNameSi || tr.fullName : tr.fullName} />
-                    <h3>{si ? tr.fullNameSi || tr.fullName : tr.fullName}</h3>
+                    <div className="home-teacher-head">
+                      <TeacherAvatar teacher={tr} name={si ? tr.fullNameSi || tr.fullName : tr.fullName} />
+                      <h3>{si ? tr.fullNameSi || tr.fullName : tr.fullName}</h3>
+                    </div>
                     {(si ? tr.bioSi || tr.bio : tr.bio) && <p>{si ? tr.bioSi || tr.bio : tr.bio}</p>}
                     {tr.qualifications && <p className="muted">{tr.qualifications}</p>}
                     {tr.classTeachers.length > 0 && <p className="muted">{tr.classTeachers.slice(0, 4).map((c) => (si ? c.class.nameSi || c.class.nameEn : c.class.nameEn)).join(', ')}{tr.classTeachers.length > 4 ? ' …' : ''}</p>}
