@@ -100,6 +100,8 @@ export function errorMessage(e: unknown, t: (k: string) => string) {
     return t(m ?? 'validation.required');
   }
   if (c === 'CONTACT_IN_USE') return t('errors.contactInUse');
+  if (c === 'IDENTIFIER_IN_USE') return t('errors.identifierInUse');
+  if (c === 'CONTACT_REQUIRED') return t('errors.contactRequired');
   if (c === 'VIDEO_STORAGE_NOT_CONFIGURED') return t('errors.videoStorage');
   return t('errors.generic');
 }

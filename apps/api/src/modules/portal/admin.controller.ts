@@ -3,7 +3,8 @@ import { sendCriticalSoon } from '../../common/dispatch';
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import type { Prisma } from '@skh/database';
-import { paginationSchema, orderFrom, lkPhone } from '@skh/validation';
+import { paginationSchema, orderFrom, lkPhone, password as passwordRule } from '@skh/validation';
+import { hashPassword } from '../auth/auth.service';
 import { PERMISSIONS } from '@skh/config';
 import { Auth, AuthContext, PrismaService, ZodPipe, Errors, RequirePermissions, audit, emit, randomToken, sha256, branchFilter } from '../../common/core';
 
@@ -15,6 +16,14 @@ const inviteSchema = z.object({
   phone: z.string().trim().regex(/^\+94\d{9}$/).optional(),
   roleKey: z.string().max(60), branchId: z.string().uuid().nullable().optional(), position: z.string().max(80).optional(),
 }).strict().refine((v) => v.email || v.phone, { message: 'CONTACT_REQUIRED' });
+const profileSchema = z.object({
+  displayName: z.string().trim().min(2).max(120).optional(),
+  username: z.string().trim().toUpperCase().regex(/^[A-Z0-9._-]{3,40}$/, 'validation.username').nullable().optional(),
+  email: z.string().trim().toLowerCase().email().nullable().optional(),
+  phone: z.string().trim().regex(/^\+94\d{9}$/).nullable().optional(),
+  locale: z.enum(['si', 'en']).optional(),
+}).strict();
+const setPasswordSchema = z.object({ password: passwordRule, revokeSessions: z.boolean().default(true) }).strict();
 const roleSchema = z.object({ name: z.string().trim().min(2).max(60), description: z.string().max(300).optional(), permissions: z.array(z.enum(PERMISSIONS)).max(PERMISSIONS.length) }).strict();
 const auditQuery = paginationSchema.extend({ action: z.string().max(80).optional(), resource: z.string().max(60).optional(), actorId: z.string().uuid().optional(), from: z.coerce.date().optional(), to: z.coerce.date().optional() });
 
@@ -48,12 +57,12 @@ export class AccessAdminController {
       deletedAt: null, ...this.userScope(a),
       roles: { some: { role: { key: q.role ? q.role : { notIn: ['STUDENT', 'PARENT'] } }, ...(a.branchIds === null ? {} : { branchId: { in: a.branchIds } }) } },
       ...(q.status ? { status: q.status } : {}),
-      ...(q.q ? { OR: [{ displayName: { contains: q.q, mode: 'insensitive' } }, { email: { contains: q.q.toLowerCase() } }, { phone: { contains: q.q } }] } : {}),
+      ...(q.q ? { OR: [{ displayName: { contains: q.q, mode: 'insensitive' } }, { email: { contains: q.q.toLowerCase() } }, { phone: { contains: q.q } }, { username: { contains: q.q.toUpperCase() } }] } : {}),
     };
     const [rows, total] = await Promise.all([
       this.db.user.findMany({
         where, skip: (q.page - 1) * q.pageSize, take: q.pageSize, orderBy: orderFrom(q.sort, { name: 'displayName', status: 'status', lastLogin: 'lastLoginAt', created: 'createdAt' }, { createdAt: 'desc' }),
-        select: { id: true, displayName: true, email: true, phone: true, status: true, lastLoginAt: true, createdAt: true, mfaEnabled: true, roles: { select: { id: true, branchId: true, role: { select: { id: true, key: true, name: true } }, branch: { select: { name: true } } } } },
+        select: { id: true, displayName: true, username: true, email: true, phone: true, locale: true, status: true, lockedUntil: true, lastLoginAt: true, createdAt: true, mfaEnabled: true, roles: { select: { id: true, branchId: true, role: { select: { id: true, key: true, name: true } }, branch: { select: { name: true } } } } },
       }),
       this.db.user.count({ where }),
     ]);
@@ -79,6 +88,69 @@ export class AccessAdminController {
     });
     sendCriticalSoon(this.db, invited.id);
     return { data: invited };
+  }
+
+  /** Loads a user the actor may administer: in scope, not themselves, not more privileged. */
+  private async manageable(a: AuthContext, id: string) {
+    if (id === a.userId) throw Errors.badRequest('CANNOT_CHANGE_SELF');
+    const u = await this.db.user.findFirst({ where: { id, deletedAt: null, ...this.userScope(a) }, include: { roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } } } });
+    if (!u) throw Errors.notFound();
+    if (u.roles.some((r) => (r.role.key === 'SUPER_ADMIN' && a.role !== 'SUPER_ADMIN') || r.role.permissions.some((p) => !a.permissions.includes(p.permission.key)))) throw Errors.forbidden('PRIVILEGE_ESCALATION');
+    return u;
+  }
+
+  @Get('users/:id') @RequirePermissions('users.read')
+  async user(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    const u = await this.db.user.findFirst({ where: { id, deletedAt: null, ...this.userScope(a) }, select: { id: true, displayName: true, username: true, email: true, phone: true, locale: true, status: true, mfaEnabled: true, lockedUntil: true, lastLoginAt: true, createdAt: true, roles: { select: { role: { select: { key: true, name: true } }, branch: { select: { name: true } } } } } });
+    if (!u) throw Errors.notFound();
+    return { data: u };
+  }
+
+  @Patch('users/:id') @RequirePermissions('users.manage')
+  async updateProfile(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(profileSchema)) b: z.infer<typeof profileSchema>) {
+    const u = await this.manageable(a, id);
+    const data: Prisma.UserUpdateInput = {};
+    const changed: Record<string, { before: unknown; after: unknown }> = {};
+    for (const k of ['displayName', 'username', 'email', 'phone', 'locale'] as const) {
+      if (b[k] === undefined || b[k] === u[k]) continue;
+      (data as any)[k] = b[k]; changed[k] = { before: u[k], after: b[k] };
+    }
+    if (!Object.keys(changed).length) return { data: { ok: true } };
+    if (b.email === null && b.phone === null && !(b.username ?? u.username)) throw Errors.badRequest('CONTACT_REQUIRED');
+    const unique = [changed.username && b.username ? { username: b.username } : null, changed.email && b.email ? { email: b.email } : null, changed.phone && b.phone ? { phone: b.phone } : null].filter(Boolean) as Prisma.UserWhereInput[];
+    if (unique.length && await this.db.user.findFirst({ where: { id: { not: id }, OR: unique } })) throw Errors.conflict('IDENTIFIER_IN_USE');
+    if (changed.email) data.emailVerifiedAt = null;
+    if (changed.phone) data.phoneVerifiedAt = null;
+    const loginChanged = !!(changed.username || changed.email || changed.phone);
+    await this.db.$transaction(async (tx) => {
+      await tx.user.update({ where: { id }, data });
+      if (changed.displayName) await tx.staff.updateMany({ where: { userId: id }, data: { fullName: b.displayName! } });
+      if (loginChanged) await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+      await audit(tx, a, 'user.profile.changed', 'User', id, changed);
+    });
+    return { data: { ok: true, sessionsRevoked: loginChanged } };
+  }
+
+  @Post('users/:id/password') @HttpCode(204) @RequirePermissions('users.manage')
+  async setPassword(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(setPasswordSchema)) b: z.infer<typeof setPasswordSchema>) {
+    const u = await this.manageable(a, id);
+    if (u.status === 'INVITED') throw Errors.badRequest('NOT_ACCEPTED');
+    const passwordHash = await hashPassword(b.password);
+    await this.db.$transaction(async (tx) => {
+      await tx.user.update({ where: { id }, data: { passwordHash, failedLogins: 0, lockedUntil: null } });
+      if (b.revokeSessions) await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+      await emit(tx, 'auth.password_changed', { userId: id, via: 'admin', nonce: randomToken(12) });
+      await audit(tx, a, 'user.password.set', 'User', id, { revokeSessions: b.revokeSessions });
+    });
+  }
+
+  @Post('users/:id/unlock') @HttpCode(204) @RequirePermissions('users.manage')
+  async unlock(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    await this.manageable(a, id);
+    await this.db.$transaction(async (tx) => {
+      await tx.user.update({ where: { id }, data: { failedLogins: 0, lockedUntil: null } });
+      await audit(tx, a, 'user.unlocked', 'User', id, {});
+    });
   }
 
   @Post('users/:id/status') @HttpCode(204) @RequirePermissions('users.manage')
