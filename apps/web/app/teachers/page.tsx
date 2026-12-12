@@ -27,15 +27,19 @@ export default async function TeachersPage() {
           <p className="cms-lead">{t(locale, 'web.teachersLead')}</p>
         </div></div></section>
         <section className="section"><div className="wrap">
-          {teachers.length ? <div className="teacher-grid">
+          {teachers.length ? <div className="teacher-grid home-teachers">
             {teachers.map((tr) => {
               const name = si ? tr.fullNameSi || tr.fullName : tr.fullName; const bio = si ? tr.bioSi || tr.bio : tr.bio;
               return (
                 <article key={tr.id} className="panel teacher-card">
-                  <TeacherAvatar teacher={tr} name={name} />
-                  <h2>{name}</h2>
-                  {tr.qualifications && <p className="teacher-qual"><GraduationCap size={16} aria-hidden />{tr.qualifications}</p>}
-                  {(si ? tr.subjectsSi || tr.subjects : tr.subjects) && <p className="teacher-subjects">{si ? tr.subjectsSi || tr.subjects : tr.subjects}</p>}
+                  <div className="home-teacher-head">
+                    <TeacherAvatar teacher={tr} name={name} />
+                    <div>
+                      <h2>{name}</h2>
+                      {tr.qualifications && <p className="teacher-qual"><GraduationCap size={16} aria-hidden />{tr.qualifications}</p>}
+                      {(si ? tr.subjectsSi || tr.subjects : tr.subjects) && <p className="teacher-subjects">{si ? tr.subjectsSi || tr.subjects : tr.subjects}</p>}
+                    </div>
+                  </div>
                   {bio && <p>{bio}</p>}
                   {tr.classTeachers.length > 0 && <ul className="teacher-classes">{tr.classTeachers.map((c, i) => <li key={i}>{si ? c.class.nameSi || c.class.nameEn : c.class.nameEn}</li>)}</ul>}
                 </article>
