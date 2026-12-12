@@ -80,6 +80,8 @@ check('admin list shows another teacher\'s class', (await listed(admin, 'SKH-202
 const teacherSees = await listed(teacher, 'SKH-2026-000001');
 check('teacher list shows only classes they teach', teacherSees.some((e) => e.class.id === c1id) && !teacherSees.some((e) => e.class.id === c2.body.data.id), JSON.stringify(teacherSees));
 await call('DELETE', `/students/${seeded.id}/enrollments/${c2.body.data.id}`, admin);
+const detail = (await call('GET', `/students/${seeded.id}`, admin)).body.data.enrollments;
+check('student detail includes the subject of each class', detail.length > 0 && detail.every((e) => !!e.class.subject?.nameEn), JSON.stringify(detail));
 check('raise capacity promotes waitlist', (await call('PATCH', `/classes/${c1id}`, admin, { capacity: 3 })).status === 200 && (await call('GET', `/classes/${c1id}`, admin)).body.data.waitlisted === 0);
 check('capacity below enrolled refused', (await call('PATCH', `/classes/${c1id}`, admin, { capacity: 1 })).status === 409);
 

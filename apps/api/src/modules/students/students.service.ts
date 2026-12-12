@@ -307,11 +307,12 @@ export class StudentsService {
     const active = await tx.enrollment.count({
       where: { classId, status: "ACTIVE" },
     });
-    if (active < cls.capacity)
-      await tx.enrollment.update({
-        where: { id: enrollmentId },
-        data: { status: "ACTIVE" },
-      });
+    if (active >= cls.capacity) return false;
+    await tx.enrollment.update({
+      where: { id: enrollmentId },
+      data: { status: "ACTIVE" },
+    });
+    return true;
   }
 
   async reject(auth: AuthContext, id: string, reason: string) {
@@ -405,7 +406,13 @@ export class StudentsService {
         where: { classId, status: "WAITLISTED", student: { status: "ACTIVE" } },
         orderBy: { enrolledAt: "asc" },
       });
-      if (next) await this.activateEnrollment(tx, next.id, classId);
+      if (next && (await this.activateEnrollment(tx, next.id, classId)))
+        await emit(
+          tx,
+          "enrollment.confirmed",
+          { studentId: next.studentId, classId, enrollmentId: next.id },
+          `enrollment.confirmed:${next.id}:${Date.now()}`,
+        );
       await audit(
         tx,
         auth,
@@ -563,6 +570,7 @@ export class StudentsService {
                 nameEn: true,
                 nameSi: true,
                 mode: true,
+                subject: { select: { id: true, nameEn: true, nameSi: true } },
               },
             },
           },

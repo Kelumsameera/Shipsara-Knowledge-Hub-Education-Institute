@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Image, Pencil, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { GuardianEditDialog } from "@/components/GuardianEdit";
+import { StudentClasses } from "@/components/StudentClasses";
 import { useLocale, useT } from "@/lib/i18n";
 import { api, errorMessage, fetchPrivateDataUrl } from "@/lib/api";
 import { PortalShell, can, useMe } from "@/components/Portal";
@@ -330,6 +331,10 @@ function RemoveStudentDialog({ student, onClose, onDone }: { student: any; onClo
 
 /** Edit a student's details and open their parents for editing. Only changed fields are sent. */
 function EditStudentDialog({ id, onClose, onDone }: { id: string; onClose: () => void; onDone: () => void }) {
+  // Class changes are saved at once, so closing without Save must still refresh the list.
+  const [classesChanged, setClassesChanged] = useState(false);
+  const [classesBusy, setClassesBusy] = useState(false);
+  const close = () => { if (!classesBusy) (classesChanged ? onDone : onClose)(); };
   const t = useT(); const l = useLocale(); const me = useMe(); const toast = useToast();
   const [s, setS] = useState<any>(null); const [grades, setGrades] = useState<any[]>([]);
   const [f, setF] = useState<Record<string, string>>({});
@@ -358,13 +363,15 @@ function EditStudentDialog({ id, onClose, onDone }: { id: string; onClose: () =>
     setBusy(false);
   }
   return (
-    <Dialog open onClose={onClose} title={t("se.title")} footer={<>
-      <button type="button" className="btn btn-ghost" onClick={onClose}>{t("actions.cancel")}</button>
-      <button type="button" className="btn btn-primary" disabled={busy || !s || (f.fullNameEn ?? "").trim().length < 2 || !f.dateOfBirth} onClick={() => void save()}>{t("actions.save")}</button>
+    <Dialog open onClose={close} title={t("se.title")} footer={<>
+      <button type="button" className="btn btn-ghost" onClick={close}>{t("actions.cancel")}</button>
+      <button type="button" className="btn btn-primary" disabled={busy || classesBusy || !s || (f.fullNameEn ?? "").trim().length < 2 || !f.dateOfBirth} onClick={() => void save()}>{t("actions.save")}</button>
     </>}>
       {err && <div className="alert alert-bad" role="alert">{err}</div>}
       {!s ? <p className="muted" aria-busy="true">{t("web.loading")}</p> : (<>
         <p className="muted" style={{ marginTop: 0 }}>{s.studentNo ? `${t("dashboard.studentId")}: ${s.studentNo} · ` : ""}{t("se.idNote")}</p>
+        <StudentClasses student={s} canManage={can(me, "enrollments.manage")} onBusy={(b) => { setClassesBusy(b); setClassesChanged(true); }} />
+        <h3 style={{ fontSize: "1rem", margin: "1rem 0 .25rem" }}>{t("sc.details")}</h3>
         <div className="form-grid">
           <label>{t("st.fullNameEn")} *<input value={f.fullNameEn} onChange={set("fullNameEn")} required maxLength={150} /></label>
           <label>{t("st.fullNameSi")}<input value={f.fullNameSi} onChange={set("fullNameSi")} maxLength={150} /></label>
