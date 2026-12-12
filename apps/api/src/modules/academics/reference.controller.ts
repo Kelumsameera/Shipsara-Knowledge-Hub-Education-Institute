@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import { ApiTags } from '@nestjs/swagger';
 import { z, ZodTypeAny } from 'zod';
 import { paginationSchema } from '@skh/validation';
-import { Auth, AuthContext, PrismaService, ZodPipe, Errors, audit } from '../../common/core';
+import { Auth, AuthContext, PrismaService, ZodPipe, patchOf, Errors, audit } from '../../common/core';
 
 const date = z.coerce.date();
 const lkPhoneOpt = z.string().max(20).optional().nullable();
@@ -104,7 +104,7 @@ export class ReferenceController {
     const before = await this.delegate(e).findUnique({ where: { id } });
     if (!before) throw Errors.notFound();
     this.scopeBranch(a, e, before[e.branchField ?? '']);
-    const data = new ZodPipe(e.create.partial() as ZodTypeAny).transform(body) as Record<string, any>;
+    const data = new ZodPipe(patchOf(e.create as z.ZodObject) as ZodTypeAny).transform(body) as Record<string, any>;
     if (e.branchField && data[e.branchField]) this.scopeBranch(a, e, data[e.branchField]);
     const row = await this.db.$transaction(async (tx) => {
       if (name === 'academic-years' && data.isCurrent) await tx.academicYear.updateMany({ where: { NOT: { id } }, data: { isCurrent: false } });

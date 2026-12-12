@@ -28,7 +28,7 @@ import {
   AuthContext,
   Public,
   RequirePermissions,
-  ZodPipe,
+  ZodPipe, patchOf,
 } from "../../common/core";
 import {
   Upload,
@@ -126,7 +126,7 @@ export class StudentsController {
     @Param("id", ParseUUIDPipe) id: string,
     @Body(
       new ZodPipe(
-        studentRegistrationSchema.partial().omit({
+        patchOf(studentRegistrationSchema).omit({
           consentDataProcessing: true,
           consentRecording: true,
           guardian: true,

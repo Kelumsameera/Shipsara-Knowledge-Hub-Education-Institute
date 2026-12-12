@@ -147,6 +147,18 @@ export class FinanceService {
         },
       },
     });
+    // Students in classes that have no fee yet get no invoice; report them so nobody is missed unnoticed.
+    const noFee = await this.db.enrollment.count({
+      where: {
+        status: "ACTIVE",
+        class: {
+          monthlyFee: 0,
+          isActive: true,
+          ...(classId ? { id: classId } : {}),
+          ...(a.branchIds ? { branchId: { in: a.branchIds } } : {}),
+        },
+      },
+    });
     let created = 0,
       skipped = 0;
     for (const e of enrollments) {
@@ -189,9 +201,9 @@ export class FinanceService {
       "invoices.generated_monthly",
       "Invoice",
       undefined,
-      { month, classId, created, skipped },
+      { month, classId, created, skipped, noFee },
     );
-    return { created, skipped };
+    return { created, skipped, noFee };
   }
 
   async voidInvoice(a: AuthContext, id: string, reason: string) {

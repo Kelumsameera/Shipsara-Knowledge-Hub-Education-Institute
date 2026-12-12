@@ -19,7 +19,7 @@ export function ClassList({ classes, locale }: { classes: PublicClass[]; locale:
         <li key={c.id} className="class-item">
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <h3 style={{ margin: 0 }}>{si ? c.nameSi || c.nameEn : c.nameEn}</h3>
-            <span className="fee">{money(c.monthlyFee, locale)} <small className="muted" style={{ fontSize: '1rem', fontWeight: 500 }}>{t(locale, 'web.perMonth')}</small></span>
+            <span className="fee">{c.monthlyFee > 0 ? <>{money(c.monthlyFee, locale)} <small className="muted" style={{ fontSize: '1rem', fontWeight: 500 }}>{t(locale, 'web.perMonth')}</small></> : <small className="muted" style={{ fontSize: '1rem', fontWeight: 500 }}>{t(locale, 'web.feeAsk')}</small>}</span>
           </div>
           <div className="row muted">
             <span className="chip">{t(locale, modeKey(c.mode))}</span>

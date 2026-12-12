@@ -6,7 +6,7 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaClient, Prisma } from '@skh/database';
 import type { Request, Response, NextFunction } from 'express';
-import { ZodSchema } from 'zod';
+import { z, ZodSchema } from 'zod';
 import { randomUUID, createCipheriv, createDecipheriv, randomBytes, createHash, createHmac, timingSafeEqual } from 'crypto';
 import { formatSequence } from '@skh/config';
 
@@ -92,6 +92,15 @@ export class ZodPipe implements PipeTransform {
     if (!r.success) throw Errors.badRequest('VALIDATION', r.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })));
     return r.data;
   }
+}
+
+/**
+ * The PATCH version of a create schema: every field optional and no defaults. Plain `.partial()` still fills in
+ * defaults for missing fields, so editing one field would silently reset the others (an online class became physical).
+ */
+export function patchOf<T extends z.ZodObject>(schema: T): ReturnType<T['partial']> {
+  const bare = Object.fromEntries(Object.entries(schema.shape).map(([k, v]) => [k, v instanceof z.ZodDefault ? v.removeDefault() : v]));
+  return schema.extend(bare as z.ZodRawShape).partial() as ReturnType<T['partial']>;
 }
 
 // ── Auth context ────────────────────────────────────────

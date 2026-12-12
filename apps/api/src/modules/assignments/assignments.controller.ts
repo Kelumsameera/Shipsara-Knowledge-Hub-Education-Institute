@@ -3,7 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { z } from 'zod';
-import { Auth, AuthContext, Errors, PrismaService, ZodPipe, audit, emit } from '../../common/core';
+import { Auth, AuthContext, Errors, PrismaService, ZodPipe, patchOf, audit, emit } from '../../common/core';
 import { AccessService } from '../../common/access.service';
 import { persistFile, sendStored } from '../../common/stored';
 import { Upload, acceptUpload, discard, privateUpload, safeName, mimeOf } from '../../common/files';
@@ -58,7 +58,7 @@ export class AssignmentsController {
   }
 
   @Patch('assignments/:id')
-  async update(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(body.omit({ classId: true }).partial())) b: Partial<z.infer<typeof body>>) {
+  async update(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(patchOf(body.omit({ classId: true })))) b: Partial<z.infer<typeof body>>) {
     await this.staff(a, id);
     return { data: await this.db.assignment.update({ where: { id }, data: b }) };
   }
