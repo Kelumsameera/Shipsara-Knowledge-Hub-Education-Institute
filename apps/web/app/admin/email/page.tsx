@@ -8,9 +8,14 @@ import { Deliveries } from '@/components/Deliveries';
 import { useLoad, State } from '@/components/Views';
 import { useToast } from '@/components/Ui';
 
+/** The signed-in user is only available inside PortalShell, so permission checks must live in a child component. */
+function IfCan({ permission, children }: { permission: string; children: React.ReactNode }) {
+  return can(useMe(), permission) ? <>{children}</> : null;
+}
+
 /** Email dashboard: service status, counts, test email, and the delivery log with retry. */
 export default function Page() {
-  const t = useT(); const l = useLocale(); const toast = useToast(); const me = useMe();
+  const t = useT(); const l = useLocale(); const toast = useToast();
   const [k, setK] = useState(0);
   const { data: d, loading, error } = useLoad<any>(`/notifications/deliveries/summary?channel=EMAIL&k=${k}`, [k]);
   const [to, setTo] = useState('');
@@ -39,10 +44,10 @@ export default function Page() {
             </div>
             <p style={{ margin: 0 }}><span className={`chip ${smtp?.configured && !smtp.sandbox && smtp.relay ? 'chip-ok' : 'chip-warn'}`}>{status}</span>{smtp?.host ? <span className="muted"> · {smtp.host} · {smtp.from}</span> : null}</p>
             {smtp?.lastTest && <p className="muted" style={{ margin: 0 }}>{t('com.emLastTest')}: {smtp.lastTest.ok ? '✓' : '✗'} {smtp.lastTest.code} · {when(smtp.lastTest.at)}</p>}
-            {smtp?.configured && can(me, 'integrations.manage') && <form className="row" onSubmit={sendTest} style={{ gap: '.5rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            {smtp?.configured && <IfCan permission="integrations.manage"><form className="row" onSubmit={sendTest} style={{ gap: '.5rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <div className="field" style={{ flex: '1 1 240px', margin: 0 }}><label htmlFor="em-to">{t('com.emTestTo')}</label><input id="em-to" type="email" placeholder={smtp.from ?? ''} value={to} onChange={(e) => setTo(e.target.value)} /></div>
               <button type="submit" className="btn btn-primary" disabled={busy}><Send size={15} aria-hidden />{t('com.emTestSend')}</button>
-            </form>}
+            </form></IfCan>}
           </section>
           <div className="health-grid">
             <Stat label={t('com.emTotal')} value={d.total} />
