@@ -1,37 +1,50 @@
 import Link from 'next/link';
+import { CalendarDays, MapPin, UserRound } from 'lucide-react';
 import { t } from '@skh/i18n';
 import type { Locale } from '@skh/i18n';
 import { money, day, time12, modeKey } from '@/lib/format';
+import { ClassBanner } from '@/components/ClassBanner';
 
 export interface PublicClass {
   id: string; code: string; nameEn: string; nameSi: string | null; mode: string; monthlyFee: number; seatsLeft: number;
-  subject: { nameEn: string; nameSi: string }; grade: { id: string; nameEn: string; nameSi: string } | null; branch: { name: string; nameSi: string | null };
+  subject: { code?: string; nameEn: string; nameSi: string }; grade: { id: string; nameEn: string; nameSi: string } | null; branch: { name: string; nameSi: string | null };
   schedules: { dayOfWeek: number; startTime: string; endTime: string }[]; teachers: { teacher: { id: string; fullName: string; fullNameSi: string | null } }[];
   descriptionEn: string | null; descriptionSi: string | null;
 }
 
-export function ClassList({ classes, locale }: { classes: PublicClass[]; locale: Locale }) {
+/** A short selection that takes one class from each subject in turn, so the home page shows the whole range. */
+export function pickVaried(classes: PublicClass[], n: number): PublicClass[] {
+  const groups = new Map<string, PublicClass[]>();
+  for (const c of classes) groups.set(c.subject.nameEn, [...(groups.get(c.subject.nameEn) ?? []), c]);
+  const out: PublicClass[] = [];
+  for (let i = 0; out.length < Math.min(n, classes.length); i++) for (const g of groups.values()) if (g[i] && out.length < n) out.push(g[i]!);
+  return out;
+}
+
+export function ClassList({ classes, locale, heading: Heading = 'h2' }: { classes: PublicClass[]; locale: Locale; heading?: 'h2' | 'h3' }) {
   if (!classes.length) return <p className="muted">{t(locale, 'web.noClasses')}</p>;
   const si = locale === 'si';
   return (
-    <ul className="list" aria-label={t(locale, 'web.classesTitle')}>
+    <ul className="class-cards" aria-label={t(locale, 'web.classesTitle')}>
       {classes.map((c) => (
-        <li key={c.id} className="class-item">
-          <div className="row" style={{ justifyContent: 'space-between' }}>
-            <h3 style={{ margin: 0 }}>{si ? c.nameSi || c.nameEn : c.nameEn}</h3>
-            <span className="fee">{c.monthlyFee > 0 ? <>{money(c.monthlyFee, locale)} <small className="muted" style={{ fontSize: '1rem', fontWeight: 500 }}>{t(locale, 'web.perMonth')}</small></> : <small className="muted" style={{ fontSize: '1rem', fontWeight: 500 }}>{t(locale, 'web.feeAsk')}</small>}</span>
-          </div>
-          <div className="row muted">
+        <li key={c.id} className="panel class-card">
+          <ClassBanner c={c} si={si} />
+          <div className="class-card-chips">
+            <span className="chip">{si ? c.subject.nameSi : c.subject.nameEn}</span>
             <span className="chip">{t(locale, modeKey(c.mode))}</span>
-            {c.grade && <span>{si ? c.grade.nameSi : c.grade.nameEn}</span>}
-            <span>{si ? c.subject.nameSi : c.subject.nameEn}</span>
-            <span>{si ? c.branch.nameSi || c.branch.name : c.branch.name}</span>
           </div>
-          {c.schedules.length > 0 && <div>{c.schedules.map((s, i) => <span key={i} style={{ marginRight: '1rem' }}>{day(s.dayOfWeek, locale)} {time12(s.startTime, locale)}–{time12(s.endTime, locale)}</span>)}</div>}
-          {c.teachers.length > 0 && <div className="muted">{t(locale, 'web.teacherBy')}: {c.teachers.map((x) => (si ? x.teacher.fullNameSi || x.teacher.fullName : x.teacher.fullName)).join(', ')}</div>}
-          <div className="row" style={{ marginTop: '.4rem' }}>
-            <span className={c.seatsLeft > 0 ? 'chip chip-ok' : 'chip chip-warn'}>{c.seatsLeft > 0 ? `✓ ${t(locale, 'web.seatsLeft', { n: c.seatsLeft })}` : `⏳ ${t(locale, 'web.full')}`}</span>
-            <Link className="btn btn-primary btn-sm" href={`/register?class=${c.id}`}>{t(locale, 'nav.register')}</Link>
+          <Heading className="class-card-title">{si ? c.nameSi || c.nameEn : c.nameEn}</Heading>
+          <ul className="class-card-facts">
+            <li><MapPin size={16} aria-hidden /><span>{si ? c.branch.nameSi || c.branch.name : c.branch.name}</span></li>
+            {c.schedules.length > 0 && <li><CalendarDays size={16} aria-hidden /><span>{c.schedules.map((s, i) => <span key={i} className="class-card-time">{day(s.dayOfWeek, locale)} {time12(s.startTime, locale)}–{time12(s.endTime, locale)}</span>)}</span></li>}
+            {c.teachers.length > 0 && <li><UserRound size={16} aria-hidden /><span><span className="sr-only">{t(locale, 'web.teacherBy')}: </span>{c.teachers.map((x) => (si ? x.teacher.fullNameSi || x.teacher.fullName : x.teacher.fullName)).join(', ')}</span></li>}
+          </ul>
+          <div className="class-card-foot">
+            <div className="class-card-fee">{c.monthlyFee > 0 ? <><b>{money(c.monthlyFee, locale)}</b> <small className="muted">{t(locale, 'web.perMonth')}</small></> : <span className="muted">{t(locale, 'web.feeAsk')}</span>}</div>
+            <div className="row">
+              <Link className="btn btn-primary btn-sm" href={`/register?class=${c.id}`} aria-label={`${t(locale, 'nav.register')}: ${si ? c.nameSi || c.nameEn : c.nameEn}`}>{t(locale, 'nav.register')}</Link>
+              <span className={c.seatsLeft > 0 ? 'chip chip-ok' : 'chip chip-warn'}>{c.seatsLeft > 0 ? t(locale, 'web.seatsLeft', { n: c.seatsLeft }) : t(locale, 'web.full')}</span>
+            </div>
           </div>
         </li>
       ))}

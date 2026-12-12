@@ -71,7 +71,7 @@ export class PublicController {
       where: { isActive: true, isPublic: true, ...(q.gradeId ? { gradeId: q.gradeId } : {}), ...(q.subjectId ? { subjectId: q.subjectId } : {}), ...(q.mode ? { mode: q.mode as never } : {}), ...(q.branchId ? { branchId: q.branchId } : {}) },
       select: {
         id: true, code: true, nameEn: true, nameSi: true, mode: true, medium: true, monthlyFee: true, capacity: true, descriptionEn: true, descriptionSi: true,
-        subject: { select: { nameEn: true, nameSi: true } }, grade: { select: { id: true, nameEn: true, nameSi: true } }, branch: { select: { name: true, nameSi: true } },
+        subject: { select: { code: true, nameEn: true, nameSi: true } }, grade: { select: { id: true, nameEn: true, nameSi: true } }, branch: { select: { name: true, nameSi: true } },
         schedules: { where: { OR: [{ validUntil: null }, { validUntil: { gte: new Date() } }] }, select: { dayOfWeek: true, startTime: true, endTime: true } },
         teachers: { where: { teacher: { isPublic: true } }, select: { teacher: { select: { id: true, fullName: true, fullNameSi: true } } } },
         _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } },

@@ -1,0 +1,39 @@
+import Image from 'next/image';
+import { BookOpenText, FlaskConical, GraduationCap, Languages, Monitor, Shapes, type LucideIcon } from 'lucide-react';
+
+interface BannerClass { nameEn: string; nameSi: string | null; subject: { code?: string; nameEn: string; nameSi: string }; grade: { nameEn: string; nameSi: string } | null }
+
+/** Finished artwork that already carries its own title. */
+const READY: { match: RegExp; src: string }[] = [
+  { match: /ms office/i, src: '/course-banners/ms-office-multimedia.png' },
+  { match: /little coder/i, src: '/course-banners/little-coder.png' },
+];
+/** Photo and icon per subject. `photo` is the CSS class that frames the picture; `logo` adds the logo where the photo has none. */
+const STYLE: Record<string, { icon: LucideIcon; src: string; photo: string; logo: boolean }> = {
+  ENG: { icon: Languages, src: '/course-banners/basic-spoken-english.png', photo: 'is-top', logo: false },
+  SCI: { icon: FlaskConical, src: '/brand/classroom-learning.png', photo: 'is-left', logo: true },
+  SIN: { icon: BookOpenText, src: '/brand/login-hero.png', photo: 'is-hero', logo: true },
+  PRIMARY: { icon: Shapes, src: '/brand/login-hero.png', photo: 'is-hero', logo: true },
+  ICT: { icon: Monitor, src: '/course-banners/school-ict-classroom.png', photo: 'is-right', logo: true },
+};
+const OTHER = { icon: GraduationCap, src: '/brand/login-hero.png', photo: 'is-hero', logo: true };
+const SIZES = '(max-width: 640px) 100vw, 380px';
+
+/** Decorative picture for a class card. The same words follow as real text in the card, so it is hidden from screen readers. */
+export function ClassBanner({ c, si }: { c: BannerClass; si: boolean }) {
+  const ready = READY.find((r) => r.match.test(c.nameEn));
+  if (ready) return <div className="class-banner" aria-hidden><Image src={ready.src} alt="" fill sizes={SIZES} /></div>;
+  const s = STYLE[c.subject.code ?? ''] ?? OTHER; const Icon = s.icon;
+  // Names read "Subject – Grade"; show the two parts on separate lines.
+  const name = si ? c.nameSi || c.nameEn : c.nameEn; const cut = name.indexOf(' – ');
+  const title = cut > 0 ? name.slice(0, cut) : name;
+  const detail = cut > 0 ? name.slice(cut + 3) : c.grade ? (si ? c.grade.nameSi : c.grade.nameEn) : '';
+  return (
+    <div className="class-banner" aria-hidden>
+      <div className={`class-banner-photo ${s.photo}`}><Image src={s.src} alt="" fill sizes="(max-width: 640px) 170vw, 640px" /></div>
+      {s.logo && <span className="class-banner-logo"><Image src="/brand/logo.png" alt="" width={84} height={84} /></span>}
+      <svg className="class-banner-wave" viewBox="0 0 400 100" preserveAspectRatio="none"><path d="M0 14C110-10 250 46 400 12V100H0Z" fill="#FFC107" /><path d="M0 24C110 0 250 56 400 22V100H0Z" fill="#3B0A80" /></svg>
+      <div className="class-banner-text"><Icon size={30} strokeWidth={1.8} /><span><b>{title}</b>{detail && <small>{detail}</small>}</span></div>
+    </div>
+  );
+}

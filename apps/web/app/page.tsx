@@ -7,7 +7,7 @@ import { SiteHeader, SiteFooter, ContactList, SocialLinks } from '@/components/S
 import { ContactForm } from '@/components/ContactForm';
 import { WhatsappIcon } from '@/components/SocialIcons';
 import { contactFrom, directionsLink, waLink } from '@/lib/contact';
-import { ClassList, PublicClass } from '@/components/ClassList';
+import { ClassList, pickVaried, PublicClass } from '@/components/ClassList';
 
 interface Teacher { id: string; fullName: string; fullNameSi: string | null; bio: string | null; bioSi: string | null; qualifications: string | null; classTeachers: { class: { nameEn: string; nameSi: string | null } }[] }
 interface Catalog { branches: { id: string; name: string; nameSi: string | null; address: string | null; phone: string | null; email: string | null }[] }
@@ -119,9 +119,9 @@ export default async function Home() {
           <div className="wrap">
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <h2 id="classes-title">{t(locale, 'web.classesTitle')}</h2>
-              <Link href="/classes">{t(locale, 'web.viewAll')}</Link>
+              <Link href="/classes">{t(locale, 'web.viewAll')}{classes && classes.length > 9 ? ` (${classes.length})` : ''}</Link>
             </div>
-            {classes ? <ClassList classes={classes.slice(0, 6)} locale={locale} /> : <p className="alert alert-warn">{t(locale, 'errors.generic')}</p>}
+            {classes ? <ClassList classes={pickVaried(classes, 9)} locale={locale} heading="h3" /> : <p className="alert alert-warn">{t(locale, 'errors.generic')}</p>}
           </div>
         </section>
 
