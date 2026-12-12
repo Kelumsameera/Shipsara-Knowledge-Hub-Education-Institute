@@ -18,7 +18,7 @@ Open **Invoices**. You see invoices for students in your branch scope. All amoun
 
 ## Monthly class invoices
 
-1. On the **Finance** dashboard choose **Create monthly class invoices**.
+1. Open **Finance → Finance overview** and find **Create monthly class invoices**.
 2. Pick the **month** and choose **Create invoices**.
 3. One invoice is created per active enrolment in a class with a monthly fee, using the class's monthly fee. Invoices that already exist are skipped, so running it twice is safe. The result shows how many were created and how many already existed.
 

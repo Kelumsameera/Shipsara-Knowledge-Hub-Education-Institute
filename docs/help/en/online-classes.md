@@ -21,17 +21,17 @@ Online classes use Zoom. Meetings are created from the timetable once the Zoom i
 
 Open **Online classes**. Sessions are grouped into *Today*, *Upcoming* and *Missed classes*.
 
-- **Join class** opens about 15 minutes before the start.
-- If you cannot join, the reason is shown: *Opens 15 minutes before class*, *Class has ended*, *Cancelled*, *Not enrolled*, *Please settle overdue class fees* or *Link not ready yet*.
-- When a recording is ready, families of enrolled students get a message with a link.
+- **Join class** opens 15 minutes before the start. Only the student's own account can join; parents see the list of classes.
+- If a student cannot join, the reason is shown: *Opens 15 minutes before class*, *Class has ended*, *Cancelled*, *Not enrolled*, *Please settle overdue class fees* or *Link not ready yet*. Fees stop a student joining only when that class's fee is more than 30 days overdue.
+- When a recording is ready, families of enrolled students get a message. The portal does not show recordings yet; ask the institute how to watch it.
 
 ## Teachers
 
-Open **Online classes** and choose **Start class (host)** for your session. The list shows who has joined.
+Open **Online classes** and choose **Start class (host)** for your session. The **Joined** column shows how many times students have joined.
 
 ## Staff (*manage Zoom*)
 
-- **Admin → Online** shows the *Zoom connection*: *Connected to Zoom* or *Development mode (no Zoom credentials)*.
+- **Learning → Zoom meetings** shows the *Zoom connection*: *Connected to Zoom* or *Development mode (no Zoom credentials)*.
 - **Create / update meetings now** creates missing meetings and updates or cancels changed ones.
 - **Set manual link** lets you paste a meeting link for one session.
 - Cloud recording is used only when recording is enabled **and** recording consent is confirmed.

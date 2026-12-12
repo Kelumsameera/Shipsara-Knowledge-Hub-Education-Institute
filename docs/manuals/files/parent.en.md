@@ -1,6 +1,6 @@
 # Parent manual
 
-*Sipsara Knowledge Hub · Generated 2026-12-11*
+*Sipsara Knowledge Hub · Generated 2026-12-12*
 
 ## About this manual
 
@@ -45,11 +45,11 @@ Switch between සිංහල and English with the language button in the heade
 ### How accounts are created
 
 - **Students and parents** do not sign up themselves. After the institute approves a registration, the student and the verified parents receive an invitation by SMS or email with a link to set a password.
-- **Staff accounts** are created by an administrator in **Users**.
+- **Staff accounts** are created by an administrator in **Users**, and teacher accounts in **Teachers**. They receive an invitation link to set a password.
 
 ### Signing in
 
-1. Open **Login** from the website header.
+1. Open **Log in** from the website header.
 2. Enter your email, phone number or student ID, and your password.
 3. You are taken to your own portal: students to the student portal, parents to the parent portal, teachers to *My teaching*, and staff to the dashboard.
 
@@ -117,10 +117,10 @@ You cannot sign up directly. Register the student with the online form. After th
 Use **Forgot password** on the login page with your email, phone number or student ID.
 
 ### Why didn't I get an SMS when my child was scanned?
-Attendance SMS go only to guardians the institute has verified and who have attendance alerts on. Check with the institute that your phone number is correct. Non-urgent messages may also wait until quiet hours end.
+Attendance SMS go only to guardians the institute has verified and who have attendance alerts on. Check with the institute that your phone number is correct. Attendance messages are sent straight away, also at night.
 
 ### Can I pay fees online?
-Yes, when the institute has turned on PayHere. Open **Payments** in your portal. Otherwise pay at the front office.
+Not yet. Please pay at the institute office. You can see your fees, payments and receipts under **Class Fees** in your portal.
 
 ### Is my child's data safe?
 Each person sees only what their role allows. Parents see only their verified children. Passwords are stored as one-way hashes and sensitive actions are recorded in an audit log.
@@ -137,7 +137,7 @@ Open **Help → Downloads**. The public guide is open to everyone; role manuals 
 ### A menu item I need is missing.
 Menus show only what your role allows. Ask an administrator to check your role and branch.
 
-### I see "branch scope" or "not assigned" errors.
+### I see "You do not have permission to do this."
 You tried to open data outside your branch or a class you do not teach. Choose *All branches* in the branch picker only if your role covers all branches.
 
 ### The scanner says "Already recorded".
@@ -169,10 +169,10 @@ If you have more than one child at the institute, choose the child at the top of
 |---|---|
 | Home | Whether your child is in class now (*In class since…*, *Left at…*), today's classes and news. |
 | Attendance | Attendance history with present, late, no check-out and absent. |
-| Schedule | The class timetable, including cancelled, moved and extra sessions. |
-| Online classes | Your child's online classes and recordings. |
-| Results | Published results, if the institute allows you to view results. |
-| Payments | Fees due, online payment and receipts. |
+| Class Schedule | The class timetable, including cancelled, moved and extra sessions. |
+| Online classes | Your child's online classes: today, upcoming and missed. Your child joins from the student account. |
+| My Results | Published results, if the institute allows you to view results. |
+| Class Fees | Fees due, payments and receipts. Online payment is not available yet; please pay at the institute office. |
 | Notifications | All your messages. |
 | Support | Ask the institute for help. |
 
@@ -181,7 +181,7 @@ If you have more than one child at the institute, choose the child at the top of
 - **Attendance**: when your child is scanned in or out, you get an SMS and an app message straight away (if attendance alerts are on for you).
 - **Timetable**: cancelled, moved, extra, paused and restarting classes.
 - **Fees**: new invoices, payments received and weekly overdue reminders.
-- **Learning**: exams scheduled, results and marks published, new assignments for the class, recordings ready.
+- **Learning**: exams scheduled, results and marks published, recordings ready. New assignments are sent to the student's own account.
 
 ---
 
@@ -204,7 +204,7 @@ Open **Register** on the website. The form has four steps:
 
 - You see **Application sent**. If you gave an email address, a confirmation email is sent.
 - The institute checks the details and approves or declines the application.
-- When it is approved, you receive an SMS with the **student ID** and a link to set up the student and parent accounts.
+- When it is approved, you receive two SMS messages with the **student ID**: one has the link for the student's account and the other has the link for the parent's account. The links are valid for 7 days.
 - Student ID cards and attendance QR codes are issued only after approval.
 
 > **Note** If you made a mistake, contact the institute instead of sending the form again.
@@ -215,14 +215,13 @@ Open **Register** on the website. The form has four steps:
 
 ## Paying fees and viewing receipts
 
-Open **Payments** in your portal. Parents with more than one child choose the child first.
+Open **Class Fees** in your portal. Parents with more than one child choose the child first.
 
-- **Amount due** lists open invoices with their due date and balance.
-- **Pay online** opens PayHere. When PayHere confirms the payment, the receipt appears in your list. Coming back from PayHere does not by itself mark the invoice as paid; it can take a moment to confirm.
-- If you cancel on PayHere, *Payment was cancelled. Nothing was charged.* is shown.
-- **View receipt** opens a printable receipt.
+- **Amount due** shows the total you have to pay.
+- **Invoices** lists each invoice with its due date, balance and status. Monthly class fees are due by the 10th.
+- **Payments** lists what you have paid. Select the receipt number to open a printable receipt.
 
-If online payment is not set up, the page says so: please pay at the front office. While the institute is testing, a *Test mode* note is shown and no real money is charged.
+> **Important** Online payment is not available yet. Please pay at the institute office. The receipt appears in your portal once the office records the payment.
 
 You receive a message when an invoice is issued and a weekly reminder while an invoice is overdue. Parents are also told when a payment is received.
 
@@ -238,17 +237,17 @@ Online classes use Zoom. Meetings are created from the timetable once the Zoom i
 
 Open **Online classes**. Sessions are grouped into *Today*, *Upcoming* and *Missed classes*.
 
-- **Join class** opens about 15 minutes before the start.
-- If you cannot join, the reason is shown: *Opens 15 minutes before class*, *Class has ended*, *Cancelled*, *Not enrolled*, *Please settle overdue class fees* or *Link not ready yet*.
-- When a recording is ready, families of enrolled students get a message with a link.
+- **Join class** opens 15 minutes before the start. Only the student's own account can join; parents see the list of classes.
+- If a student cannot join, the reason is shown: *Opens 15 minutes before class*, *Class has ended*, *Cancelled*, *Not enrolled*, *Please settle overdue class fees* or *Link not ready yet*. Fees stop a student joining only when that class's fee is more than 30 days overdue.
+- When a recording is ready, families of enrolled students get a message. The portal does not show recordings yet; ask the institute how to watch it.
 
 ### Teachers
 
-Open **Online classes** and choose **Start class (host)** for your session. The list shows who has joined.
+Open **Online classes** and choose **Start class (host)** for your session. The **Joined** column shows how many times students have joined.
 
 ### Staff (*manage Zoom*)
 
-- **Admin → Online** shows the *Zoom connection*: *Connected to Zoom* or *Development mode (no Zoom credentials)*.
+- **Learning → Zoom meetings** shows the *Zoom connection*: *Connected to Zoom* or *Development mode (no Zoom credentials)*.
 - **Create / update meetings now** creates missing meetings and updates or cancels changed ones.
 - **Set manual link** lets you paste a meeting link for one session.
 - Cloud recording is used only when recording is enabled **and** recording consent is confirmed.
@@ -280,4 +279,4 @@ In **Settings → Notifications** set **Quiet from** and **Quiet until**. Non-ur
 
 ### When nothing arrives
 
-If an SMS or email provider is not connected yet, messages are recorded but not sent. Staff can see the delivery state in **Admin → Email** and **Admin → SMS**.
+If an SMS or email provider is not connected yet, messages are recorded but not sent. Staff can see the delivery state in **Messages → Email history** and **Messages → SMS history**.

@@ -13,7 +13,7 @@ manuals: [super-admin]
 ---
 # Backups and restore
 
-Open **Admin → Backup** (*manage backups* permission, super administrator by default).
+Open **System → Backup and restore** (*manage backups* permission, super administrator by default).
 
 - **Create backup** makes an encrypted copy of the whole database. Each file has a SHA-256 checksum.
 - When object storage is connected and tested, each backup is copied to private permanent storage and checked. The newest copies are kept (14 by default). Without object storage, backups stay on the server only until the next update, so **download each one straight away**.

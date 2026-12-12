@@ -15,11 +15,11 @@ manuals: [public, student, parent, teacher, finance, admin, super-admin]
 ## How accounts are created
 
 - **Students and parents** do not sign up themselves. After the institute approves a registration, the student and the verified parents receive an invitation by SMS or email with a link to set a password.
-- **Staff accounts** are created by an administrator in **Users**.
+- **Staff accounts** are created by an administrator in **Users**, and teacher accounts in **Teachers**. They receive an invitation link to set a password.
 
 ## Signing in
 
-1. Open **Login** from the website header.
+1. Open **Log in** from the website header.
 2. Enter your email, phone number or student ID, and your password.
 3. You are taken to your own portal: students to the student portal, parents to the parent portal, teachers to *My teaching*, and staff to the dashboard.
 

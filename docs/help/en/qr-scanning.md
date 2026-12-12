@@ -22,7 +22,7 @@ The scanner reads the QR code on a student's ID card or digital QR card.
 - **Scan from photo**: pick a photo of the QR code. Use a clear, close photo.
 - **Type it**: enter the student ID or the QR text in *Student ID or QR text*.
 
-The first scan checks a student **in**; a later scan checks them **out**.
+Before scanning, choose **Check in** or **Check out** above the scanner. It starts on **Check in**. Change it to **Check out** when students leave; scanning again in **Check in** only shows *Already recorded*.
 
 ## Messages you may see
 
@@ -32,7 +32,7 @@ The first scan checks a student **in**; a later scan checks them **out**.
 | Already recorded | A duplicate scan. Nothing new was counted. |
 | Too early to check out | The minimum stay has not passed. The message shows the time check-out is accepted. Nothing was recorded. |
 | Recorded — needs staff check | Recorded but flagged for a staff member to review. |
-| Scan not accepted | The card is not valid for this session (for example, the student is not enrolled). |
+| This student is not enrolled in this class. | The scan was refused and nothing was recorded. |
 
 ## Offline
 

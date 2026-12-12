@@ -24,11 +24,11 @@ Correct answers stay hidden from students until results are published.
 
 ## Marking
 
-Multiple-choice answers are marked automatically. For other answers open **Marking**, enter marks (between 0 and the question's maximum) and feedback, then **Save marks**.
+Multiple-choice answers are marked automatically. For other answers open **Marking**, enter marks (between 0 and the question's maximum) and feedback, then choose **Save** beside each answer. For a paper exam open **Enter marks**, type each student's marks and choose **Save marks**.
 
 ## Releasing results: three steps
 
-1. **Calculate results**.
+1. Open the **Results** tab. For an online exam choose **Calculate results**; for a paper exam choose **Send for review**.
 2. **Approve results**, by someone allowed to publish results.
 3. **Publish to students and parents**. Students and guardians who may view results are notified.
 

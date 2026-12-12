@@ -20,8 +20,8 @@ Pause a weekly time when a class stops for a while (for example during exams or 
 
 1. Open the class and choose **Schedule**.
 2. Next to the weekly time choose **Pause**.
-3. Write the **reason for pausing**. It is included in the message to parents.
-4. Choose what happens to sessions already on the timetable.
+3. Write the **reason for pausing** (at least 3 letters).
+4. Choose what happens to sessions already on the timetable. **Remove them** takes them away and sends families one message with your reason. **Cancel them and tell parents** sends a cancellation message for each session, without the reason. **Keep them on the timetable** sends no message.
 
 While paused, no new sessions are created for that time. Sessions that have started, have attendance or have an online meeting are never changed.
 

@@ -28,7 +28,7 @@ Open **Register** on the website. The form has four steps:
 
 - You see **Application sent**. If you gave an email address, a confirmation email is sent.
 - The institute checks the details and approves or declines the application.
-- When it is approved, you receive an SMS with the **student ID** and a link to set up the student and parent accounts.
+- When it is approved, you receive two SMS messages with the **student ID**: one has the link for the student's account and the other has the link for the parent's account. The links are valid for 7 days.
 - Student ID cards and attendance QR codes are issued only after approval.
 
 > **Note** If you made a mistake, contact the institute instead of sending the form again.

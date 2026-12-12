@@ -2,7 +2,7 @@
 
 # API endpoint inventory
 
-305 endpoints. Every endpoint requires a session unless marked **Public**; permission columns list the `@RequirePermissions` decorators (all must be held). Handlers add branch scope and object-level checks (`AccessService.assertStudent/assertClass`). Interactive OpenAPI (Swagger) is served at `/api/docs` in non-production environments only.
+317 endpoints. Every endpoint requires a session unless marked **Public**; permission columns list the `@RequirePermissions` decorators (all must be held). Handlers add branch scope and object-level checks (`AccessService.assertStudent/assertClass`). Interactive OpenAPI (Swagger) is served at `/api/docs` in non-production environments only.
 
 | Method | Path | Access | Source |
 |---|---|---|---|
@@ -38,6 +38,8 @@
 | POST | `/api/v1/admin/documents/templates/:id/rollback/:versionId` | `documents.template.edit` | apps/api/src/modules/documents/documents.controller.ts |
 | GET | `/api/v1/admin/documents/templates/:templateId/students/:studentId/pdf` | `documents.view` | apps/api/src/modules/documents/documents.controller.ts |
 | GET | `/api/v1/admin/guardians` | `guardians.read` | apps/api/src/modules/portal/admin.controller.ts |
+| POST | `/api/v1/admin/guardians` | `guardians.manage` + `guardians.verify` | apps/api/src/modules/portal/admin.controller.ts |
+| DELETE | `/api/v1/admin/guardians/:id` | `guardians.manage` + `guardians.verify` | apps/api/src/modules/portal/admin.controller.ts |
 | GET | `/api/v1/admin/guardians/:id` | `guardians.read` | apps/api/src/modules/portal/admin.controller.ts |
 | PATCH | `/api/v1/admin/guardians/:id` | `guardians.manage` | apps/api/src/modules/portal/admin.controller.ts |
 | GET | `/api/v1/admin/help/articles` | `docs.manage` | apps/api/src/modules/help/help.controller.ts |
@@ -71,8 +73,14 @@
 | PUT | `/api/v1/admin/ui-defaults` | `settings.manage` | apps/api/src/modules/portal/ui.controller.ts |
 | GET | `/api/v1/admin/users` | `users.read` | apps/api/src/modules/portal/admin.controller.ts |
 | POST | `/api/v1/admin/users` | `users.manage` | apps/api/src/modules/portal/admin.controller.ts |
+| DELETE | `/api/v1/admin/users/:id` | `users.manage` | apps/api/src/modules/portal/admin.controller.ts |
+| GET | `/api/v1/admin/users/:id` | `users.read` | apps/api/src/modules/portal/admin.controller.ts |
+| PATCH | `/api/v1/admin/users/:id` | `users.manage` | apps/api/src/modules/portal/admin.controller.ts |
+| POST | `/api/v1/admin/users/:id/invite` | `users.manage` | apps/api/src/modules/portal/admin.controller.ts |
+| POST | `/api/v1/admin/users/:id/password` | `users.manage` | apps/api/src/modules/portal/admin.controller.ts |
 | PUT | `/api/v1/admin/users/:id/roles` | `users.manage` | apps/api/src/modules/portal/admin.controller.ts |
 | POST | `/api/v1/admin/users/:id/status` | `users.manage` | apps/api/src/modules/portal/admin.controller.ts |
+| POST | `/api/v1/admin/users/:id/unlock` | `users.manage` | apps/api/src/modules/portal/admin.controller.ts |
 | POST | `/api/v1/announcements` | `announcements.manage` | apps/api/src/modules/portal/communication.controller.ts |
 | DELETE | `/api/v1/announcements/:id` | `announcements.manage` | apps/api/src/modules/portal/communication.controller.ts |
 | GET | `/api/v1/announcements/manage` | `announcements.manage` | apps/api/src/modules/portal/communication.controller.ts |
@@ -134,6 +142,9 @@
 | POST | `/api/v1/classes` | `classes.manage` | apps/api/src/modules/academics/classes.controller.ts |
 | GET | `/api/v1/classes/:id` | `classes.read` | apps/api/src/modules/academics/classes.controller.ts |
 | PATCH | `/api/v1/classes/:id` | `classes.manage` | apps/api/src/modules/academics/classes.controller.ts |
+| DELETE | `/api/v1/classes/:id/picture` | `classes.manage` | apps/api/src/modules/academics/class-picture.controller.ts |
+| GET | `/api/v1/classes/:id/picture` | `classes.read` | apps/api/src/modules/academics/class-picture.controller.ts |
+| POST | `/api/v1/classes/:id/picture` | `classes.manage` | apps/api/src/modules/academics/class-picture.controller.ts |
 | GET | `/api/v1/classes/:id/roster` | `classes.read` | apps/api/src/modules/academics/classes.controller.ts |
 | POST | `/api/v1/classes/:id/schedules` | `schedules.manage` | apps/api/src/modules/academics/classes.controller.ts |
 | POST | `/api/v1/classes/:id/sessions` | `sessions.manage` | apps/api/src/modules/academics/classes.controller.ts |
@@ -232,6 +243,7 @@
 | GET | `/api/v1/public/catalog` | Public | apps/api/src/modules/portal/portal.controller.ts |
 | GET | `/api/v1/public/certificates/:code` | Public | apps/api/src/modules/lms/lms.controller.ts |
 | GET | `/api/v1/public/classes` | Public | apps/api/src/modules/portal/portal.controller.ts |
+| GET | `/api/v1/public/classes/:id/picture` | Public | apps/api/src/modules/academics/class-picture.controller.ts |
 | POST | `/api/v1/public/contact` | Public | apps/api/src/modules/portal/portal.controller.ts |
 | GET | `/api/v1/public/courses` | Public | apps/api/src/modules/lms/lms.controller.ts |
 | GET | `/api/v1/public/courses/:slug` | Public | apps/api/src/modules/lms/lms.controller.ts |

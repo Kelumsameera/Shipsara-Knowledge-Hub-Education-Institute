@@ -20,8 +20,7 @@ manuals: [public]
 - **Students**: staff can add students (optionally approve now) and remove them while keeping history.
 - **Parents**: staff can edit parent details with branch scope; the portal account is updated too.
 - **Email** for all main events, a branded template and a delivery dashboard. **Contact form** with an inbox for staff.
-- **Storage**: permanent private storage for lesson videos and backups, with a full connection test; backups can be verified.
-- **System health** page for administrators.
+- **Classes**: class cards on the website with pictures, weekly times and monthly fees.
 
 ## Improved
 - Sinhala day and month names display correctly in every browser.

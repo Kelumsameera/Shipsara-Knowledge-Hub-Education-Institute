@@ -1,6 +1,6 @@
 # Public website guide
 
-*Sipsara Knowledge Hub · Generated 2026-12-11*
+*Sipsara Knowledge Hub · Generated 2026-12-12*
 
 ## About this manual
 
@@ -45,11 +45,11 @@ Switch between සිංහල and English with the language button in the heade
 ### How accounts are created
 
 - **Students and parents** do not sign up themselves. After the institute approves a registration, the student and the verified parents receive an invitation by SMS or email with a link to set a password.
-- **Staff accounts** are created by an administrator in **Users**.
+- **Staff accounts** are created by an administrator in **Users**, and teacher accounts in **Teachers**. They receive an invitation link to set a password.
 
 ### Signing in
 
-1. Open **Login** from the website header.
+1. Open **Log in** from the website header.
 2. Enter your email, phone number or student ID, and your password.
 3. You are taken to your own portal: students to the student portal, parents to the parent portal, teachers to *My teaching*, and staff to the dashboard.
 
@@ -73,8 +73,8 @@ Anyone can use the website without an account.
 
 - **Classes** lists classes with subject, grade, teacher, schedule and monthly fee. Filter to find what you need. A full class offers the waiting list.
 - **Courses** lists recorded courses. Some lessons are free previews.
-- **Teachers** shows teacher profiles that the institute has published.
-- **Contact** shows the address, phone, WhatsApp and map, and has a contact form. Messages go to the institute's inbox; you receive an acknowledgement email.
+- **Our teachers** shows teacher profiles that the institute has published.
+- **Contact Us** shows the address, phone, WhatsApp and map, and has a contact form. Messages go to the institute's inbox; you receive an acknowledgement email.
 - **Register** starts a student application (see [Registering a new student](#a-student-registration)).
 - **Certificate verification**: a certificate's verification link shows whether it is valid or revoked.
 - Information pages such as About and FAQ are maintained by the institute. Policy pages appear once the institute publishes them.
@@ -94,10 +94,10 @@ You cannot sign up directly. Register the student with the online form. After th
 Use **Forgot password** on the login page with your email, phone number or student ID.
 
 ### Why didn't I get an SMS when my child was scanned?
-Attendance SMS go only to guardians the institute has verified and who have attendance alerts on. Check with the institute that your phone number is correct. Non-urgent messages may also wait until quiet hours end.
+Attendance SMS go only to guardians the institute has verified and who have attendance alerts on. Check with the institute that your phone number is correct. Attendance messages are sent straight away, also at night.
 
 ### Can I pay fees online?
-Yes, when the institute has turned on PayHere. Open **Payments** in your portal. Otherwise pay at the front office.
+Not yet. Please pay at the institute office. You can see your fees, payments and receipts under **Class Fees** in your portal.
 
 ### Is my child's data safe?
 Each person sees only what their role allows. Parents see only their verified children. Passwords are stored as one-way hashes and sensitive actions are recorded in an audit log.
@@ -119,8 +119,7 @@ Open **Help → Downloads**. The public guide is open to everyone; role manuals 
 - **Students**: staff can add students (optionally approve now) and remove them while keeping history.
 - **Parents**: staff can edit parent details with branch scope; the portal account is updated too.
 - **Email** for all main events, a branded template and a delivery dashboard. **Contact form** with an inbox for staff.
-- **Storage**: permanent private storage for lesson videos and backups, with a full connection test; backups can be verified.
-- **System health** page for administrators.
+- **Classes**: class cards on the website with pictures, weekly times and monthly fees.
 
 ### Improved
 - Sinhala day and month names display correctly in every browser.
@@ -147,7 +146,7 @@ Open **Register** on the website. The form has four steps:
 
 - You see **Application sent**. If you gave an email address, a confirmation email is sent.
 - The institute checks the details and approves or declines the application.
-- When it is approved, you receive an SMS with the **student ID** and a link to set up the student and parent accounts.
+- When it is approved, you receive two SMS messages with the **student ID**: one has the link for the student's account and the other has the link for the parent's account. The links are valid for 7 days.
 - Student ID cards and attendance QR codes are issued only after approval.
 
 > **Note** If you made a mistake, contact the institute instead of sending the form again.

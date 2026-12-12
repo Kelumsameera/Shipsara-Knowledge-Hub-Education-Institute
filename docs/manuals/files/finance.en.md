@@ -1,6 +1,6 @@
 # Finance and cashier manual
 
-*Sipsara Knowledge Hub · Generated 2026-12-11*
+*Sipsara Knowledge Hub · Generated 2026-12-12*
 
 ## About this manual
 
@@ -45,11 +45,11 @@ Switch between සිංහල and English with the language button in the heade
 ### How accounts are created
 
 - **Students and parents** do not sign up themselves. After the institute approves a registration, the student and the verified parents receive an invitation by SMS or email with a link to set a password.
-- **Staff accounts** are created by an administrator in **Users**.
+- **Staff accounts** are created by an administrator in **Users**, and teacher accounts in **Teachers**. They receive an invitation link to set a password.
 
 ### Signing in
 
-1. Open **Login** from the website header.
+1. Open **Log in** from the website header.
 2. Enter your email, phone number or student ID, and your password.
 3. You are taken to your own portal: students to the student portal, parents to the parent portal, teachers to *My teaching*, and staff to the dashboard.
 
@@ -113,7 +113,7 @@ The tour only remembers where you are in it. It never changes your records, clas
 ### A menu item I need is missing.
 Menus show only what your role allows. Ask an administrator to check your role and branch.
 
-### I see "branch scope" or "not assigned" errors.
+### I see "You do not have permission to do this."
 You tried to open data outside your branch or a class you do not teach. Choose *All branches* in the branch picker only if your role covers all branches.
 
 ### The scanner says "Already recorded".
@@ -141,7 +141,7 @@ Open **Invoices**. You see invoices for students in your branch scope. All amoun
 
 ### Monthly class invoices
 
-1. On the **Finance** dashboard choose **Create monthly class invoices**.
+1. Open **Finance → Finance overview** and find **Create monthly class invoices**.
 2. Pick the **month** and choose **Create invoices**.
 3. One invoice is created per active enrolment in a class with a monthly fee, using the class's monthly fee. Invoices that already exist are skipped, so running it twice is safe. The result shows how many were created and how many already existed.
 
@@ -185,15 +185,15 @@ Transfers wait in **Bank transfers to verify** with the status *Being checked*. 
 
 ### Online payments
 
-Payments made online through PayHere are confirmed only by PayHere's signed server notification, never by the browser. They appear automatically when confirmed.
+Online payment through PayHere is not set up yet, so all fees are paid at the office. When it is set up, online payments will appear here automatically after PayHere confirms them.
 
 ### Receipts
 
-Open a payment and choose **View receipt**, then **Print**.
+In the **Payments** list select the receipt number, then choose **Print**. A bank transfer gets its receipt number only after it is approved.
 
 ### Daily totals
 
-The **Finance** dashboard shows *Collected today*, *Collected today by method*, *Open invoices* and *Income by month*. Figures come only from recorded payments and invoices in your scope; nothing is estimated.
+**Finance overview** shows *Collected today*, *Amount due*, *Open invoices*, *Bank transfers to verify* and *Refund requests*. **Financial reports** also shows *Collected today by method* and *Income by month*. Figures come only from recorded payments and invoices in your scope; nothing is estimated.
 
 ---
 
@@ -205,7 +205,7 @@ Refunds always need **two different people**: one requests, another approves.
 
 ### Request a refund
 
-1. Open the payment and choose **Request refund**.
+1. Open **Finance overview**, find the completed payment in the **Payments** list at the bottom of the page and choose **Request refund** beside it.
 2. Enter the amount (not more than was paid) and the **reason**.
 3. The request appears in **Refunds** with the status *Requested*.
 
@@ -213,7 +213,7 @@ Refunds always need **two different people**: one requests, another approves.
 
 A user with the *approve refunds* permission opens **Refunds** and chooses **Approve** or **Reject**. The system refuses a decision by the same person who made the request, and a request can be decided only once. Every request and decision is written to the audit log.
 
-> **Important** For card and PayHere payments, the money itself is returned in the PayHere merchant portal. The system records the approved refund; it does not move money.
+> **Important** The system records the approved refund; it does not move money. The office returns the money to the family by cash, bank transfer or the card machine. Follow the published refund policy: full refund when the student withdraws before the first session; a month that has already begun is not refunded.
 
 ---
 
@@ -240,4 +240,4 @@ In **Settings → Notifications** set **Quiet from** and **Quiet until**. Non-ur
 
 ### When nothing arrives
 
-If an SMS or email provider is not connected yet, messages are recorded but not sent. Staff can see the delivery state in **Admin → Email** and **Admin → SMS**.
+If an SMS or email provider is not connected yet, messages are recorded but not sent. Staff can see the delivery state in **Messages → Email history** and **Messages → SMS history**.

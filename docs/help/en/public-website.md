@@ -16,8 +16,8 @@ Anyone can use the website without an account.
 
 - **Classes** lists classes with subject, grade, teacher, schedule and monthly fee. Filter to find what you need. A full class offers the waiting list.
 - **Courses** lists recorded courses. Some lessons are free previews.
-- **Teachers** shows teacher profiles that the institute has published.
-- **Contact** shows the address, phone, WhatsApp and map, and has a contact form. Messages go to the institute's inbox; you receive an acknowledgement email.
+- **Our teachers** shows teacher profiles that the institute has published.
+- **Contact Us** shows the address, phone, WhatsApp and map, and has a contact form. Messages go to the institute's inbox; you receive an acknowledgement email.
 - **Register** starts a student application (see [Registering a new student](student-registration)).
 - **Certificate verification**: a certificate's verification link shows whether it is valid or revoked.
 - Information pages such as About and FAQ are maintained by the institute. Policy pages appear once the institute publishes them.
