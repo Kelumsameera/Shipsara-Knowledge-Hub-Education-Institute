@@ -6,7 +6,8 @@ import type { Prisma } from '@skh/database';
 import { paginationSchema, orderFrom, lkPhone, password as passwordRule } from '@skh/validation';
 import { hashPassword } from '../auth/auth.service';
 import { PERMISSIONS } from '@skh/config';
-import { Auth, AuthContext, PrismaService, ZodPipe, Errors, RequirePermissions, audit, emit, randomToken, sha256, branchFilter } from '../../common/core';
+import { AccessService } from '../../common/access.service';
+import { Auth, AuthContext, PrismaService, Tx, ZodPipe, Errors, RequirePermissions, audit, emit, randomToken, sha256, branchFilter } from '../../common/core';
 
 const STAFF_ROLES = ['INSTITUTE_ADMIN', 'BRANCH_MANAGER', 'ACADEMIC_COORDINATOR', 'ACCOUNTANT', 'RECEPTIONIST', 'ATTENDANCE_OFFICER', 'ASSISTANT_TEACHER'];
 const userQuery = paginationSchema.extend({ role: z.string().max(40).optional(), status: z.enum(['INVITED', 'ACTIVE', 'SUSPENDED', 'DISABLED']).optional() });
@@ -25,6 +26,14 @@ const profileSchema = z.object({
 }).strict();
 const setPasswordSchema = z.object({ password: passwordRule, revokeSessions: z.boolean().default(true) }).strict();
 const roleSchema = z.object({ name: z.string().trim().min(2).max(60), description: z.string().max(300).optional(), permissions: z.array(z.enum(PERMISSIONS)).max(PERMISSIONS.length) }).strict();
+const guardianCreateSchema = z.object({
+  studentId: z.string().uuid(), relation: z.enum(['MOTHER', 'FATHER', 'GUARDIAN', 'OTHER']),
+  fullName: z.string().trim().min(2).max(120), phone: lkPhone,
+  email: z.string().trim().toLowerCase().email().max(200).optional(),
+  nic: z.string().trim().regex(/^([0-9]{9}[VvXx]|[0-9]{12})$/, 'validation.nic').optional(),
+  address: z.string().trim().max(300).optional(),
+  invite: z.boolean().default(false),
+}).strict();
 const auditQuery = paginationSchema.extend({ action: z.string().max(80).optional(), resource: z.string().max(60).optional(), actorId: z.string().uuid().optional(), from: z.coerce.date().optional(), to: z.coerce.date().optional() });
 
 /**
@@ -36,7 +45,7 @@ const auditQuery = paginationSchema.extend({ action: z.string().max(80).optional
 @ApiTags('admin')
 @Controller('admin')
 export class AccessAdminController {
-  constructor(private db: PrismaService) {}
+  constructor(private db: PrismaService, private access: AccessService) {}
 
   private async assertCanGrant(a: AuthContext, roleId: string, branchId: string | null | undefined) {
     const role = await this.db.role.findUnique({ where: { id: roleId }, include: { permissions: { include: { permission: true } } } });
@@ -171,6 +180,16 @@ export class AccessAdminController {
     sendCriticalSoon(this.db, id);
   }
 
+  /** Closes every way into an account and releases its username, email and phone. The row stays for history. */
+  private async closeLogin(tx: Tx, id: string) {
+    const now = new Date();
+    await tx.user.update({ where: { id }, data: { status: 'DISABLED', deletedAt: now, email: null, phone: null, username: null, passwordHash: null, mfaSecret: null, mfaEnabled: false, emailVerifiedAt: null, phoneVerifiedAt: null } });
+    await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: now } });
+    await tx.verificationToken.updateMany({ where: { userId: id, usedAt: null }, data: { usedAt: now } });
+    await tx.device.updateMany({ where: { userId: id }, data: { pushToken: null } });
+    await tx.userRole.deleteMany({ where: { userId: id } });
+  }
+
   /**
    * Removes a login. The row is kept (soft delete) because attendance, payments, documents and the audit log refer to it,
    * but every way in is closed and the username, email and phone are released so they can be invited again.
@@ -182,13 +201,8 @@ export class AccessAdminController {
     const linked = await this.db.user.findUnique({ where: { id }, select: { student: { select: { id: true } }, guardian: { select: { id: true } } } });
     // Student and parent logins are managed with their own records.
     if (linked?.student || linked?.guardian) throw Errors.conflict('USER_LINKED');
-    const now = new Date();
     await this.db.$transaction(async (tx) => {
-      await tx.user.update({ where: { id }, data: { status: 'DISABLED', deletedAt: now, email: null, phone: null, username: null, passwordHash: null, mfaSecret: null, mfaEnabled: false, emailVerifiedAt: null, phoneVerifiedAt: null } });
-      await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: now } });
-      await tx.verificationToken.updateMany({ where: { userId: id, usedAt: null }, data: { usedAt: now } });
-      await tx.device.updateMany({ where: { userId: id }, data: { pushToken: null } });
-      await tx.userRole.deleteMany({ where: { userId: id } });
+      await this.closeLogin(tx, id);
       await tx.teacher.updateMany({ where: { userId: id }, data: { isPublic: false } });
       await audit(tx, a, 'user.removed', 'User', id, { displayName: u.displayName, username: u.username, email: u.email, phone: u.phone, status: u.status, roles: u.roles.map((r) => ({ role: r.role.key, branchId: r.branchId })) });
     });
@@ -345,6 +359,75 @@ export class AccessAdminController {
     const changed = Object.fromEntries(Object.keys(fields).filter((k) => (before as Record<string, unknown>)[k] !== (after as Record<string, unknown>)[k]).map((k) => [k, { from: (before as Record<string, unknown>)[k], to: (after as Record<string, unknown>)[k] }]));
     await audit(this.db, a, 'guardian.updated', 'Guardian', id, { ...changed, ...(relation ? { relation: relation.value } : {}), accountSynced: !!before.userId });
     return { data: after };
+  }
+
+  /**
+   * Adds a parent to a registered student. Staff vouch for the link, so it is verified at once (needs guardians.verify).
+   * A parent already on file with the same phone is linked as they are; their saved details are not overwritten.
+   */
+  @Post('guardians') @RequirePermissions('guardians.manage', 'guardians.verify')
+  async addGuardian(@Auth() a: AuthContext, @Body(new ZodPipe(guardianCreateSchema)) b: z.infer<typeof guardianCreateSchema>) {
+    const { branchId } = await this.access.assertStudent(a, b.studentId, 'manage');
+    const student = await this.db.student.findUniqueOrThrow({ where: { id: b.studentId }, select: { status: true } });
+    if (student.status !== 'ACTIVE') throw Errors.conflict('STUDENT_NOT_ACTIVE');
+    const existing = await this.db.guardian.findFirst({ where: { phone: b.phone }, include: { students: { select: { studentId: true } }, user: { select: { status: true } } } });
+    if (existing?.students.some((s) => s.studentId === b.studentId)) throw Errors.conflict('GUARDIAN_LINKED');
+    const token = randomToken();
+    const r = await this.db.$transaction(async (tx) => {
+      const g = existing ?? await tx.guardian.create({ data: { fullName: b.fullName, phone: b.phone, email: b.email ?? null, nic: b.nic ?? null, address: b.address ?? null } });
+      const hasPrimary = await tx.studentGuardian.count({ where: { studentId: b.studentId, isPrimary: true } });
+      await tx.studentGuardian.create({ data: { studentId: b.studentId, guardianId: g.id, relation: b.relation, isPrimary: !hasPrimary, verifiedAt: new Date(), verifiedById: a.userId } });
+      let userId: string | null = null;
+      if (b.invite && !g.userId) {
+        // Never take over another person's account: the phone or email must be free.
+        const clash = await tx.user.findFirst({ where: { OR: [{ phone: g.phone }, ...(g.email ? [{ email: g.email }] : [])] }, select: { id: true } });
+        if (clash) throw Errors.conflict('CONTACT_IN_USE');
+        const role = await tx.role.findUniqueOrThrow({ where: { key: 'PARENT' } });
+        userId = (await tx.user.create({ data: { displayName: g.fullName, phone: g.phone, email: g.email, status: 'INVITED', roles: { create: { roleId: role.id } } } })).id;
+        await tx.guardian.update({ where: { id: g.id }, data: { userId } });
+      } else if (b.invite && existing?.user?.status === 'INVITED') userId = g.userId;
+      if (userId) {
+        await tx.verificationToken.updateMany({ where: { userId, purpose: 'INVITATION', usedAt: null }, data: { usedAt: new Date() } });
+        await tx.verificationToken.create({ data: { userId, purpose: 'INVITATION', tokenHash: sha256(token), target: g.phone, expiresAt: new Date(Date.now() + 7 * 86_400_000) } });
+        await emit(tx, 'user.invited', { userId, token });
+      }
+      await audit(tx, a, 'guardian.added', 'Guardian', g.id, { studentId: b.studentId, relation: b.relation, existing: !!existing, invited: !!userId }, branchId);
+      return { id: g.id, fullName: g.fullName, existing: !!existing, invitedUserId: userId };
+    });
+    if (r.invitedUserId) sendCriticalSoon(this.db, r.invitedUserId);
+    return { data: { id: r.id, fullName: r.fullName, existing: r.existing, invited: !!r.invitedUserId } };
+  }
+
+  /**
+   * Removes a parent: their details, their links to children and their portal access. Students are never touched.
+   * Branch-scoped admins may remove only parents whose children are all in their branches.
+   */
+  @Delete('guardians/:id') @HttpCode(204) @RequirePermissions('guardians.manage', 'guardians.verify')
+  async removeGuardian(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    const g = await this.db.guardian.findFirst({
+      where: { id, ...(a.branchIds === null ? {} : { students: { some: { student: branchFilter(a) } } }) },
+      include: { students: { select: { studentId: true, relation: true, isPrimary: true, student: { select: { branchId: true } } } }, user: { select: { student: { select: { id: true } }, teacher: { select: { id: true } }, staff: { select: { id: true } }, roles: { select: { id: true, role: { select: { key: true } } } } } } },
+    });
+    if (!g) throw Errors.notFound();
+    if (g.userId === a.userId) throw Errors.badRequest('CANNOT_CHANGE_SELF');
+    if (a.branchIds !== null && g.students.some((s) => !a.branchIds!.includes(s.student.branchId))) throw Errors.forbidden('BRANCH_SCOPE');
+    await this.db.$transaction(async (tx) => {
+      await tx.guardian.delete({ where: { id } });
+      // Keep one primary contact for each child when another parent remains.
+      for (const s of g.students.filter((x) => x.isPrimary)) {
+        const next = await tx.studentGuardian.findFirst({ where: { studentId: s.studentId, verifiedAt: { not: null } }, select: { id: true } });
+        if (next) await tx.studentGuardian.update({ where: { id: next.id }, data: { isPrimary: true } });
+      }
+      if (g.userId && g.user) {
+        const otherUse = g.user.student || g.user.teacher || g.user.staff || g.user.roles.some((r) => r.role.key !== 'PARENT');
+        if (otherUse) {
+          // The same person is also staff, a teacher or a student: only their parent access ends.
+          await tx.userRole.deleteMany({ where: { userId: g.userId, role: { key: 'PARENT' } } });
+          await tx.session.updateMany({ where: { userId: g.userId, revokedAt: null }, data: { revokedAt: new Date() } });
+        } else await this.closeLogin(tx, g.userId);
+      }
+      await audit(tx, a, 'guardian.removed', 'Guardian', id, { fullName: g.fullName, phone: g.phone, email: g.email, students: g.students.map((s) => ({ studentId: s.studentId, relation: s.relation })), hadAccount: !!g.userId }, g.students[0]?.student.branchId);
+    });
   }
 
   @Get('guardians') @RequirePermissions('guardians.read')

@@ -1,14 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CreditCard, Eye, Pencil, Printer, RotateCcw } from 'lucide-react';
+import { CreditCard, Download, Eye, Pencil, Printer, RotateCcw } from 'lucide-react';
 import { useLocale, useT } from '@/lib/i18n';
 import { api, errorMessage, resolvePrivateImageMap } from '@/lib/api';
 import { PortalShell, useMe, can } from '@/components/Portal';
 import { ArtworkImage } from '@/components/ArtworkImage';
 import { DataTable } from '@/components/DataTable';
 import { Dialog, useToast } from '@/components/Ui';
+import { cardToPng, saveBlob } from '@/lib/cardPng';
 import { cardElementText, hiddenCardFields } from '@skh/config/src/cardFields';
 
 type Student = { id: string; studentNo: string | null; fullNameEn: string; fullNameSi: string | null; preferredName: string | null; branch: { id?: string; name: string; nameSi: string | null }; grade: { nameEn: string; nameSi: string | null } | null };
@@ -53,7 +54,7 @@ function printTemplateElements(
     const fontFamily = ['Arial, sans-serif', 'Georgia, serif', 'sans-serif', 'serif'].includes(e.fontFamily ?? '') ? e.fontFamily : 'Arial, sans-serif';
     const textAlign = ['left', 'center', 'right'].includes(e.textAlign ?? '') ? e.textAlign : 'left';
     const style = `left:${x}mm;top:${y}mm;width:${w}mm;height:${h}mm;color:${safeColor(e.color, '#211831')};background:${safeColor(e.background, 'transparent')};font-size:${safeNumber(e.fontSize, 10, 5, 120)}px;font-weight:${safeNumber(e.fontWeight, 500, 100, 900)};font-family:${fontFamily};text-align:${textAlign};border:${safeNumber(e.borderWidth, 0, 0, 12)}px solid ${safeColor(e.color, '#512DA8')};opacity:${safeNumber(e.opacity, 1, 0, 1)};transform:rotate(${safeNumber(e.rotation, 0, -360, 360)}deg)`;
-    if (e.kind === 'qr') return `<img class="element" style="${style}" src="${student.qrImage}" alt="Secure student QR">`;
+    if (e.kind === 'qr') return `<img class="element" style="${style};object-fit:contain" src="${student.qrImage}" alt="Secure student QR">`;
     if (e.kind === 'photo' && !e.assetUrl) {
       const photoSrc = student.photoUrl ? (resolvedImages ? resolvedImages.get(student.photoUrl) : student.photoUrl) : '';
       return `<div class="element photo-element" style="${style};display:grid;place-items:center"><span>Student photo</span>${photoSrc ? `<img src="${esc(photoSrc)}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" onerror="this.remove()">` : ''}</div>`;
@@ -78,6 +79,8 @@ function CardPreview({ student, onClose, onEdit, canEdit, canUseTemplate }: { st
   const [templateArtworkUnavailable, setTemplateArtworkUnavailable] = useState(false);
   const [side, setSide] = useState<'front' | 'back'>('front');
   const [busy, setBusy] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
@@ -151,8 +154,22 @@ function CardPreview({ student, onClose, onEdit, canEdit, canUseTemplate }: { st
       : side === 'front'
         ? `<article class="card"><div class="fallback-photo">${fallbackPhotoSrc ? `<img src="${esc(fallbackPhotoSrc)}" alt="">` : '<span>Photo</span>'}</div><div><div class="brand">SIPSARA KNOWLEDGE HUB</div><div class="name">${esc(l === 'si' ? card.fullNameSi || card.fullNameEn : card.fullNameEn)}</div><div class="no">${esc(card.studentNo || '')}</div><div class="meta">${esc(l === 'si' ? card.grade?.nameSi || card.grade?.nameEn || '' : card.grade?.nameEn || '')}<br>${esc(l === 'si' ? card.branch?.nameSi || card.branch?.name || '' : card.branch?.name || '')}</div></div><img class="qr" src="${qrImage}" alt="Secure student QR"></article>`
         : `<article class="card fallback-back"><div class="brand">SIPSARA KNOWLEDGE HUB</div><div class="back-note">If found, please return this card to the institute.</div><div class="back-branch">${esc(card.branch?.name || '')}</div></article>`;
-    w.document.write(`<!doctype html><html><head><title>${esc(t('ui.n.idCardsPreview'))}</title><style>@page{size:${width}mm ${height}mm;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;color:#24104f}.card{width:${width}mm;height:${height}mm;border:1px solid #d8c5f4;border-radius:4mm;padding:4mm;display:flex;align-items:center;gap:4mm;overflow:hidden}.fallback-photo{width:17mm;height:25mm;border:1px solid #d8c5f4;background:#f5f0ff;display:grid;place-items:center;font-size:8px;color:#6a20bd;overflow:hidden;flex:none}.fallback-photo img{width:100%;height:100%;object-fit:cover}.fallback-back{display:grid;place-items:center;text-align:center;background:#fbf9ff}.back-note{font-size:11pt;color:#5c536a}.back-branch{font-size:9pt;color:#6a20bd}.template-card{position:relative;padding:0;border-radius:0}.element{position:absolute;overflow:hidden}.artwork-unavailable{place-items:center;padding:2mm;text-align:center;color:#6b4b00;background:#fff8e6;border:1px dashed #D4AF37;font-size:8pt}.brand{font-size:9pt;font-weight:700;color:#6a20bd;margin-bottom:2mm}.name{font-size:13pt;font-weight:700}.no{font-size:9pt;margin-top:1mm}.meta{font-size:8pt;margin-top:2mm;color:#5c536a}.qr{width:25mm;height:25mm;margin-left:auto}</style></head><body>${markup}<script>window.onload=()=>Promise.all(Array.from(document.images).map(i=>i.complete?Promise.resolve():new Promise(r=>{i.onload=r;i.onerror=r;}))).then(()=>window.print())</script></body></html>`);
+    w.document.write(`<!doctype html><html><head><title>${esc(t('ui.n.idCardsPreview'))}</title><style>@page{size:${width}mm ${height}mm;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;color:#24104f}.card{width:${width}mm;height:${height}mm;border:1px solid #d8c5f4;border-radius:4mm;padding:4mm;display:flex;align-items:center;gap:4mm;overflow:hidden}.fallback-photo{width:17mm;height:25mm;border:1px solid #d8c5f4;background:#f5f0ff;display:grid;place-items:center;font-size:8px;color:#6a20bd;overflow:hidden;flex:none}.fallback-photo img{width:100%;height:100%;object-fit:cover}.fallback-back{display:grid;place-items:center;text-align:center;background:#fbf9ff}.back-note{font-size:11pt;color:#5c536a}.back-branch{font-size:9pt;color:#6a20bd}.template-card{position:relative;padding:0;border-radius:0}.element{line-height:${l === 'si' ? 1.75 : 1.6};overflow-wrap:anywhere;position:absolute;overflow:hidden}.artwork-unavailable{place-items:center;padding:2mm;text-align:center;color:#6b4b00;background:#fff8e6;border:1px dashed #D4AF37;font-size:8pt}.brand{font-size:9pt;font-weight:700;color:#6a20bd;margin-bottom:2mm}.name{font-size:13pt;font-weight:700}.no{font-size:9pt;margin-top:1mm}.meta{font-size:8pt;margin-top:2mm;color:#5c536a}.qr{width:25mm;height:25mm;margin-left:auto}</style></head><body>${markup}<script>window.onload=()=>Promise.all(Array.from(document.images).map(i=>i.complete?Promise.resolve():new Promise(r=>{i.onload=r;i.onerror=r;}))).then(()=>window.print())</script></body></html>`);
     w.document.close();
+  }
+
+  async function downloadPng() {
+    if (!card || !qrImage || !cardRef.current || saving) return;
+    setSaving(true); setErr(null);
+    try {
+      const QRCode = (await import('qrcode')).default;
+      // A larger QR than on screen, so it stays sharp and scannable in the saved picture.
+      const qr = await QRCode.toDataURL(card.qr, { width: 800, margin: 1, color: { dark: '#310D70', light: '#FFFFFF' } });
+      const blob = await cardToPng(cardRef.current, safeNumber(template?.widthMm, 85.6, 20, 200), safeNumber(template?.heightMm, 53.98, 20, 200), { from: qrImage, to: qr });
+      saveBlob(blob, `${(card.studentNo || student.studentNo || 'student-id').replace(/[^\w.-]+/g, '-')}-${side}.png`);
+    } catch {
+      setErr(t('ui.n.idCardsPngFailed'));
+    } finally { setSaving(false); }
   }
 
   const previewTemplate = template;
@@ -166,6 +183,7 @@ function CardPreview({ student, onClose, onEdit, canEdit, canUseTemplate }: { st
       footer={<>
         <button type="button" className="btn btn-ghost" onClick={onClose}>{t('actions.cancel')}</button>
         {canEdit && <button type="button" className="btn btn-ghost" onClick={() => onEdit(student.id)}><Pencil size={15} aria-hidden />{t('ui.n.idCardsEditTemplate')}</button>}
+        <button type="button" className="btn btn-ghost" onClick={() => void downloadPng()} disabled={busy || saving || !card}><Download size={15} aria-hidden />{t('ui.n.idCardsPng')}</button>
         <button type="button" className="btn btn-primary" onClick={() => void print()} disabled={busy || !card}><Printer size={15} aria-hidden />{t('ui.n.idCardsPrint')}</button>
       </>}
     >
@@ -177,7 +195,7 @@ function CardPreview({ student, onClose, onEdit, canEdit, canUseTemplate }: { st
           <button type="button" className={`btn btn-sm ${side === 'front' ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={side === 'front'} onClick={() => setSide('front')}>{t('ui.n.idCardsFront')}</button>
           <button type="button" className={`btn btn-sm ${side === 'back' ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={side === 'back'} disabled={Boolean(previewTemplate && !previewTemplate.definition.backElements?.length)} onClick={() => setSide('back')}>{t('ui.n.idCardsBack')}</button>
         </div>
-        <div className="idcard-zoom"><div style={{
+        <div className="idcard-zoom"><div ref={cardRef} style={{
           width: `${safeNumber(previewTemplate?.widthMm, 85.6, 20, 200)}mm`,
           aspectRatio: `${safeNumber(previewTemplate?.widthMm, 85.6, 20, 200)} / ${safeNumber(previewTemplate?.heightMm, 53.98, 20, 200)}`,
           border: '1px solid #d8c5f4',
@@ -294,7 +312,7 @@ function PrintCards({ ids, onClose, canUseTemplate }: { ids: string[]; onClose: 
             : '<article class="card blank-card"></article>';
         }).join('')
         : '';
-      w.document.write(`<!doctype html><html><head><title>${title}</title><style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:12mm;color:#24104f}.grid{display:grid;grid-template-columns:repeat(2,86mm);gap:8mm;align-items:start}.back-grid{page-break-before:always;break-before:page}.card{width:85.6mm;height:53.98mm;border:1px solid #d8c5f4;border-radius:5mm;padding:5mm;display:flex;align-items:center;gap:5mm;break-inside:avoid}.fallback-photo{width:17mm;height:25mm;border:1px solid #d8c5f4;background:#f5f0ff;display:grid;place-items:center;font-size:8px;color:#6a20bd;overflow:hidden;flex:none}.fallback-photo img{width:100%;height:100%;object-fit:cover}.template-card{position:relative;padding:0;border-radius:0;overflow:hidden}.element{position:absolute;overflow:hidden}.artwork-unavailable{place-items:center;padding:2mm;text-align:center;color:#6b4b00;background:#fff8e6;border:1px dashed #D4AF37;font-size:8pt}.brand{font-size:11px;font-weight:700;color:#6a20bd;margin-bottom:3mm}.name{font-size:17px;font-weight:700}.no{font-size:12px;margin-top:2mm;color:#5c536a}.meta{font-size:10px;margin-top:3mm;color:#5c536a}.qr{width:30mm;height:30mm;margin-left:auto}@media print{body{margin:0}.grid{gap:5mm}}</style></head><body><section class="grid">${frontMarkup}</section>${backMarkup ? `<section class="grid back-grid">${backMarkup}</section>` : ''}<script>window.onload=()=>Promise.all(Array.from(document.images).map(i=>i.complete?Promise.resolve():new Promise(r=>{i.onload=r;i.onerror=r;}))).then(()=>window.print())</script></body></html>`);
+      w.document.write(`<!doctype html><html><head><title>${title}</title><style>*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:12mm;color:#24104f}.grid{display:grid;grid-template-columns:repeat(2,86mm);gap:8mm;align-items:start}.back-grid{page-break-before:always;break-before:page}.card{width:85.6mm;height:53.98mm;border:1px solid #d8c5f4;border-radius:5mm;padding:5mm;display:flex;align-items:center;gap:5mm;break-inside:avoid}.fallback-photo{width:17mm;height:25mm;border:1px solid #d8c5f4;background:#f5f0ff;display:grid;place-items:center;font-size:8px;color:#6a20bd;overflow:hidden;flex:none}.fallback-photo img{width:100%;height:100%;object-fit:cover}.template-card{position:relative;padding:0;border-radius:0;overflow:hidden}.element{line-height:${l === 'si' ? 1.75 : 1.6};overflow-wrap:anywhere;position:absolute;overflow:hidden}.artwork-unavailable{place-items:center;padding:2mm;text-align:center;color:#6b4b00;background:#fff8e6;border:1px dashed #D4AF37;font-size:8pt}.brand{font-size:11px;font-weight:700;color:#6a20bd;margin-bottom:3mm}.name{font-size:17px;font-weight:700}.no{font-size:12px;margin-top:2mm;color:#5c536a}.meta{font-size:10px;margin-top:3mm;color:#5c536a}.qr{width:30mm;height:30mm;margin-left:auto}@media print{body{margin:0}.grid{gap:5mm}}</style></head><body><section class="grid">${frontMarkup}</section>${backMarkup ? `<section class="grid back-grid">${backMarkup}</section>` : ''}<script>window.onload=()=>Promise.all(Array.from(document.images).map(i=>i.complete?Promise.resolve():new Promise(r=>{i.onload=r;i.onerror=r;}))).then(()=>window.print())</script></body></html>`);
       w.document.close(); toast(true, t('ui.idCardsPrinted', { n: cards.length })); onClose();
     } catch (e) { w.close(); setErr(errorMessage(e, t)); setBusy(false); }
   }
