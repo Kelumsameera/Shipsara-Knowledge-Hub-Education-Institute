@@ -1242,6 +1242,13 @@ export const en = {
       CONNECTED: "Connection test passed",
       REJECTED: "The provider rejected these credentials",
       UNREACHABLE: "Could not reach the provider",
+      AUTH_FAILED: "Login was refused. For Gmail, use a 16-letter App Password, not the normal password",
+      TIMEOUT: "The mail server did not answer in time",
+      DNS_FAILED: "The server name could not be found",
+      TLS_FAILED: "A secure connection could not be made",
+      CONNECTION_FAILED: "Could not connect to the mail server",
+      SEND_FAILED: "The mail server returned an error",
+      RELAY_NOT_CONFIGURED: "The email service is not set up yet",
       NOT_CONFIGURED: "Not configured yet",
       NOT_VERIFIABLE:
         "PayHere cannot be tested automatically. Make a sandbox payment to confirm.",
