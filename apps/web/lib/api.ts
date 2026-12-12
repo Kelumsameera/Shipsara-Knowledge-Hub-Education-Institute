@@ -102,6 +102,8 @@ export function errorMessage(e: unknown, t: (k: string) => string) {
   if (c === 'CONTACT_IN_USE') return t('errors.contactInUse');
   if (c === 'IDENTIFIER_IN_USE') return t('errors.identifierInUse');
   if (c === 'USER_LINKED') return t('errors.userLinked');
+  if (c === 'GUARDIAN_LINKED') return t('errors.guardianLinked');
+  if (c === 'STUDENT_NOT_ACTIVE') return t('errors.studentNotActive');
   if (c === 'ALREADY_ACTIVE') return t('errors.alreadyActive');
   if (c === 'CONTACT_REQUIRED') return t('errors.contactRequired');
   if (c === 'VIDEO_STORAGE_NOT_CONFIGURED') return t('errors.videoStorage');
