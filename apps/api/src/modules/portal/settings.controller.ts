@@ -1,3 +1,4 @@
+import { publicSiteUrl } from "@skh/config/dist/siteUrl";
 import {
   Body,
   Controller,
@@ -283,7 +284,7 @@ export class SettingsController {
       const port = Number(i.config.port ?? 587);
       const smtp = { host: i.config.host, port, secure: smtpSecure(i.config.secure, port), user: i.config.user || undefined, pass: i.secrets.pass, from: i.config.from, fromName: i.config.fromName, replyTo: i.config.replyTo };
       const subject = "Sipsara Knowledge Hub — test email · පරීක්ෂණ ඊමේල්";
-      const text = `This is a test email from Sipsara Knowledge Hub, sent ${new Date().toISOString()}.\nමෙය Sipsara Knowledge Hub වෙතින් යවන ලද පරීක්ෂණ ඊමේල් පණිවිඩයකි.\n${process.env.PUBLIC_WEB_URL || "https://sipsara-knowledge-hub.vercel.app"}`;
+      const text = `This is a test email from Sipsara Knowledge Hub, sent ${new Date().toISOString()}.\nමෙය Sipsara Knowledge Hub වෙතින් යවන ලද පරීක්ෂණ ඊමේල් පණිවිඩයකි.\n${publicSiteUrl()}`;
       try {
         const { emailHtml } = await import("@skh/worker/dist/adapters");
         const r = await relayPost(relay.config.url, relay.secrets.secret, "send", { id: `test-${randomToken(8)}`, to: b.to, subject, text, html: emailHtml(subject, text), smtp: sealSmtp(relay.secrets.secret, smtp) }, 45_000);

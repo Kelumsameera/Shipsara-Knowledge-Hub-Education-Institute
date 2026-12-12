@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { createDecipheriv } from 'node:crypto';
 import type { PrismaClient } from '@skh/database';
 import nodemailer from 'nodemailer';
+import { publicSiteUrl } from '@skh/config/dist/siteUrl';
 import { relayPost, sealSmtp, smtpSecure, type RelaySmtp } from '@skh/config/dist/mailRelay';
 
 export interface SendResult {
@@ -102,7 +103,7 @@ class ExpoPushAdapter implements Adapter {
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const SITE = () => (process.env.PUBLIC_WEB_URL || 'https://sipsara-knowledge-hub.vercel.app').split(',')[0].replace(/\/$/, '');
+const SITE = () => publicSiteUrl();
 /**
  * Branded, mobile-friendly HTML email (purple + gold). The first link in the message becomes the action button;
  * the plain-text body is always sent alongside. Contact details are the institute's verified ones only.
