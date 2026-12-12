@@ -749,6 +749,9 @@ a.kpi:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)
 .site-foot-dir:hover { filter: brightness(1.08); transform: translateY(-1px); }
 .site-foot-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem 1.5rem; margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid rgba(255,255,255,.14); font-size: .9rem; color: #B9AED3; }
 .site-foot-bottom nav { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+.site-foot-credit { margin-block: 1.25rem 0; text-align: center; font-size: .85rem; color: #B9AED3; }
+.site-foot-credit strong { color: #FFC107; }
+@media (max-width: 760px) { .site-foot-credit { padding-bottom: 4.5rem; } } /* clear of the WhatsApp button */
 .contact-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .85rem; }
 .contact-list li { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: .7rem; align-items: start; }
 .contact-list li > svg { margin-top: .15rem; color: var(--gold-bright); }

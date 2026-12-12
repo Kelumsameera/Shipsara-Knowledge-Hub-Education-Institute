@@ -185,6 +185,7 @@ export const en = {
     cEmail: "Email",
     cHours: "Opening hours",
     fVisit: "Visit us",
+    fDeveloped: "Developed by",
     fVisitTitle: "Find us in Mahiyanganaya",
     getDirections: "Get directions",
     fQuick: "Quick links",

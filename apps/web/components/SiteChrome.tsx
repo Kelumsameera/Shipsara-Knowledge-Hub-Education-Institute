@@ -170,6 +170,7 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
         <span>© {new Date().getFullYear()} Sipsara Knowledge Hub</span>
         <nav aria-label={t(locale, 'web.fInfo')}>{policyPages.map(([href, key]) => <Link key={href} href={href}>{t(locale, key)}</Link>)}</nav>
       </div>
+      <p className="wrap site-foot-credit">{t(locale, 'web.fDeveloped')} <strong>SmartInnovate</strong> · Kelum Sameera</p>
       <WhatsAppFab c={c} locale={locale} />
     </footer>
   );

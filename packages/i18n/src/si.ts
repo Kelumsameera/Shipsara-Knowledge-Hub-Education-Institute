@@ -187,6 +187,7 @@ export const si: DeepString<typeof en> = {
     cEmail: "ඊමේල්",
     cHours: "විවෘත වේලාවන්",
     fVisit: "අප වෙත පැමිණෙන්න",
+    fDeveloped: "නිර්මාණය කළේ",
     fVisitTitle: "මහියංගනයේදී අපව සොයා ගන්න",
     getDirections: "මාර්ගය සොයන්න",
     fQuick: "ඉක්මන් සබැඳි",
