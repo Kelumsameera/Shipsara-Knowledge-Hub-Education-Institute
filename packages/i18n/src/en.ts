@@ -383,6 +383,8 @@ export const en = {
       "{{className}} class on {{date}} has been moved to {{newDate}} at {{time}}. – Sipsara Knowledge Hub",
     INVITE_STUDENT:
       "Welcome to Sipsara Knowledge Hub! Student ID: {{studentNo}}. Set your password here (valid 7 days): {{link}}",
+    INVITE_STAFF:
+      "{{name}}, your Sipsara Knowledge Hub staff account is ready. Set your password here (valid 7 days): {{link}}",
     INVITE_PARENT:
       "Sipsara Knowledge Hub: {{studentName}} is registered (ID {{studentNo}}). Create your parent account here (valid 7 days): {{link}}",
     CERTIFICATE_ISSUED:
@@ -436,6 +438,7 @@ export const en = {
     ASSIGNMENT_MARKED: "Assignment marked",
     RESULTS_PUBLISHED: "Results published",
     INVITE_STUDENT: "Set up your account",
+    INVITE_STAFF: "Set up your staff account",
     INVITE_PARENT: "Set up your parent account",
     REGISTRATION_RECEIVED: "Application received",
     REGISTRATION_DECLINED: "Application update",

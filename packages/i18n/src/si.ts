@@ -384,6 +384,8 @@ export const si: DeepString<typeof en> = {
       "{{date}} දින {{className}} පන්තිය {{newDate}} දින {{time}} ට වෙනස් කර ඇත. – Sipsara Knowledge Hub",
     INVITE_STUDENT:
       "Sipsara Knowledge Hub වෙත සාදරයෙන් පිළිගනිමු! සිසු අංකය: {{studentNo}}. ඔබගේ මුරපදය මෙතැනින් සකසන්න (දින 7ක් වලංගුයි): {{link}}",
+    INVITE_STAFF:
+      "{{name}}, ඔබගේ Sipsara Knowledge Hub කාර්ය මණ්ඩල ගිණුම සූදානම්. මුරපදය මෙතැනින් සකසන්න (දින 7ක් වලංගුයි): {{link}}",
     INVITE_PARENT:
       "Sipsara Knowledge Hub: {{studentName}} ලියාපදිංචි විය (අංකය {{studentNo}}). දෙමාපිය ගිණුම මෙතැනින් සාදන්න (දින 7ක් වලංගුයි): {{link}}",
     CERTIFICATE_ISSUED:
@@ -437,6 +439,7 @@ export const si: DeepString<typeof en> = {
     ASSIGNMENT_MARKED: "පැවරුම ලකුණු කළා",
     RESULTS_PUBLISHED: "ප්‍රතිඵල නිකුත් විය",
     INVITE_STUDENT: "ඔබගේ ගිණුම සකසන්න",
+    INVITE_STAFF: "ඔබගේ කාර්ය මණ්ඩල ගිණුම සකසන්න",
     INVITE_PARENT: "දෙමාපිය ගිණුම සකසන්න",
     REGISTRATION_RECEIVED: "අයදුම්පත ලැබුණා",
     REGISTRATION_DECLINED: "අයදුම්පත පිළිබඳ දැනුම්දීම",
