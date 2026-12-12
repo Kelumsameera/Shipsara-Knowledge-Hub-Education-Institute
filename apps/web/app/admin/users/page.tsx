@@ -60,9 +60,9 @@ function Users() {
   async function savePassword(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setErr(null); const f = e.currentTarget; const b = formData(e);
     if (b.password !== b.password2) { setErr(t('adm.um.mismatch')); return; }
-    if (!(await ask(t('adm.um.confirmPassword', { name: edit.displayName }), true))) return;
+    if (!(await ask(t(edit.status === 'INVITED' ? 'adm.um.confirmPasswordInvited' : 'adm.um.confirmPassword', { name: edit.displayName }), true))) return;
     setBusy(true);
-    try { await api(`/admin/users/${edit.id}/password`, { method: 'POST', body: { password: b.password, revokeSessions: !!(f.elements.namedItem('revoke') as HTMLInputElement)?.checked } }); toast(true, t('adm.um.passwordSet')); f.reset(); }
+    try { await api(`/admin/users/${edit.id}/password`, { method: 'POST', body: { password: b.password, revokeSessions: !!(f.elements.namedItem('revoke') as HTMLInputElement)?.checked } }); toast(true, t('adm.um.passwordSet')); f.reset(); if (edit.status === 'INVITED') setEdit({ ...edit, status: 'ACTIVE' }); setK(k + 1); }
     catch (ex) { setErr(errorMessage(ex, t)); }
     setBusy(false);
   }
@@ -130,15 +130,14 @@ function Users() {
         <hr />
         <form key={`pw-${edit.id}`} onSubmit={savePassword} noValidate>
           <h3>{t('adm.um.password')}</h3>
-          {edit.status === 'INVITED' ? <p className="muted">{t('adm.um.invitedNoPassword')}</p> : <>
-            <p className="muted" style={{ marginTop: 0 }}>{t('adm.um.passwordHint')}</p>
+          <p className="muted" style={{ marginTop: 0 }}>{t('adm.um.passwordHint')}</p>
+            {edit.status === 'INVITED' && <p className="muted">{t('adm.um.invitedPassword')}</p>}
             <div className="form-grid">
               <Input name="password" type="password" label={t('adm.um.newPassword')} required autoComplete="new-password" minLength={10} />
               <Input name="password2" type="password" label={t('adm.um.confirmNew')} required autoComplete="new-password" />
             </div>
-            <label className="row" style={{ gap: '.5rem', margin: '.5rem 0' }}><input type="checkbox" name="revoke" defaultChecked />{t('adm.um.revoke')}</label>
+            {edit.status !== 'INVITED' && <label className="row" style={{ gap: '.5rem', margin: '.5rem 0' }}><input type="checkbox" name="revoke" defaultChecked />{t('adm.um.revoke')}</label>}
             <button className="btn btn-primary btn-sm" disabled={busy}>{t('adm.um.setPassword')}</button>
-          </>}
         </form>
         {locked(edit) && <><hr /><p>{t('adm.um.lockedNote')}</p><button type="button" className="btn btn-ghost btn-sm" onClick={() => unlock(edit)}>{t('adm.um.unlock')}</button></>}
       </>}
