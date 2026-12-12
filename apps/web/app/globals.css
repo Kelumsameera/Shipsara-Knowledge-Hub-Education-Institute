@@ -153,6 +153,8 @@ th { color: var(--text-2); font-weight: 650; font-size: var(--fs-1); }
 .site-foot-brand > p { margin: .8rem 0; color: #C8BDE0; }
 .site-foot a { color: #F7D56A; text-decoration: none; transition: color .2s ease, transform .2s ease; }
 .site-foot a:hover { color: var(--white); }
+/* Footer links are yellow; on the yellow button that text was unreadable. */
+.site-foot a.site-foot-app, .site-foot a.site-foot-app:hover { color: #310D70; }
 .site-foot address { color: #C8BDE0; }
 .site-foot address a { color: var(--white); font-weight: 700; }
 .site-foot-nav h2 { color: var(--white); font-size: 1rem; margin: .25rem 0 1rem; }
