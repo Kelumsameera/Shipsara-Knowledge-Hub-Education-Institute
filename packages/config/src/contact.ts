@@ -8,6 +8,7 @@ export const SUPPLIED_CONTACT = {
   phone: '+94775031015',
   whatsapp: '+94772895859',
   youtube: 'https://www.youtube.com/@sipsaraolenglish',
+  tiktok: 'https://www.tiktok.com/@sipsaraknowledgehub',
 } as const;
 
 export type InstituteContact = {
