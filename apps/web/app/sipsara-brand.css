@@ -919,3 +919,21 @@
 .class-banner-text b, .class-banner-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .class-banner-text b { font-size: min(1.1rem, 6cqw); }
 .class-banner-text small { font-size: min(.9rem, 5cqw); color: #FFE082; font-weight: 600; }
+
+/* Golden wave from the class pictures, under the menu bar and above the footer (SiteChrome GoldWave).
+   The header must be one solid colour so that the wave continues it without a seam. */
+.gold-wave { position: absolute; left: 0; width: 100%; display: block; pointer-events: none; }
+.gold-wave-head { top: calc(100% - 1px); height: clamp(16px, 2.4vw, 34px); filter: drop-shadow(0 3px 5px rgba(35, 13, 82, .16)); clip-path: inset(0 0 -14px 0); }
+.gold-wave-head .gold-wave-fill { fill: var(--card, #fff); }
+.gold-wave-foot { bottom: calc(100% - 2px); height: clamp(30px, 5vw, 76px); }
+.gold-wave-foot .gold-wave-fill { fill: #310D70; }
+.sipsara-site-head, .sipsara-site-head.is-scrolled { background: var(--card, #fff); border-bottom: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.sipsara-site-head + main section { scroll-margin-top: 116px; }
+.help-body h2, .help-body h3 { scroll-margin-top: 124px; }
+@media (min-width: 901px) { .help-aside { top: 120px; } }
+.site-foot { overflow: visible; border-top: 0; background:
+  radial-gradient(700px 360px at 0% 100%, rgba(167, 112, 255, .22), transparent 60%),
+  linear-gradient(180deg, #310D70 0%, #24104D 100%); }
+.site-foot::before { content: none; }
+@media (min-width: 901px) { .sipsara-hero-copy { padding-top: 3.6rem; } }
+@media print { .gold-wave { display: none; } }
