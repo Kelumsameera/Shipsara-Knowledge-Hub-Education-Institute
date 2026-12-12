@@ -337,8 +337,12 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
       const guardianPhone = (await tx.studentGuardian.findFirst({ where: { studentId: user.student.id, isPrimary: true }, include: { guardian: true } }))?.guardian.phone;
       await notify(tx, { userId: user.id, event: 'INVITE_STUDENT', dedupeKey, inApp: false, vars: { studentNo: user.student.studentNo ?? '', link },
         channels: [{ channel: 'SMS', target: user.student.phone ?? guardianPhone }, { channel: 'EMAIL', target: user.student.email }] });
+    } else if (!user.guardian) {
+      // Teachers and office staff: no child to name, so they must not get the parent wording.
+      await notify(tx, { userId: user.id, event: 'INVITE_STAFF', dedupeKey, inApp: false, vars: { name: user.displayName, link },
+        channels: [{ channel: 'SMS', target: user.phone }, { channel: 'EMAIL', target: user.email }] });
     } else {
-      const child = user.guardian?.students[0]?.student;
+      const child = user.guardian.students[0]?.student;
       await notify(tx, { userId: user.id, event: 'INVITE_PARENT', dedupeKey, inApp: false,
         vars: { studentName: child ? studentName(child, l) : '', studentNo: child?.studentNo ?? '', link },
         channels: [{ channel: 'SMS', target: user.guardian?.phone ?? user.phone }, { channel: 'EMAIL', target: user.guardian?.email ?? user.email }] });
