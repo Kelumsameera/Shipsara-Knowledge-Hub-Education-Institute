@@ -10,7 +10,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@skh/database';
 import { z } from 'zod';
 import { paginationSchema } from '@skh/validation';
-import { Auth, AuthContext, Errors, PrismaService, RequirePermissions, ZodPipe, assertBranch, audit, branchFilter } from '../../common/core';
+import { Auth, AuthContext, Errors, PrismaService, RequirePermissions, ZodPipe, patchOf, assertBranch, audit, branchFilter } from '../../common/core';
 import { acceptUpload, discard, privateUpload, readPrivateBytesOptional, sendPrivateInline, sendPrivateInlineBytes } from '../../common/files';
 
 function tryDrawPdfImage(doc: PDFKit.PDFDocument, bytes: Uint8Array | null | undefined, x: number, y: number, w: number, h: number) {
@@ -221,7 +221,7 @@ export class DocumentsController {
   @Patch('templates/:id')
   @RequirePermissions('documents.template.edit')
   async update(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string,
-    @Body(new ZodPipe(templateBodySchema.partial().extend({ changeNote: z.string().trim().max(300).optional() }))) b: Partial<z.infer<typeof templateBodySchema>> & { changeNote?: string }) {
+    @Body(new ZodPipe(patchOf(templateBodySchema).extend({ changeNote: z.string().trim().max(300).optional() }))) b: Partial<z.infer<typeof templateBodySchema>> & { changeNote?: string }) {
     const template = await this.db.documentTemplate.findFirst({ where: { id, deletedAt: null, ...branchFilter(a) } });
     if (!template) throw Errors.notFound();
     if (b.branchId) assertBranch(a, b.branchId);

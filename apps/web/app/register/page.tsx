@@ -392,7 +392,8 @@ function Register() {
                     <strong>{si ? c.nameSi || c.nameEn : c.nameEn}</strong>
                     <br />
                     <span className="muted">
-                      {money(c.monthlyFee, locale)} {t("web.perMonth")} ·{" "}
+                      {si ? c.branch.nameSi || c.branch.name : c.branch.name} ·{" "}
+                      {c.monthlyFee > 0 ? `${money(c.monthlyFee, locale)} ${t("web.perMonth")}` : t("web.feeAsk")} ·{" "}
                       {c.seatsLeft > 0
                         ? t("web.seatsLeft", { n: c.seatsLeft })
                         : t("web.full")}

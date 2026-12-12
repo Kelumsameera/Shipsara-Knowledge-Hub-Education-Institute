@@ -129,7 +129,7 @@ function Monthly() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null); const [busy, setBusy] = useState(false);
   const run = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setMsg(null);
-    try { const r = await api<any>('/finance/invoices/generate-monthly', { method: 'POST', body: { month } }); setMsg({ ok: true, text: t('fin.generated', r.data) }); }
+    try { const r = await api<any>('/finance/invoices/generate-monthly', { method: 'POST', body: { month } }); setMsg({ ok: true, text: t('fin.generated', r.data) + (r.data.noFee ? ` ${t('fin.noFee', { n: r.data.noFee })}` : '') }); }
     catch (e2) { setMsg({ ok: false, text: errorMessage(e2, t) }); } finally { setBusy(false); }
   };
   return (

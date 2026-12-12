@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
-import { Auth, AuthContext, Errors, PrismaService, RequirePermissions, ZodPipe, audit, branchFilter, emit } from '../../common/core';
+import { Auth, AuthContext, Errors, PrismaService, RequirePermissions, ZodPipe, patchOf, audit, branchFilter, emit } from '../../common/core';
 import { AccessService } from '../../common/access.service';
 import { ExamsService, SAVE_GRACE_MS, shuffle, gradeFor, Band } from './exams.service';
 
@@ -51,7 +51,7 @@ export class ExamsController {
   }
 
   @Patch('question-bank/:id') @RequirePermissions('exams.manage')
-  async editQuestion(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(questionBody.partial())) b: Partial<z.infer<typeof questionBody>>) {
+  async editQuestion(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(patchOf(questionBody))) b: Partial<z.infer<typeof questionBody>>) {
     const cur = await this.db.questionBank.findUnique({ where: { id } });
     if (!cur) throw Errors.notFound();
     if ((a.role === 'TEACHER' || a.role === 'ASSISTANT_TEACHER') && cur.createdById !== a.userId) throw Errors.forbidden('NOT_OWNER');
@@ -88,7 +88,7 @@ export class ExamsController {
   }
 
   @Patch('exams/:id')
-  async update(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(examBody.partial())) b: Partial<z.infer<typeof examBody>>) {
+  async update(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(patchOf(examBody))) b: Partial<z.infer<typeof examBody>>) {
     const e = await this.svc.assertExamStaff(a, id, 'exams.manage');
     if (!['DRAFT', 'SCHEDULED'].includes(e.status)) throw Errors.conflict('EXAM_LOCKED');
     if (b.classId && b.classId !== e.classId) await this.access.assertClass(a, b.classId, 'exams.manage');

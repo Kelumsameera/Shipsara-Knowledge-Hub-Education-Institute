@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { paginationSchema, lkPhone } from '@skh/validation';
-import { Auth, AuthContext, RequirePermissions, ZodPipe } from '../../common/core';
+import { Auth, AuthContext, RequirePermissions, ZodPipe, patchOf } from '../../common/core';
 import { ClassesService } from './classes.service';
 
 const hm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -44,7 +44,7 @@ export class ClassesController {
   async create(@Auth() a: AuthContext, @Body(new ZodPipe(classSchema)) b: any) { return { data: await this.svc.create(a, b) }; }
 
   @Patch('classes/:id') @RequirePermissions('classes.manage')
-  async update(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(classSchema.partial())) b: any) { return { data: await this.svc.update(a, id, b) }; }
+  async update(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(patchOf(classSchema))) b: any) { return { data: await this.svc.update(a, id, b) }; }
 
   @Get('classes/:id/roster') @RequirePermissions('classes.read')
   async roster(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return { data: await this.svc.roster(a, id) }; }
@@ -125,7 +125,7 @@ export class ClassesController {
   async createTeacher(@Auth() a: AuthContext, @Body(new ZodPipe(teacherSchema)) b: any) { return { data: await this.svc.createTeacher(a, b) }; }
 
   @Patch('teachers/:id') @RequirePermissions('teachers.manage')
-  async updateTeacher(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(teacherSchema.omit({ email: true, phone: true, branchId: true }).partial())) b: any) { return { data: await this.svc.updateTeacher(a, id, b) }; }
+  async updateTeacher(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(patchOf(teacherSchema.omit({ email: true, phone: true, branchId: true })))) b: any) { return { data: await this.svc.updateTeacher(a, id, b) }; }
 
   @Get('me/teaching')
   async teaching(@Auth() a: AuthContext, @Query(new ZodPipe(z.object({ from: z.coerce.date(), to: z.coerce.date() }))) q: { from: Date; to: Date }) { return { data: await this.svc.myTeaching(a, q.from, q.to) }; }

@@ -31,7 +31,7 @@ export function Crud({ id, path, columns, fields, managePerm, filters, title, to
       if (edit?.id && f.editable === false) continue;
       const v = fd.get(f.name);
       if (f.type === 'checkbox') body[f.name] = v === 'on';
-      else if (f.type === 'number') { if (v !== '' && v != null) body[f.name] = Number(v); }
+      else if (f.type === 'number') { if (v !== '' && v != null) body[f.name] = Number(v); else if (edit?.id) body[f.name] = null; }
       else if (f.type === 'list') body[f.name] = String(v ?? '').split(',').map((x) => x.trim()).filter(Boolean);
       else if (v !== '' && v != null) body[f.name] = String(v).trim();
       else if (edit?.id && f.type !== 'select') body[f.name] = null;

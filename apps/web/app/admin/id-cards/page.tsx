@@ -1,15 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
+import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
-import { CreditCard, Download, Eye, Pencil, Printer, RotateCcw } from 'lucide-react';
+import { CreditCard, Download, Eye, FileArchive, Pencil, Printer, RotateCcw } from 'lucide-react';
 import { useLocale, useT } from '@/lib/i18n';
-import { api, errorMessage, resolvePrivateImageMap } from '@/lib/api';
+import { api, errorMessage, fetchPrivateDataUrl, resolvePrivateImageMap } from '@/lib/api';
 import { PortalShell, useMe, can } from '@/components/Portal';
 import { ArtworkImage } from '@/components/ArtworkImage';
 import { DataTable } from '@/components/DataTable';
 import { Dialog, useToast } from '@/components/Ui';
 import { cardToPng, saveBlob } from '@/lib/cardPng';
+import { zipBlobs } from '@/lib/zip';
 import { cardElementText, hiddenCardFields } from '@skh/config/src/cardFields';
 
 type Student = { id: string; studentNo: string | null; fullNameEn: string; fullNameSi: string | null; preferredName: string | null; branch: { id?: string; name: string; nameSi: string | null }; grade: { nameEn: string; nameSi: string | null } | null };
@@ -68,6 +70,166 @@ function printTemplateElements(
     const text = fieldText(e, student, locale, template.definition);
     return `<div class="element" style="${style}">${esc(text).replace(/\n/g, '<br>')}</div>`;
   }).join('')}</article>`;
+}
+
+/** One side of a card as shown on screen. The preview and both PNG downloads use this, so they always look the same. */
+function CardFace({ card, qrImage, template: previewTemplate, side, faceRef, onArtworkUnavailable }: { card: any; qrImage: string; template: CardTemplate | null; side: 'front' | 'back'; faceRef?: Ref<HTMLDivElement>; onArtworkUnavailable?: () => void }) {
+  const t = useT(); const l = useLocale();
+  return (
+        <div className="idcard-zoom"><div ref={faceRef} style={{
+          width: `${safeNumber(previewTemplate?.widthMm, 85.6, 20, 200)}mm`,
+          aspectRatio: `${safeNumber(previewTemplate?.widthMm, 85.6, 20, 200)} / ${safeNumber(previewTemplate?.heightMm, 53.98, 20, 200)}`,
+          border: '1px solid #d8c5f4',
+          borderRadius: '4mm',
+          padding: previewTemplate ? 0 : '4mm',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '4mm',
+          color: '#24104f',
+          background: safeColor(previewTemplate?.definition.background, '#FFFFFF'),
+          boxShadow: '0 8px 26px rgba(33,24,49,.16)',
+          position: 'relative',
+          overflow: 'hidden',
+        }}>
+          {previewTemplate ? (side === 'front' ? previewTemplate.definition.elements : previewTemplate.definition.backElements ?? []).map((el, index) => {
+            const width = safeNumber(previewTemplate.widthMm, 85.6, 20, 200);
+            const height = safeNumber(previewTemplate.heightMm, 53.98, 20, 200);
+            const x = safeNumber(el.x, 0, 0, width);
+            const y = safeNumber(el.y, 0, 0, height);
+            const w = safeNumber(el.w, 10, 0, width);
+            const h = safeNumber(el.h, 10, 0, height);
+            const fontFamily = ['Arial, sans-serif', 'Georgia, serif', 'sans-serif', 'serif'].includes(el.fontFamily ?? '') ? el.fontFamily : 'Arial, sans-serif';
+            const style: React.CSSProperties = {
+              position: 'absolute',
+              left: `${x / width * 100}%`,
+              top: `${y / height * 100}%`,
+              width: `${w / width * 100}%`,
+              height: `${h / height * 100}%`,
+              color: safeColor(el.color, '#211831'),
+              background: safeColor(el.background, 'transparent'),
+              fontSize: safeNumber(el.fontSize, 10, 5, 60),
+              fontWeight: safeNumber(el.fontWeight, 500, 100, 900),
+              fontFamily,
+              textAlign: el.textAlign ?? 'left',
+              border: `${safeNumber(el.borderWidth, 0, 0, 12)}px solid ${safeColor(el.color, '#512DA8')}`,
+              opacity: safeNumber(el.opacity, 1, 0, 1),
+              transform: `rotate(${safeNumber(el.rotation, 0, -360, 360)}deg)`,
+              overflow: 'hidden',
+              whiteSpace: 'pre-line',
+            };
+            if (el.kind === 'qr') return <img key={index} src={qrImage} alt={t('ui.n.idCardsSecureQr')} style={{ ...style, objectFit: 'contain' }} />;
+            if (el.kind === 'photo' && !el.assetUrl) return <div key={index} style={{ ...style, display: 'grid', placeItems: 'center' }}>{card.photoUrl ? <ArtworkImage src={card.photoUrl} alt={t('ui.n.studentPhoto')} unavailableLabel={t('ui.n.studentPhoto')} fit="cover" variant="photo" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} /> : <span>{t('ui.n.studentPhoto')}</span>}</div>;
+            if ((el.kind === 'image' || el.kind === 'logo' || el.kind === 'photo') && el.assetUrl) return <ArtworkImage key={index} src={el.assetUrl} alt={el.text || 'Card artwork'} unavailableLabel={t('ui.n.idCardsArtworkMissingLabel')} fit={el.objectFit ?? 'contain'} onUnavailable={onArtworkUnavailable} style={style} />;
+            if (el.kind === 'logo') return <div key={index} style={style}>{el.text || 'SIPSARA KNOWLEDGE HUB'}</div>;
+            const text = fieldText(el, card, l, previewTemplate.definition);
+            return <div key={index} style={style}>{text}</div>;
+          }) : side === 'front' ? <>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 'clamp(8px, 2.5vw, 11px)', fontWeight: 700, color: '#6a20bd', marginBottom: 6 }}>SIPSARA KNOWLEDGE HUB</div>
+            <div style={{ fontSize: 'clamp(13px, 4vw, 18px)', fontWeight: 700, overflowWrap: 'anywhere' }}>{l === 'si' ? card.fullNameSi || card.fullNameEn : card.fullNameEn}</div>
+            <div style={{ fontSize: 12, marginTop: 4 }}>{card.studentNo || '—'}</div>
+            <div className="muted" style={{ fontSize: 10, marginTop: 6 }}>
+              {l === 'si' ? card.grade?.nameSi || card.grade?.nameEn || '' : card.grade?.nameEn || ''}<br />
+              {l === 'si' ? card.branch?.nameSi || card.branch?.name || '' : card.branch?.name || ''}
+            </div>
+          </div>
+          <div style={{ width: '22%', aspectRatio: '3 / 4', minWidth: 42, border: '1px solid #d8c5f4', borderRadius: 6, background: '#f5f0ff', display: 'grid', placeItems: 'center', overflow: 'hidden', order: -1 }}>
+            {card.photoUrl ? <ArtworkImage src={card.photoUrl} alt={t('ui.n.studentPhoto')} unavailableLabel={t('ui.n.studentPhoto')} fit="cover" variant="photo" style={{ width: '100%', height: '100%' }} /> : <span className="muted" style={{ fontSize: 9, textAlign: 'center' }}>{t('ui.n.studentPhoto')}</span>}
+          </div>
+          <img src={qrImage} alt={t('ui.n.idCardsSecureQr')} style={{ width: '32%', maxWidth: 100, height: 'auto', marginLeft: 'auto', flex: 'none' }} />
+          </> : <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', textAlign: 'center', background: '#fbf9ff' }}><div><strong style={{ color: '#6a20bd' }}>SIPSARA KNOWLEDGE HUB</strong><div className="muted" style={{ marginTop: 12, fontSize: 12 }}>If found, please return this card to the institute.</div><div className="muted" style={{ marginTop: 8, fontSize: 11 }}>{card.branch?.name || ''}</div></div></div>}
+        </div></div>
+  );
+}
+
+/** Saves both sides of every chosen card (or of every active student) in one ZIP file. */
+function DownloadCards({ ids, onClose, canUseTemplate }: { ids: string[]; onClose: () => void; canUseTemplate: boolean }) {
+  const t = useT(); const toast = useToast();
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null); const [err, setErr] = useState<string | null>(null);
+  const [face, setFace] = useState<{ card: any; qr: string; template: CardTemplate | null; side: 'front' | 'back' } | null>(null);
+  const [notes, setNotes] = useState<string[]>([]);
+  const faceRef = useRef<HTMLDivElement>(null); const open = useRef(true); const artworkMissing = useRef(false);
+  useEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  /** Only a missing file (404) means the photo itself is the problem; other failures are retried, then stop the run. */
+  async function loadPhoto(url: string): Promise<string | undefined> {
+    for (let attempt = 0; ; attempt++) {
+      try { return await fetchPrivateDataUrl(url); } catch (e) {
+        const status = (e as { status?: number })?.status;
+        if (status === 404) return undefined;
+        if (attempt === 2) throw e;
+        await pause(status === 429 ? 20_000 : 1_500);
+      }
+    }
+  }
+  async function go() {
+    setErr(null); setNotes([]); artworkMissing.current = false; setProgress({ done: 0, total: 0 });
+    try {
+      const chosen = [...ids];
+      if (!chosen.length) for (let page = 1; ; page++) {
+        const r = await api<Student[]>(`/students?status=ACTIVE&sort=studentNo&pageSize=100&page=${page}`);
+        chosen.push(...r.data.map((s) => s.id));
+        if (!r.data.length || chosen.length >= ((r.meta as any)?.total ?? 0)) break;
+      }
+      const rows: any[] = [];
+      for (let i = 0; i < chosen.length; i += 200) rows.push(...(await api<any[]>('/admin/id-cards', { method: 'POST', body: { studentIds: chosen.slice(i, i + 200) } })).data);
+      if (!rows.length) { setErr(t('ui.n.idCardsNone')); setProgress(null); return; }
+      const templates = canUseTemplate ? (await api<CardTemplate[]>('/admin/documents/templates?documentType=STUDENT_ID&pageSize=100')).data : [];
+      // Load the shared artwork once instead of once per card.
+      const art = await resolvePrivateImageMap(rows.flatMap((s) => { const d = chooseCardTemplate(templates, s.branch?.id)?.definition; return [...(d?.elements ?? []), ...(d?.backElements ?? [])].map((e) => e.assetUrl); }));
+      const local = (e: CardElement) => (e.assetUrl && art.has(e.assetUrl) ? { ...e, assetUrl: art.get(e.assetUrl) } : e);
+      const QRCode = (await import('qrcode')).default;
+      const files: { name: string; blob: Blob }[] = [];
+      const failed: string[] = [];
+      setProgress({ done: 0, total: rows.length });
+      for (const [n, row] of rows.entries()) {
+        const chosenTemplate = chooseCardTemplate(templates, row.branch?.id);
+        const template = chosenTemplate && { ...chosenTemplate, definition: { ...chosenTemplate.definition, elements: chosenTemplate.definition.elements.map(local), backElements: chosenTemplate.definition.backElements?.map(local) } };
+        const qr = await QRCode.toDataURL(row.qr, { width: 800, margin: 1, color: { dark: '#310D70', light: '#FFFFFF' } });
+        let card = row;
+        if (row.photoUrl) {
+          const photo = await loadPhoto(row.photoUrl);
+          // Never save a card without its photo: leave that student out and name them at the end.
+          const test = new Image(); test.src = photo ?? '';
+          if (!photo || !(await test.decode().then(() => true, () => false))) { failed.push(`${row.studentNo ?? ''} ${row.fullNameEn}`.trim()); setProgress({ done: n + 1, total: rows.length }); continue; }
+          card = { ...row, photoUrl: photo };
+        }
+        for (const side of ['front', 'back'] as const) {
+          if (side === 'back' && template && !template.definition.backElements?.length) continue;
+          if (!open.current) return;
+          flushSync(() => setFace({ card, qr, template, side }));
+          // Artwork placeholders are aria-hidden until their image is ready.
+          for (let i = 0; i < 200 && faceRef.current?.querySelector('[aria-hidden]'); i++) await pause(50);
+          if (!open.current || !faceRef.current) return;
+          if (faceRef.current.querySelector('[aria-hidden]')) throw new Error('IMAGE_TIMEOUT');
+          await Promise.all(Array.from(faceRef.current.querySelectorAll('img')).map((i) => i.decode()));
+          const blob = await cardToPng(faceRef.current, safeNumber(template?.widthMm, 85.6, 20, 200), safeNumber(template?.heightMm, 53.98, 20, 200));
+          files.push({ name: `${(row.studentNo || row.id).replace(/[^\w.-]+/g, '-')}-${side}.png`, blob });
+        }
+        setProgress({ done: n + 1, total: rows.length });
+      }
+      if (!open.current) return;
+      const zip = files.length ? await zipBlobs(files) : null;
+      if (!open.current) return;
+      if (zip) saveBlob(zip, `sipsara-id-cards-${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' })}.zip`);
+      const done = rows.length - failed.length, skipped = chosen.length - rows.length;
+      const issues = [...(failed.length ? [t('ui.n.idCardsZipNoPhoto', { names: failed.join(', ') })] : []), ...(skipped > 0 ? [t('ui.n.idCardsZipSkipped', { n: skipped })] : []), ...(artworkMissing.current ? [t('ui.n.idCardsArtworkUnavailable')] : [])];
+      if (done) toast(true, t('ui.n.idCardsZipDone', { n: done }));
+      if (!issues.length) { onClose(); return; }
+      setNotes(issues);
+    } catch (e) {
+      if (!open.current) return;
+      setErr(e instanceof Error && 'status' in e ? errorMessage(e, t) : t('ui.n.idCardsZipFailed'));
+    }
+    setFace(null); setProgress(null);
+  }
+  return <Dialog open onClose={onClose} title={t('ui.n.idCardsZip')} footer={<><button type="button" className="btn btn-ghost" onClick={onClose}>{t('actions.cancel')}</button><button type="button" className="btn btn-primary" onClick={() => void go()} disabled={!!progress}><FileArchive size={15} aria-hidden />{t('ui.n.idCardsZipStart')}</button></>}>
+    {err && <div className="alert alert-bad" role="alert">{err}</div>}
+    {notes.map((n) => <div key={n} className="alert alert-warn" role="status">{n}</div>)}
+    <p>{ids.length ? t('ui.n.idCardsZipSome', { n: ids.length }) : t('ui.n.idCardsZipAll')}</p>
+    {progress && <p role="status">{progress.total ? t('ui.n.idCardsZipProgress', { done: progress.done, total: progress.total }) : t('ui.n.idCardsLoading')}</p>}
+    {face && <div aria-hidden style={{ position: 'fixed', left: -5000, top: 0, pointerEvents: 'none' }}><CardFace key={`${face.card.id}-${face.side}`} card={face.card} qrImage={face.qr} template={face.template} side={face.side} faceRef={faceRef} onArtworkUnavailable={() => { artworkMissing.current = true; }} /></div>}
+  </Dialog>;
 }
 
 function CardPreview({ student, onClose, onEdit, canEdit, canUseTemplate }: { student: Student; onClose: () => void; onEdit: (studentId: string) => void; canEdit: boolean; canUseTemplate: boolean }) {
@@ -195,69 +357,7 @@ function CardPreview({ student, onClose, onEdit, canEdit, canUseTemplate }: { st
           <button type="button" className={`btn btn-sm ${side === 'front' ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={side === 'front'} onClick={() => setSide('front')}>{t('ui.n.idCardsFront')}</button>
           <button type="button" className={`btn btn-sm ${side === 'back' ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={side === 'back'} disabled={Boolean(previewTemplate && !previewTemplate.definition.backElements?.length)} onClick={() => setSide('back')}>{t('ui.n.idCardsBack')}</button>
         </div>
-        <div className="idcard-zoom"><div ref={cardRef} style={{
-          width: `${safeNumber(previewTemplate?.widthMm, 85.6, 20, 200)}mm`,
-          aspectRatio: `${safeNumber(previewTemplate?.widthMm, 85.6, 20, 200)} / ${safeNumber(previewTemplate?.heightMm, 53.98, 20, 200)}`,
-          border: '1px solid #d8c5f4',
-          borderRadius: '4mm',
-          padding: previewTemplate ? 0 : '4mm',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '4mm',
-          color: '#24104f',
-          background: safeColor(previewTemplate?.definition.background, '#FFFFFF'),
-          boxShadow: '0 8px 26px rgba(33,24,49,.16)',
-          position: 'relative',
-          overflow: 'hidden',
-        }}>
-          {previewTemplate ? (side === 'front' ? previewTemplate.definition.elements : previewTemplate.definition.backElements ?? []).map((el, index) => {
-            const width = safeNumber(previewTemplate.widthMm, 85.6, 20, 200);
-            const height = safeNumber(previewTemplate.heightMm, 53.98, 20, 200);
-            const x = safeNumber(el.x, 0, 0, width);
-            const y = safeNumber(el.y, 0, 0, height);
-            const w = safeNumber(el.w, 10, 0, width);
-            const h = safeNumber(el.h, 10, 0, height);
-            const fontFamily = ['Arial, sans-serif', 'Georgia, serif', 'sans-serif', 'serif'].includes(el.fontFamily ?? '') ? el.fontFamily : 'Arial, sans-serif';
-            const style: React.CSSProperties = {
-              position: 'absolute',
-              left: `${x / width * 100}%`,
-              top: `${y / height * 100}%`,
-              width: `${w / width * 100}%`,
-              height: `${h / height * 100}%`,
-              color: safeColor(el.color, '#211831'),
-              background: safeColor(el.background, 'transparent'),
-              fontSize: safeNumber(el.fontSize, 10, 5, 60),
-              fontWeight: safeNumber(el.fontWeight, 500, 100, 900),
-              fontFamily,
-              textAlign: el.textAlign ?? 'left',
-              border: `${safeNumber(el.borderWidth, 0, 0, 12)}px solid ${safeColor(el.color, '#512DA8')}`,
-              opacity: safeNumber(el.opacity, 1, 0, 1),
-              transform: `rotate(${safeNumber(el.rotation, 0, -360, 360)}deg)`,
-              overflow: 'hidden',
-              whiteSpace: 'pre-line',
-            };
-            if (el.kind === 'qr') return <img key={index} src={qrImage} alt={t('ui.n.idCardsSecureQr')} style={{ ...style, objectFit: 'contain' }} />;
-            if (el.kind === 'photo' && !el.assetUrl) return <div key={index} style={{ ...style, display: 'grid', placeItems: 'center' }}>{card.photoUrl ? <ArtworkImage src={card.photoUrl} alt={t('ui.n.studentPhoto')} unavailableLabel={t('ui.n.studentPhoto')} fit="cover" variant="photo" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} /> : <span>{t('ui.n.studentPhoto')}</span>}</div>;
-            if ((el.kind === 'image' || el.kind === 'logo' || el.kind === 'photo') && el.assetUrl) return <ArtworkImage key={index} src={el.assetUrl} alt={el.text || 'Card artwork'} unavailableLabel={t('ui.n.idCardsArtworkMissingLabel')} fit={el.objectFit ?? 'contain'} onUnavailable={() => setTemplateArtworkUnavailable(true)} style={style} />;
-            if (el.kind === 'logo') return <div key={index} style={style}>{el.text || 'SIPSARA KNOWLEDGE HUB'}</div>;
-            const text = fieldText(el, card, l, previewTemplate.definition);
-            return <div key={index} style={style}>{text}</div>;
-          }) : side === 'front' ? <>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 'clamp(8px, 2.5vw, 11px)', fontWeight: 700, color: '#6a20bd', marginBottom: 6 }}>SIPSARA KNOWLEDGE HUB</div>
-            <div style={{ fontSize: 'clamp(13px, 4vw, 18px)', fontWeight: 700, overflowWrap: 'anywhere' }}>{l === 'si' ? card.fullNameSi || card.fullNameEn : card.fullNameEn}</div>
-            <div style={{ fontSize: 12, marginTop: 4 }}>{card.studentNo || '—'}</div>
-            <div className="muted" style={{ fontSize: 10, marginTop: 6 }}>
-              {l === 'si' ? card.grade?.nameSi || card.grade?.nameEn || '' : card.grade?.nameEn || ''}<br />
-              {l === 'si' ? card.branch?.nameSi || card.branch?.name || '' : card.branch?.name || ''}
-            </div>
-          </div>
-          <div style={{ width: '22%', aspectRatio: '3 / 4', minWidth: 42, border: '1px solid #d8c5f4', borderRadius: 6, background: '#f5f0ff', display: 'grid', placeItems: 'center', overflow: 'hidden', order: -1 }}>
-            {card.photoUrl ? <ArtworkImage src={card.photoUrl} alt={t('ui.n.studentPhoto')} unavailableLabel={t('ui.n.studentPhoto')} fit="cover" variant="photo" style={{ width: '100%', height: '100%' }} /> : <span className="muted" style={{ fontSize: 9, textAlign: 'center' }}>{t('ui.n.studentPhoto')}</span>}
-          </div>
-          <img src={qrImage} alt={t('ui.n.idCardsSecureQr')} style={{ width: '32%', maxWidth: 100, height: 'auto', marginLeft: 'auto', flex: 'none' }} />
-          </> : <div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', textAlign: 'center', background: '#fbf9ff' }}><div><strong style={{ color: '#6a20bd' }}>SIPSARA KNOWLEDGE HUB</strong><div className="muted" style={{ marginTop: 12, fontSize: 12 }}>If found, please return this card to the institute.</div><div className="muted" style={{ marginTop: 8, fontSize: 11 }}>{card.branch?.name || ''}</div></div></div>}
-        </div></div>
+        <CardFace card={card} qrImage={qrImage} template={previewTemplate} side={side} faceRef={cardRef} onArtworkUnavailable={() => setTemplateArtworkUnavailable(true)} />
         <p className="muted" style={{ margin: 0, textAlign: 'center', fontSize: 13 }}>{t('ui.n.idCardsPreviewHint')}</p>
       </div>}
     </Dialog>
@@ -330,7 +430,7 @@ function Reissue({ student, onClose, onDone }: { student: Student; onClose: () =
 }
 
 function Cards() {
-  const t = useT(); const router = useRouter(); const me = useMe(); const canPreview = can(me, 'students.manage'); const canEditDesign = can(me, 'documents.template.edit') || can(me, 'documents.template.create'); const canUseTemplate = can(me, 'documents.view') || canEditDesign; const [selected, setSelected] = useState<string[]>([]); const [print, setPrint] = useState(false); const [reissue, setReissue] = useState<Student | null>(null); const [preview, setPreview] = useState<Student | null>(null); const [reload, setReload] = useState(0);
+  const t = useT(); const router = useRouter(); const me = useMe(); const canPreview = can(me, 'students.manage'); const canEditDesign = can(me, 'documents.template.edit') || can(me, 'documents.template.create'); const canUseTemplate = can(me, 'documents.view') || canEditDesign; const [selected, setSelected] = useState<string[]>([]); const [print, setPrint] = useState(false); const [zip, setZip] = useState(false); const [reissue, setReissue] = useState<Student | null>(null); const [preview, setPreview] = useState<Student | null>(null); const [reload, setReload] = useState(0);
   const openDesigner = (studentId?: string) => {
     const params = new URLSearchParams({ type: 'STUDENT_ID', returnTo: '/admin/id-cards' });
     if (studentId) params.set('studentId', studentId);
@@ -339,10 +439,12 @@ function Cards() {
   const onSelectionChange = useCallback((rows: Student[]) => setSelected(rows.map((r) => r.id)), []);
   return <>
     <DataTable<Student> id="id-cards" path="/students" searchable selectable={canPreview} reloadKey={reload} onSelectionChange={onSelectionChange} bulkActions={canPreview ? (rows, clear) => <button className="btn btn-primary btn-sm" onClick={() => { setSelected(rows.map((r) => r.id)); setPrint(true); clear(); }}><Printer size={15} aria-hidden />{t('ui.idCardsPrint')}</button> : undefined} toolbar={<div className="row">
+      {canPreview && <button type="button" className="btn btn-primary btn-sm" onClick={() => setZip(true)}><FileArchive size={15} aria-hidden />{selected.length ? t('ui.n.idCardsZipSelected', { n: selected.length }) : t('ui.n.idCardsZip')}</button>}
       {canEditDesign && <button className="btn btn-ghost btn-sm" onClick={() => openDesigner()}><Pencil size={15} aria-hidden />{t('ui.n.idCardsEditTemplate')}</button>}
       {selected.length > 0 && <button className="btn btn-primary btn-sm" onClick={() => setPrint(true)}><CreditCard size={15} aria-hidden />{t('ui.idCardsPrint')}</button>}
     </div>} columns={[{ key: 'studentNo', header: t('fin.studentNo'), sortable: true, cell: (s) => canPreview ? <button type="button" onClick={() => setPreview(s)} title={t('ui.n.idCardsPreview')} style={{ border: 0, background: 'transparent', padding: 0, color: 'var(--purple)', font: 'inherit', cursor: 'pointer' }}><b>{s.studentNo || '—'}</b></button> : <b>{s.studentNo || '—'}</b> }, { key: 'name', header: t('dt.name'), sortable: true, cell: (s) => canPreview ? <button type="button" onClick={() => setPreview(s)} style={{ border: 0, background: 'transparent', padding: 0, color: 'inherit', font: 'inherit', cursor: 'pointer', textAlign: 'left' }}>{s.fullNameEn}{s.fullNameSi && <span className="muted"> · {s.fullNameSi}</span>}</button> : <span>{s.fullNameEn}{s.fullNameSi && <span className="muted"> · {s.fullNameSi}</span>}</span> }, { key: 'grade', header: t('ui.n.grades'), cell: (s) => s.grade?.nameEn || '—' }, { key: 'branch', header: t('ui.n.branches'), cell: (s) => s.branch?.name || '—' }, { key: '_a', header: t('dt.actions'), align: 'end', csv: () => '', cell: (s) => <span className="row" style={{ justifyContent: 'flex-end', gap: '.25rem' }}>{canPreview && <button type="button" className="icon-btn" onClick={() => setPreview(s)} aria-label={`${t('ui.n.idCardsPreview')} ${s.studentNo}`} title={t('ui.n.idCardsPreview')}><Eye size={15} /></button>}{canPreview && <button type="button" className="icon-btn" onClick={() => setReissue(s)} aria-label={`${t('ui.idCardsReissue')} ${s.studentNo}`} title={t('ui.idCardsReissue')}><RotateCcw size={15} /></button>}</span> }]} />
     {print && <PrintCards ids={selected} onClose={() => setPrint(false)} canUseTemplate={canUseTemplate} />}
+    {zip && <DownloadCards ids={selected} onClose={() => setZip(false)} canUseTemplate={canUseTemplate} />}
     {preview && <CardPreview student={preview} onClose={() => setPreview(null)} onEdit={(studentId) => {
       const params = new URLSearchParams({ type: 'STUDENT_ID', studentId, returnTo: '/admin/id-cards' });
       router.push(`/admin/documents?${params.toString()}`);

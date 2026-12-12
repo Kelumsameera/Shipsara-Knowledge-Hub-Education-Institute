@@ -9,7 +9,7 @@ import path from 'node:path';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { Prisma } from '@skh/database';
-import { Auth, AuthContext, Errors, assertBranch, PrismaService, Public, RequirePermissions, ZodPipe, audit, emit, hmac, nextDocumentNumber, randomToken, safeEqual, AppError } from '../../common/core';
+import { Auth, AuthContext, Errors, assertBranch, PrismaService, Public, RequirePermissions, ZodPipe, patchOf, audit, emit, hmac, nextDocumentNumber, randomToken, safeEqual, AppError } from '../../common/core';
 import { AccessService } from '../../common/access.service';
 import { isDeployed } from '../../env';
 import { partPlan } from '../../common/objectStore';
@@ -114,7 +114,7 @@ export class LmsController {
   }
 
   @Patch('courses/:id')
-  async update(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(courseBody.partial())) b: Partial<z.infer<typeof courseBody>>) {
+  async update(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(patchOf(courseBody))) b: Partial<z.infer<typeof courseBody>>) {
     await this.assertCourseEditor(a, id);
     if (a.role === 'TEACHER' || a.role === 'ASSISTANT_TEACHER') delete b.teacherId;
     const status = b.status ?? (b.isPublished !== undefined ? (b.isPublished ? 'PUBLISHED' : 'DRAFT') : undefined);
@@ -175,7 +175,7 @@ export class LmsController {
   }
 
   @Patch('lessons/:id')
-  async updateLesson(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(lessonBody.omit({ sectionId: true }).partial())) b: Record<string, unknown>) {
+  async updateLesson(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(patchOf(lessonBody.omit({ sectionId: true })))) b: Record<string, unknown>) {
     const l = await this.courseOfLesson(id);
     await this.assertCourseEditor(a, l.section.courseId);
     return { data: await this.db.lesson.update({ where: { id }, data: b }) };

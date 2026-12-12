@@ -1,12 +1,13 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { CalendarClock, CalendarPlus, Plus } from 'lucide-react';
+import { CalendarClock, CalendarPlus, Pencil, Plus } from 'lucide-react';
 import { useLocale, useT, pick } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { PortalShell, useMe, can } from '@/components/Portal';
 import { useLoad, State } from '@/components/Views';
 import { useConfirm, useToast } from '@/components/Ui';
 import { NewClassDialog, ScheduleDrawer, scheduleError, today } from '@/components/Scheduling';
+import { ClassEditDialog } from '@/components/ClassEdit';
 import { day, money, modeKey, time12 } from '@/lib/format';
 
 const TONE: Record<string, string> = { OK: 'chip-ok', NO_SCHEDULE: 'chip-warn', NO_SESSIONS: 'chip-warn', PAUSED: 'chip-warn', SCHEDULE_ENDED: '', INACTIVE: '' };
@@ -14,6 +15,7 @@ const TONE: Record<string, string> = { OK: 'chip-ok', NO_SCHEDULE: 'chip-warn', 
 function Classes() {
   const t = useT(); const l = useLocale(); const me = useMe(); const toast = useToast(); const { ask, node } = useConfirm();
   const [k, setK] = useState(0); const [creating, setCreating] = useState(false); const [open, setOpen] = useState<string | null>(null);
+  const [editing, setEditing] = useState<any>(null);
   const [onlyProblems, setOnlyProblems] = useState(false); const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState(''); const [q, setQ] = useState('');
   const { data, loading, error } = useLoad<any[]>(`/classes?pageSize=100${q ? `&q=${encodeURIComponent(q)}` : ''}&k=${k}`, [k, q]);
@@ -50,18 +52,20 @@ function Classes() {
           const st = byId.get(c.id); const slots = c.schedules.filter((s: any) => !s.validUntil || String(s.validUntil).slice(0, 10) >= today());
           return <tr key={c.id}>
             <td data-label="Code">{c.code}</td>
-            <td data-label={t('nav.classes')}>{pick(c, 'name', l)} <span className="chip">{t(modeKey(c.mode))}</span></td>
+            <td data-label={t('nav.classes')}>{pick(c, 'name', l)} <span className="chip">{t(modeKey(c.mode))}</span>{c.isPublic && c.isActive && <> <span className="chip chip-ok">{t('adm.public')}</span></>}</td>
             <td data-label={t('web.teacherBy')}>{c.teachers.map((x: any) => x.teacher.fullName).join(', ') || '—'}</td>
             <td data-label={t('nav.schedule')}>
               {slots.map((s: any, i: number) => <div key={i}>{day(s.dayOfWeek, l)} {time12(s.startTime, l)}–{time12(s.endTime, l)}</div>)}
               {st && <span className={`chip ${TONE[st.state] ?? ''}`} style={{ marginTop: '.25rem' }}>{st.state === 'OK' ? t('sch.upcoming', { n: st.upcomingSessions }) : t(`sch.state.${st.state}`)}</span>}
             </td>
-            <td data-label="👥">{c.activeEnrollments}/{c.capacity}</td><td data-label={t('web.perMonth')}>{money(c.monthlyFee, l)}</td>
-            <td><button type="button" className="btn btn-sm btn-ghost" onClick={() => setOpen(c.id)}><CalendarClock size={15} aria-hidden />{t('sch.schedule')}</button></td>
+            <td data-label="👥">{c.activeEnrollments}/{c.capacity}</td><td data-label={t('web.perMonth')}>{c.monthlyFee > 0 ? money(c.monthlyFee, l) : <span className="chip chip-warn">{t('sch.noFee')}</span>}</td>
+            <td><span className="row" style={{ gap: '.25rem' }}>{can(me, 'classes.manage') && <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditing(c)}><Pencil size={15} aria-hidden />{t('sch.editFee')}</button>}
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOpen(c.id)}><CalendarClock size={15} aria-hidden />{t('sch.schedule')}</button></span></td>
           </tr>;
         })}</tbody></table>
     </State></div>
     {creating && <NewClassDialog onClose={() => setCreating(false)} onDone={(id) => { refresh(); if (id) setOpen(null); }} />}
+    {editing && <ClassEditDialog cls={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); refresh(); }} />}
     {open && <ScheduleDrawer classId={open} onClose={() => setOpen(null)} onChanged={refresh} />}
     {node}
   </>);

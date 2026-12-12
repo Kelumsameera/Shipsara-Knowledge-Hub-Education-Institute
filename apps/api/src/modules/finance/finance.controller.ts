@@ -19,7 +19,7 @@ import {
   PrismaService,
   Public,
   RequirePermissions,
-  ZodPipe,
+  ZodPipe, patchOf,
   assertBranch,
   audit,
   branchFilter,
@@ -589,7 +589,7 @@ export class FinanceController {
   async updatePackage(
     @Auth() a: AuthContext,
     @Param("id", ParseUUIDPipe) id: string,
-    @Body(new ZodPipe(FinanceController.pkg.partial()))
+    @Body(new ZodPipe(patchOf(FinanceController.pkg)))
     b: Partial<z.infer<typeof FinanceController.pkg>>,
   ) {
     const { courseIds, ...data } = b;
