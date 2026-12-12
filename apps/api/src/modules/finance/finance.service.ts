@@ -1,3 +1,4 @@
+import { publicSiteUrl } from "@skh/config/dist/siteUrl";
 import { Injectable } from "@nestjs/common";
 import { sendEventSoon } from "../../common/dispatch";
 import { createHash } from "node:crypto";
@@ -31,7 +32,7 @@ export function payhereConfig(): PayHereConfig | null {
   const merchantId = process.env.PAYHERE_MERCHANT_ID,
     secret = process.env.PAYHERE_MERCHANT_SECRET;
   if (!merchantId || !secret) return null;
-  const web = process.env.WEB_ORIGIN ?? "http://localhost:3000";
+  const web = publicSiteUrl();
   return {
     merchantId,
     secret,

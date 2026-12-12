@@ -2,12 +2,13 @@ import { createHash } from 'crypto';
 import { Prisma } from '@skh/database';
 import type { Locale } from '@skh/i18n';
 import { t } from '@skh/i18n';
+import { publicSiteUrl } from '@skh/config/dist/siteUrl';
 import { notify, notifyAddress, timeFor, dateFor, validEmail } from './notify';
 
 type Tx = Prisma.TransactionClient;
 type Payload = Record<string, any>;
 // Links in messages must never point at localhost from a deployed host.
-const web = () => (process.env.PUBLIC_WEB_URL ?? process.env.WEB_ORIGIN ?? (process.env.RENDER === 'true' || process.env.NODE_ENV === 'production' ? 'https://sipsara-knowledge-hub.vercel.app' : 'http://localhost:3000')).split(',')[0];
+const web = () => publicSiteUrl();
 
 async function pushTargets(tx: Tx, userId: string) {
   const devices = await tx.device.findMany({ where: { userId, pushToken: { not: null } }, select: { pushToken: true } });
