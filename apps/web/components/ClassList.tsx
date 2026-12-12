@@ -9,7 +9,7 @@ export interface PublicClass {
   id: string; code: string; nameEn: string; nameSi: string | null; mode: string; monthlyFee: number; seatsLeft: number;
   subject: { code?: string; nameEn: string; nameSi: string }; grade: { id: string; nameEn: string; nameSi: string } | null; branch: { name: string; nameSi: string | null };
   schedules: { dayOfWeek: number; startTime: string; endTime: string }[]; teachers: { teacher: { id: string; fullName: string; fullNameSi: string | null } }[];
-  descriptionEn: string | null; descriptionSi: string | null;
+  descriptionEn: string | null; descriptionSi: string | null; imageKey?: string | null;
 }
 
 /** A short selection that takes one class from each subject in turn, so the home page shows the whole range. */
@@ -39,6 +39,7 @@ export function ClassList({ classes, locale, heading: Heading = 'h2' }: { classe
             {c.schedules.length > 0 && <li><CalendarDays size={16} aria-hidden /><span>{c.schedules.map((s, i) => <span key={i} className="class-card-time">{day(s.dayOfWeek, locale)} {time12(s.startTime, locale)}–{time12(s.endTime, locale)}</span>)}</span></li>}
             {c.teachers.length > 0 && <li><UserRound size={16} aria-hidden /><span><span className="sr-only">{t(locale, 'web.teacherBy')}: </span>{c.teachers.map((x) => (si ? x.teacher.fullNameSi || x.teacher.fullName : x.teacher.fullName)).join(', ')}</span></li>}
           </ul>
+          {(c.descriptionEn || c.descriptionSi) && <p className="muted class-card-note">{si ? c.descriptionSi || c.descriptionEn : c.descriptionEn || c.descriptionSi}</p>}
           <div className="class-card-foot">
             <div className="class-card-fee">{c.monthlyFee > 0 ? <><b>{money(c.monthlyFee, locale)}</b> <small className="muted">{t(locale, 'web.perMonth')}</small></> : <span className="muted">{t(locale, 'web.feeAsk')}</span>}</div>
             <div className="row">

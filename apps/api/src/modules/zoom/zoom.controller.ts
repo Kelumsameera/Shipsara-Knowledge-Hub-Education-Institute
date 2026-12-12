@@ -7,6 +7,7 @@ import { Auth, AuthContext, Errors, PrismaService, Public, RequirePermissions, Z
 import { AccessService } from '../../common/access.service';
 import { ZoomService } from './zoom.service';
 import { colomboDay } from '../attendance/attendance.service';
+import { feeCutoff } from '../academics/timetable.logic';
 
 const JOIN_EARLY_MIN = 15;
 
@@ -80,8 +81,8 @@ export class ZoomController {
     if (['CANCELLED', 'RESCHEDULED'].includes(session.status)) return 'CANCELLED';
     const en = await this.db.enrollment.findFirst({ where: { studentId, classId: session.classId, status: 'ACTIVE' }, select: { id: true } });
     if (!en) return 'NOT_ENROLLED';
-    // Overdue class fees for this class block private links (front office can resolve and the link appears).
-    const overdue = await this.db.invoice.count({ where: { studentId, status: { in: ['ISSUED', 'PARTIALLY_PAID'] }, periodKey: { startsWith: `CLASS:${session.classId}:` }, dueDate: { lt: colomboDay(new Date()).from } } });
+    // Fees more than 30 days overdue for this class block private links, as the published terms say (front office can resolve and the link appears).
+    const overdue = await this.db.invoice.count({ where: { studentId, status: { in: ['ISSUED', 'PARTIALLY_PAID'] }, periodKey: { startsWith: `CLASS:${session.classId}:` }, dueDate: { lt: feeCutoff(new Date()) } } });
     if (overdue) return 'FEES_OVERDUE';
     if (now < session.startsAt.getTime() - JOIN_EARLY_MIN * 60_000) return 'TOO_EARLY';
     if (now > session.endsAt.getTime()) return 'ENDED';

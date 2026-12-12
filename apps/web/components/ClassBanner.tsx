@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import { BookOpenText, FlaskConical, GraduationCap, Languages, Monitor, Shapes, type LucideIcon } from 'lucide-react';
 
-interface BannerClass { code: string; schedules: { dayOfWeek: number; startTime: string; endTime: string }[]; nameEn: string; nameSi: string | null; subject: { code?: string; nameEn: string; nameSi: string }; grade: { nameEn: string; nameSi: string } | null }
+interface BannerClass { id: string; imageKey?: string | null; code: string; schedules: { dayOfWeek: number; startTime: string; endTime: string }[]; nameEn: string; nameSi: string | null; subject: { code?: string; nameEn: string; nameSi: string }; grade: { nameEn: string; nameSi: string } | null }
 
 /**
  * Finished artwork for one class. The day and time are part of the picture, so it is used only while the
@@ -34,7 +34,9 @@ const OTHER = { icon: GraduationCap, src: '/brand/login-hero.png', photo: 'is-he
 const SIZES = '(max-width: 640px) 100vw, 380px';
 
 /** Decorative picture for a class card. The same words follow as real text in the card, so it is hidden from screen readers. */
-export function ClassBanner({ c, si }: { c: BannerClass; si: boolean }) {
+export function ClassBanner({ c, si, staff }: { c: BannerClass; si: boolean; staff?: boolean }) {
+  // A picture uploaded in the admin area always wins. `staff` previews classes the website does not show.
+  if (c.imageKey) return <div className="class-banner" style={{ aspectRatio: '3 / 2' }} aria-hidden><img src={`/api/v1/${staff ? '' : 'public/'}classes/${c.id}/picture?k=${encodeURIComponent(c.imageKey)}`} alt="" loading="lazy" /></div>;
   const own = BY_CODE[c.code];
   if (own && own.times === timesOf(c)) return <div className="class-banner" style={{ aspectRatio: own.ratio ?? '3 / 2' }} aria-hidden><Image src={`/class-banners/${own.file}.webp`} alt="" fill sizes={SIZES} /></div>;
   const ready = READY.find((r) => r.match.test(c.nameEn));

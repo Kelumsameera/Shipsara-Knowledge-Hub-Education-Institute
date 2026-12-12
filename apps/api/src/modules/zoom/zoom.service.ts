@@ -325,6 +325,32 @@ export class ZoomService implements OnModuleInit, OnModuleDestroy {
           this.log.warn(`delete failed ${m.id}: ${(e as Error).message}`);
         }
       }
+      // Classes switched off: their coming weekly sessions already have a meeting here, so both go together.
+      // The weekly times remain, and the generator adds the sessions again when the class is switched on.
+      const off = await this.db.zoomMeeting.findMany({
+        where: {
+          status: "SCHEDULED",
+          isManualLink: false,
+          session: {
+            status: "SCHEDULED",
+            startsAt: { gt: now },
+            scheduleId: { not: null },
+            attendanceOpen: false,
+            attendanceEvents: { none: {} },
+            class: { isActive: false },
+          },
+        },
+      });
+      for (const m of off) {
+        try {
+          if (api && !m.isDev && m.externalId) await api.remove(m.externalId);
+          await this.db.classSession.deleteMany({
+            where: { id: m.sessionId, status: "SCHEDULED" },
+          });
+        } catch (e) {
+          this.log.warn(`delete failed ${m.id}: ${(e as Error).message}`);
+        }
+      }
       // Time changes on the same session (e.g. substitute arrangements edited in place).
       const moved = await this.db.zoomMeeting.findMany({
         where: {
@@ -366,9 +392,9 @@ export class ZoomService implements OnModuleInit, OnModuleDestroy {
           this.log.warn(`update failed ${m.id}: ${(e as Error).message}`);
         }
       }
-      if (created || dead.length || updated || failed)
+      if (created || dead.length || off.length || updated || failed)
         this.log.log(
-          `reconcile: created ${created}, cancelled ${dead.length}, updated ${updated}, failed ${failed}`,
+          `reconcile: created ${created}, cancelled ${dead.length}, switched off ${off.length}, updated ${updated}, failed ${failed}`,
         );
       return {
         created,

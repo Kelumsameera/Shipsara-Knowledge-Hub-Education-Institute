@@ -897,7 +897,10 @@
 .class-card-foot { margin-top: auto; display: grid; gap: .6rem; padding-top: .25rem; }
 .class-card-fee b { color: var(--purple-deep); font-size: 1.15rem; }
 .class-banner { container-type: inline-size; position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #3B0A80; }
-.class-banner > img { object-fit: cover; }
+.class-banner > img { width: 100%; height: 100%; object-fit: cover; }
+.class-card-note { margin: 0; font-size: .95rem; white-space: pre-line; }
+.class-picture { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.file-btn:focus-within { outline: 3px solid #FFC107; outline-offset: 2px; }
 .class-banner-photo { position: absolute; }
 .class-banner-photo img { object-fit: cover; }
 .class-banner-photo.is-top { inset: 0; }

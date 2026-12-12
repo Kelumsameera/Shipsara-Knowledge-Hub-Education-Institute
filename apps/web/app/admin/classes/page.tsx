@@ -15,7 +15,7 @@ const TONE: Record<string, string> = { OK: 'chip-ok', NO_SCHEDULE: 'chip-warn', 
 function Classes() {
   const t = useT(); const l = useLocale(); const me = useMe(); const toast = useToast(); const { ask, node } = useConfirm();
   const [k, setK] = useState(0); const [creating, setCreating] = useState(false); const [open, setOpen] = useState<string | null>(null);
-  const [editing, setEditing] = useState<any>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [onlyProblems, setOnlyProblems] = useState(false); const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState(''); const [q, setQ] = useState('');
   const { data, loading, error } = useLoad<any[]>(`/classes?pageSize=100${q ? `&q=${encodeURIComponent(q)}` : ''}&k=${k}`, [k, q]);
@@ -59,13 +59,13 @@ function Classes() {
               {st && <span className={`chip ${TONE[st.state] ?? ''}`} style={{ marginTop: '.25rem' }}>{st.state === 'OK' ? t('sch.upcoming', { n: st.upcomingSessions }) : t(`sch.state.${st.state}`)}</span>}
             </td>
             <td data-label="👥">{c.activeEnrollments}/{c.capacity}</td><td data-label={t('web.perMonth')}>{c.monthlyFee > 0 ? money(c.monthlyFee, l) : <span className="chip chip-warn">{t('sch.noFee')}</span>}</td>
-            <td><span className="row" style={{ gap: '.25rem' }}>{can(me, 'classes.manage') && <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditing(c)}><Pencil size={15} aria-hidden />{t('sch.editFee')}</button>}
+            <td><span className="row" style={{ gap: '.25rem' }}>{can(me, 'classes.manage') && <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditing(c.id)}><Pencil size={15} aria-hidden />{t('dt.edit')}</button>}
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOpen(c.id)}><CalendarClock size={15} aria-hidden />{t('sch.schedule')}</button></span></td>
           </tr>;
         })}</tbody></table>
     </State></div>
     {creating && <NewClassDialog onClose={() => setCreating(false)} onDone={(id) => { refresh(); if (id) setOpen(null); }} />}
-    {editing && <ClassEditDialog cls={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); refresh(); }} />}
+    {editing && <ClassEditDialog classId={editing} onClose={() => setEditing(null)} onChanged={refresh} />}
     {open && <ScheduleDrawer classId={open} onClose={() => setOpen(null)} onChanged={refresh} />}
     {node}
   </>);

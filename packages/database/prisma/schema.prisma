@@ -467,6 +467,7 @@ model Class {
   isPublic       Boolean       @default(true)
   descriptionEn  String?
   descriptionSi  String?
+  imageKey       String? // picture of the website card, in StoredFile
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   branch         Branch        @relation(fields: [branchId], references: [id])
