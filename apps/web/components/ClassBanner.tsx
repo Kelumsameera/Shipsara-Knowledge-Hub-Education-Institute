@@ -1,7 +1,21 @@
 import Image from 'next/image';
 import { BookOpenText, FlaskConical, GraduationCap, Languages, Monitor, Shapes, type LucideIcon } from 'lucide-react';
 
-interface BannerClass { nameEn: string; nameSi: string | null; subject: { code?: string; nameEn: string; nameSi: string }; grade: { nameEn: string; nameSi: string } | null }
+interface BannerClass { code: string; schedules: { dayOfWeek: number; startTime: string; endTime: string }[]; nameEn: string; nameSi: string | null; subject: { code?: string; nameEn: string; nameSi: string }; grade: { nameEn: string; nameSi: string } | null }
+
+/**
+ * Finished artwork for one class. The day and time are part of the picture, so it is used only while the
+ * timetable still says the same; after a change the drawn banner below takes over.
+ */
+const BY_CODE: Record<string, { file: string; times: string; ratio?: string }> = {
+  'KDL-ENG-1-2': { file: 'english-grade-1-2', times: '2 14:30-16:30' },
+  'KDL-ENG-3-4': { file: 'english-grade-3-4', times: '3 14:30-16:30' },
+  'KDL-ENG-5': { file: 'english-grade-5', times: '0 12:00-14:00' },
+  'KDL-ENG-6-8': { file: 'english-grade-6-8', times: '5 14:30-16:30' },
+  'KDL-ENG-9': { file: 'english-grade-9', times: '4 14:30-16:30', ratio: '16 / 9' },
+  'KDL-ENG-10-11': { file: 'english-grade-10-11', times: '3 17:00-20:00,6 17:00-20:00' },
+};
+const timesOf = (c: BannerClass) => c.schedules.map((s) => `${s.dayOfWeek} ${s.startTime}-${s.endTime}`).sort().join(',');
 
 /** Finished artwork that already carries its own title. */
 const READY: { match: RegExp; src: string }[] = [
@@ -21,6 +35,8 @@ const SIZES = '(max-width: 640px) 100vw, 380px';
 
 /** Decorative picture for a class card. The same words follow as real text in the card, so it is hidden from screen readers. */
 export function ClassBanner({ c, si }: { c: BannerClass; si: boolean }) {
+  const own = BY_CODE[c.code];
+  if (own && own.times === timesOf(c)) return <div className="class-banner" style={{ aspectRatio: own.ratio ?? '3 / 2' }} aria-hidden><Image src={`/class-banners/${own.file}.webp`} alt="" fill sizes={SIZES} /></div>;
   const ready = READY.find((r) => r.match.test(c.nameEn));
   if (ready) return <div className="class-banner" aria-hidden><Image src={ready.src} alt="" fill sizes={SIZES} /></div>;
   const s = STYLE[c.subject.code ?? ''] ?? OTHER; const Icon = s.icon;
