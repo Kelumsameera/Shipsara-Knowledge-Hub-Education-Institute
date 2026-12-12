@@ -9,7 +9,8 @@ import { root, loadArticles, loadCategories } from './lib.mjs';
 
 const { PrismaClient } = createRequire(path.join(root, 'packages/database/package.json'))('@prisma/client');
 const dry = process.argv.includes('--dry-run');
-const db = new PrismaClient();
+// The hosted database can be slow: allow each article (3 writes) up to 30 seconds.
+const db = new PrismaClient({ transactionOptions: { maxWait: 15_000, timeout: 30_000 } });
 const FIELDS = ['kind', 'visibility', 'roles', 'permissions', 'titleEn', 'titleSi', 'summaryEn', 'summarySi', 'bodyEn', 'bodySi', 'tags', 'keywords', 'contextKeys', 'related', 'sortOrder'];
 
 async function main() {
