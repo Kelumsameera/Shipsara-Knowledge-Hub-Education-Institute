@@ -884,3 +884,35 @@
 .site-foot-ios { margin-top: .75rem; font-size: .9rem; max-width: 26rem; }
 .site-foot-ios summary { cursor: pointer; font-weight: 600; }
 .site-foot-ios ol { margin: .5rem 0 0 1.25rem; padding: 0; line-height: 1.6; }
+
+/* Class cards: same shape as the course cards, with a subject banner. */
+.class-cards { list-style: none; padding: 0; margin: 1.2rem 0 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.class-card { display: flex; flex-direction: column; gap: .75rem; }
+.class-card-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.class-card-title { margin: 0; font-size: 1.2rem; }
+.class-card-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; font-size: .95rem; }
+.class-card-facts li { display: grid; grid-template-columns: 16px 1fr; gap: .55rem; align-items: start; }
+.class-card-facts svg { margin-top: .35em; color: var(--purple); }
+.class-card-time { display: block; }
+.class-card-foot { margin-top: auto; display: grid; gap: .6rem; padding-top: .25rem; }
+.class-card-fee b { color: var(--purple-deep); font-size: 1.15rem; }
+.class-banner { container-type: inline-size; position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #3B0A80; }
+.class-banner > img { object-fit: cover; }
+.class-banner-photo { position: absolute; }
+.class-banner-photo img { object-fit: cover; }
+.class-banner-photo.is-top { inset: 0; }
+.class-banner-photo.is-hero { top: -19%; left: 0; width: 112%; height: 112%; }
+/* Shows the pupils only: the faded side of these pictures holds an older logo or other words. */
+.class-banner-photo.is-left { top: -22%; left: 0; width: 130%; height: 130%; -webkit-mask-image: linear-gradient(to right, #000 48%, transparent 57%); mask-image: linear-gradient(to right, #000 48%, transparent 57%); }
+.class-banner:has(.is-left) { background: #E9DDFF; }
+.class-banner-photo.is-right { top: -10%; right: 0; width: 130%; height: 130%; -webkit-mask-image: linear-gradient(to left, #000 44%, transparent 51%); mask-image: linear-gradient(to left, #000 44%, transparent 51%); }
+.class-banner:has(.is-right) .class-banner-logo { right: auto; left: 4%; }
+.class-banner-logo { position: absolute; top: 5%; right: 4%; width: 24%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, #fff 58%, rgba(255,255,255,.55) 70%, transparent 72%); }
+.class-banner-logo img { width: 84%; height: auto; }
+.class-banner-wave { position: absolute; inset: auto 0 0 0; width: 100%; height: 44%; display: block; }
+.class-banner-text { position: absolute; inset: auto 0 0 0; height: 33%; padding: 0 5%; display: flex; align-items: center; gap: .7rem; color: #fff; }
+.class-banner-text svg { flex: none; color: #FFC107; }
+.class-banner-text span { display: grid; min-width: 0; line-height: 1.3; }
+.class-banner-text b, .class-banner-text small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.class-banner-text b { font-size: min(1.1rem, 6cqw); }
+.class-banner-text small { font-size: min(.9rem, 5cqw); color: #FFE082; font-weight: 600; }
