@@ -7,6 +7,7 @@ export const SUPPLIED_CONTACT = {
   address: '275, Kudalunuka, Yawela, Mahiyanganaya, Sri Lanka',
   phone: '+94775031015',
   whatsapp: '+94772895859',
+  youtube: 'https://www.youtube.com/@sipsaraolenglish',
 } as const;
 
 export type InstituteContact = {
