@@ -4,7 +4,7 @@ import { classDoc, classGrades, gradesIn, searchDoc, searchDocs } from "../src";
 const ENG = { code: "ENG", nameEn: "English", nameSi: "ඉංග්‍රීසි" }, SCI = { code: "SCI", nameEn: "Science", nameSi: "විද්‍යාව" };
 const ICT = { code: "ICT", nameEn: "Information and Communication Technology", nameSi: "තොරතුරු හා සන්නිවේදන තාක්ෂණය" };
 const cls = (nameEn: string, nameSi: string, subject: typeof ENG, mode = "PHYSICAL", grade: { nameEn: string; nameSi: string } | null = null) => ({
-  code: "X", nameEn, nameSi, mode, subject, grade, branch: { name: "Kudalunuka", nameSi: null }, teachers: [{ teacher: { fullName: "Demo Perera", fullNameSi: "ඩෙමෝ පෙරේරා" } }],
+  code: "X", nameEn, nameSi, mode, medium: nameEn.includes("1–2") ? "ENGLISH" : "SINHALA", subject, grade, branch: { name: "Kudalunuka", nameSi: null }, teachers: [{ teacher: { fullName: "Demo Perera", fullNameSi: "ඩෙමෝ පෙරේරා" } }],
 });
 const list = [
   cls("English – Grade 1–2", "ඉංග්‍රීසි – 1–2 ශ්‍රේණිය", ENG),
@@ -56,6 +56,29 @@ describe("class search", () => {
     expect(find("science grade 5")).toContain("Science – Grade 10/11");
     expect(find("guitar class")).toEqual([]);
   });
+  it("understands exam levels, mediums, places and ordinals", () => {
+    expect(find("o level science")).toEqual(["Science – Grade 10/11"]);
+    expect(find("ordinary level")).toHaveLength(2);
+    expect(find("a/l")).toEqual([]);
+    expect(find("english medium")).toEqual(["English – Grade 1–2"]);
+    expect(searchDocs("ඉංග්‍රීසි මාධ්‍යය", list, classDoc)).toEqual({ items: [list[0]], exact: true });
+    expect(find("කුඩාලුණුක")).toHaveLength(6);
+    expect(find("11 වන ශ්‍රේණිය")).toHaveLength(2);
+    expect(searchDocs("english language", list, classDoc).exact).toBe(true);
+  });
+  it("treats a range as any of its grades, widest cover first", () => {
+    expect(find("english 2-5")).toEqual(["English – Grade 5", "English – Grade 1–2"].sort());
+    expect(find("english 10/11")[0]).toBe("English – Grade 10/11 (Online)");
+  });
+  it("keeps similar results relevant", () => {
+    expect(find("maths grade 10")).toEqual(["English – Grade 10/11 (Online)", "Science – Grade 10/11"]);
+    expect(find("grade 12")).toEqual([]);
+    expect(find("physics")).toEqual([]);
+    expect(find("physcal")).toHaveLength(5);
+    expect(find("science grade 5")[0]).toBe("Science – Grade 10/11");
+  });
+  it("accepts the common misspelling of Sinhala", () =>
+    expect(searchDocs("සින්හල", [1], () => searchDoc(["සිංහල"])).items).toEqual([1]));
   it("returns everything for an empty query and can stay strict", () => {
     expect(find("  ")).toHaveLength(6);
     expect(searchDocs("english zzzz", [1], () => searchDoc(["English"]), false).items).toEqual([]);

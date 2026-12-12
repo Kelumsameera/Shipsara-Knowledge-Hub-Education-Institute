@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Search, X } from 'lucide-react';
 import { SUBJECT_ALIASES, classDoc, classGrades, gradesIn, searchDoc, searchDocs } from '@skh/validation';
 import type { PublicClass } from './ClassList';
@@ -8,6 +8,8 @@ import type { PublicClass } from './ClassList';
 interface Option { id: string; code?: string; nameEn: string; nameSi: string }
 interface Course { slug: string; titleEn: string; titleSi: string | null; category?: string | null }
 type Filters = { q: string; gradeId: string; subjectId: string; mode: string };
+const fromParams = (p: URLSearchParams): Filters => ({ q: p.get('q') ?? '', gradeId: p.get('gradeId') ?? '', subjectId: p.get('subjectId') ?? '', mode: p.get('mode') ?? '' });
+const toParams = (f: Filters) => new URLSearchParams(Object.entries(f).filter(([, v]) => v.trim())).toString();
 type Suggestion = { key: string; kind: 'subject' | 'grade' | 'class' | 'course'; title: string; note?: string; value: string };
 export type FinderLabels = Record<'search' | 'placeholder' | 'grade' | 'allGrades' | 'subject' | 'allSubjects' | 'mode' | 'allModes' | 'physical' | 'online' | 'hybrid' | 'submit' | 'clear' | 'suggestions' | 'class' | 'course' | 'count' | 'similar' | 'none' | 'noGrade' | 'title', string>;
 
@@ -19,27 +21,44 @@ export type FinderLabels = Record<'search' | 'placeholder' | 'grade' | 'allGrade
 export function ClassFinder({ classes, cards, grades, subjects, courses, si, initial, labels: L }: {
   classes: PublicClass[]; cards: ReactNode[]; grades: Option[]; subjects: Option[]; courses: Course[]; si: boolean; initial: Filters; labels: FinderLabels;
 }) {
-  const router = useRouter(); const listId = useId(); const input = useRef<HTMLInputElement>(null);
+  const router = useRouter(); const listId = useId(); const input = useRef<HTMLInputElement>(null); const status = useRef<HTMLParagraphElement>(null);
+  const address = useSearchParams().toString();
   const [f, setF] = useState<Filters>(initial);
   const [picked, setPicked] = useState('');
   const [open, setOpen] = useState(false); const [active, setActive] = useState(-1);
   const name = (o: { nameEn: string; nameSi: string | null }) => (si ? o.nameSi || o.nameEn : o.nameEn);
 
   // Keep the address in step, so a search can be shared and survives "back" and a language change.
-  const first = useRef(true);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined); const written = useRef<string[]>([]); const started = useRef(false);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      const p = new URLSearchParams(window.location.search); const now = { q: p.get('q') ?? '', gradeId: p.get('gradeId') ?? '', subjectId: p.get('subjectId') ?? '', mode: p.get('mode') ?? '' };
-      setF((was) => (JSON.stringify(now) === JSON.stringify(was) ? was : now));
-      return;
+    const now = toParams(fromParams(new URLSearchParams(address)));
+    const mine = written.current.indexOf(now);
+    if (mine >= 0) { written.current.splice(0, mine + 1); return; }
+    const next = fromParams(new URLSearchParams(address));
+    if (!started.current) {
+      // Words typed or choices made before the script was ready are still in the fields.
+      started.current = true;
+      for (const el of input.current?.form?.elements ?? []) {
+        const { name: key, value } = el as HTMLInputElement;
+        if (key in next && value && value !== next[key as keyof Filters]) next[key as keyof Filters] = value;
+      }
     }
-    const id = setTimeout(() => {
-      const p = new URLSearchParams(Object.entries(f).filter(([, v]) => v.trim())).toString();
-      window.history.replaceState(null, '', p ? `?${p}` : window.location.pathname);
+    // The address changed from outside (menu link, back button): follow it.
+    setF((was) => (toParams(was) === toParams(next) ? was : next));
+  }, [address]);
+  useEffect(() => {
+    timer.current = setTimeout(() => {
+      const p = toParams(f);
+      if (p === toParams(fromParams(new URLSearchParams(window.location.search)))) return;
+      written.current.push(p); window.history.replaceState(null, '', p ? `?${p}` : window.location.pathname);
     }, 300);
-    return () => clearTimeout(id);
+    return () => clearTimeout(timer.current);
   }, [f]);
+  // Writing the address would cancel a page change that has just begun.
+  useEffect(() => {
+    const stop = (e: MouseEvent) => { if ((e.target as Element | null)?.closest?.('a')) clearTimeout(timer.current); };
+    document.addEventListener('click', stop, true); return () => document.removeEventListener('click', stop, true);
+  }, []);
 
   const index = useMemo(() => classes.map((c, i) => ({ c, i, doc: classDoc(c), grades: classGrades(c) })), [classes]);
   const courseIndex = useMemo(() => courses.map((c) => ({ c, doc: searchDoc([c.titleEn, c.titleSi, c.category], ['course පාඨමාලාව']) })), [courses]);
@@ -84,7 +103,9 @@ export function ClassFinder({ classes, cards, grades, subjects, courses, si, ini
   const set = (patch: Partial<Filters>) => { setPicked(''); setF((x) => ({ ...x, ...patch })); };
   function choose(s: Suggestion) {
     setOpen(false); setActive(-1);
-    if (s.kind === 'course') return router.push(`/courses/${s.value}`);
+    // On a phone, put the keyboard away so the results can be seen.
+    if (window.matchMedia('(pointer: coarse)').matches) input.current?.blur();
+    if (s.kind === 'course') { clearTimeout(timer.current); return router.push(`/courses/${s.value}`); }
     if (s.kind === 'subject') return set({ q: '', subjectId: s.value });
     if (s.kind === 'grade') return set({ q: '', gradeId: s.value });
     setF({ q: s.title, gradeId: '', subjectId: '', mode: '' }); setPicked(s.value);
@@ -139,8 +160,8 @@ export function ClassFinder({ classes, cards, grades, subjects, courses, si, ini
         <noscript><button className="btn btn-primary" type="submit">{L.submit}</button></noscript>
       </form>
       <div className="class-finder-status">
-        <p role="status">{rows.length === 0 ? L.none : similar ? L.similar : L.count.replace('#', String(rows.length))}</p>
-        {any && <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ q: '', gradeId: '', subjectId: '', mode: '' })}><X size={16} aria-hidden />{L.clear}</button>}
+        <p role="status" ref={status} tabIndex={-1}>{rows.length === 0 ? L.none : similar ? L.similar : L.count.replace('#', String(rows.length))}</p>
+        {any && <button type="button" className="btn btn-ghost btn-sm" onClick={() => { set({ q: '', gradeId: '', subjectId: '', mode: '' }); status.current?.focus(); }}><X size={16} aria-hidden />{L.clear}</button>}
       </div>
       {rows.length > 0 && cardsOf(rows, L.title)}
       {ungraded.length > 0 && <><h2 className="class-finder-more">{L.noGrade}</h2>{cardsOf(ungraded, L.noGrade)}</>}

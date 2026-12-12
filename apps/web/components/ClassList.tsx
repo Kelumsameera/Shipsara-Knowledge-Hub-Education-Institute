@@ -6,7 +6,7 @@ import { money, day, time12, modeKey } from '@/lib/format';
 import { ClassBanner } from '@/components/ClassBanner';
 
 export interface PublicClass {
-  id: string; code: string; nameEn: string; nameSi: string | null; mode: string; monthlyFee: number; seatsLeft: number;
+  id: string; code: string; nameEn: string; nameSi: string | null; mode: string; medium?: string | null; monthlyFee: number; seatsLeft: number;
   subject: { code?: string; nameEn: string; nameSi: string }; grade: { id: string; nameEn: string; nameSi: string } | null; branch: { name: string; nameSi: string | null };
   schedules: { dayOfWeek: number; startTime: string; endTime: string }[]; teachers: { teacher: { id: string; fullName: string; fullNameSi: string | null } }[];
   descriptionEn: string | null; descriptionSi: string | null; imageKey?: string | null;

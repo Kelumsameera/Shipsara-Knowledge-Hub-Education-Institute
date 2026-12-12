@@ -25,34 +25,46 @@ export function searchWords(text: string): string[] {
     .normalize("NFC")
     .toLowerCase()
     .replace(/[‌‍]/g, "")
-    .replace(/(^|[^a-z])o\s*[/.]\s*l(?![a-z])/g, "$1ol")
-    .replace(/සා\s*[/.]\s*පෙ/g, "සාපෙ")
+    .replace(/(^|[^a-z])(?:o\s*[/.]\s*l|o[\s\-/.]*levels?|ordinary\s+levels?)(?![a-z])/g, "$1ol")
+    .replace(/(^|[^a-z])(?:a\s*[/.]\s*l|a[\s\-/.]*levels?|advanced\s+levels?)(?![a-z])/g, "$1advancedlevel")
+    .replace(/සා\s*[/.]\s*පෙ/g, "සාපෙ").replace(/උ\s*[/.]\s*පෙ/g, "advancedlevel")
     .replace(/(\d)(?:st|nd|rd|th)(?![a-z])/g, "$1")
-    .replace(/[නඞ]්(?=[ගක])/g, "ං")
-    .replace(/ණ/g, "න").replace(/ළ/g, "ල").replace(/[ශෂ]/g, "ස").replace(/ී/g, "ි").replace(/ූ/g, "ු")
+    .replace(/(\d)\s*(?:weni|veni|wana|vana|වන|වෙනි|වැනි)(?![\p{L}\p{M}])/gu, "$1 ")
+    .replace(/ණ/g, "න").replace(/[නඞ]්(?=[ගකහ])/g, "ං").replace(/ළ/g, "ල").replace(/[ශෂ]/g, "ස").replace(/ී/g, "ි").replace(/ූ/g, "ු")
+    // "English medium" is the language of teaching, not the subject English.
+    .replace(/(?:english|ingrisi|ඉංග්රිසි)\s+(?:medium|මාධ්ය\p{M}*\S*)/gu, "enmedium")
+    .replace(/(?:sinhala|singhala|සිංහල)\s+(?:medium|මාධ්ය\p{M}*\S*)/gu, "simedium")
     .replace(/(\d)(?=[^\d\s])|([^\d\s])(?=\d)/g, "$1$2 ")
     .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter(Boolean);
 }
 
 /** `strong` words identify an entry; `generic` words ("class", "grade") fit most entries and never count alone as a similarity. */
-export interface SearchDoc { strong: string[]; generic: string[] }
-export const searchDoc = (strong: (string | null | undefined)[], generic: string[] = []): SearchDoc => ({
-  strong: [...new Set(strong.flatMap((s) => searchWords(s ?? "")))],
-  generic: [...new Set(generic.flatMap(searchWords))],
-});
+export interface SearchDoc { strong: string[]; generic: string[]; subject: string[] }
+export function searchDoc(strong: (string | null | undefined)[], generic: string[] = [], subject: (string | null | undefined)[] = []): SearchDoc {
+  const words = (list: (string | null | undefined)[]) => [...new Set(list.flatMap((s) => searchWords(s ?? "")))];
+  const weak = words(generic); const main = words(subject);
+  return { strong: words([...strong, ...subject]).filter((w) => !weak.includes(w)), generic: weak, subject: main };
+}
 
 /** Other names people type for a subject, by subject code. */
 export const SUBJECT_ALIASES: Record<string, string> = {
-  ENG: "english ingrisi ingreesi ingirisi",
+  ENG: "english ingrisi ingreesi ingirisi language භාෂාව bashawa",
   SCI: "science vidyawa vidyava widyawa",
-  SIN: "sinhala singhala",
-  PRIMARY: "primary prathamika siyalu",
+  SIN: "sinhala singhala language භාෂාව bashawa",
+  PRIMARY: "primary prathamika siyalu wisaya wishaya vishaya visaya wisayan wishayan vishayan",
   ICT: "ict it computer pariganaka පරිගණක",
 };
 
+/** Sinhala spellings for places saved only in English. Used for matching, never shown. */
+const PLACE_ALIASES: Record<string, string> = {
+  kudalunuka: "කුඩාලුනුක කුඩාලුණුක",
+  keselpotha: "කෙසෙල්පොත කැසෙල්පොත කෙසෙල්පොතා",
+  thissapura: "තිස්සපුර තිස්සාපුර",
+};
+
 interface SearchableClass {
-  code: string; nameEn: string; nameSi: string | null; mode: string;
+  code: string; nameEn: string; nameSi: string | null; mode: string; medium?: string | null;
   subject: { code?: string; nameEn: string; nameSi: string }; grade: { nameEn: string; nameSi: string } | null;
   branch: { name: string; nameSi: string | null }; teachers: { teacher: { fullName: string; fullNameSi: string | null } }[];
 }
@@ -62,14 +74,17 @@ export function classDoc(c: SearchableClass): SearchDoc {
   const grades = classGrades(c);
   return searchDoc(
     [
-      c.nameEn, c.nameSi, c.code, c.subject.nameEn, c.subject.nameSi, SUBJECT_ALIASES[c.subject.code ?? ""], c.grade?.nameEn, c.grade?.nameSi, grades.join(" "),
-      c.branch.name, c.branch.nameSi, ...c.teachers.flatMap((x) => [x.teacher.fullName, x.teacher.fullNameSi]),
+      c.nameEn, c.nameSi, c.code, c.grade?.nameEn, c.grade?.nameSi, grades.join(" "),
+      c.branch.name, c.branch.nameSi, PLACE_ALIASES[c.branch.name.trim().toLowerCase()], ...c.teachers.flatMap((x) => [x.teacher.fullName, x.teacher.fullNameSi]),
       grades.includes(11) ? "O/L සා/පෙ සාමාන්‍ය පෙළ" : "", /cod(er|ing)/i.test(c.nameEn) ? "coding programming" : "",
     ],
     [
-      "class classes panthi පන්ති පංති teacher sir miss", grades.length ? "grade shreniya sreniya ශ්‍රේණිය වසර year" : "",
-      c.mode === "PHYSICAL" ? "physical භෞතික" : c.mode === "ONLINE" ? "online ඔන්ලයින්" : "physical online hybrid භෞතික ඔන්ලයින්",
+      "class classes panthi පන්ති පංති tuition ටියුෂන් teacher sir miss ගුරුවරයා ගුරුවරිය සර් මිස් ටීචර් medium මාධ්‍ය",
+      c.medium === "ENGLISH" ? "english medium" : c.medium === "SINHALA" ? "sinhala medium" : "",
+      grades.length ? "grade shreniya sreniya wasara vasara ශ්‍රේණිය වසර year" : "",
+      c.mode === "PHYSICAL" ? "physical භෞතික" : c.mode === "ONLINE" ? "online onlain ඔන්ලයින් අන්තර්ජාල" : "physical online onlain hybrid භෞතික ඔන්ලයින් අන්තර්ජාල",
     ],
+    [c.subject.nameEn, c.subject.nameSi, SUBJECT_ALIASES[c.subject.code ?? ""]],
   );
 }
 
@@ -87,7 +102,7 @@ function within(a: string, b: string, max: number): boolean {
 }
 
 /** How well one typed word fits one known word; 0 = not at all. */
-function fit(token: string, word: string, fuzzy: boolean): number {
+function fit(token: string, word: string, fuzzy: boolean, generic = false): number {
   if (token === word) return 4;
   // Numbers are whole: "1" must not bring up Grade 10.
   if (/^\d+$/.test(token) || /^\d+$/.test(word)) return Number(token) === Number(word) ? 2 : 0;
@@ -95,6 +110,8 @@ function fit(token: string, word: string, fuzzy: boolean): number {
   if (word.length >= 4 && token.startsWith(word)) return 2;
   if (token.length >= 3 && word.includes(token)) return 1.5;
   if (!fuzzy || token.length < 4) return 0;
+  // "physics" is not a misspelt "physical": common words need nearly the whole word.
+  if (generic) return within(token, word, 1) ? 1 : 0;
   const max = token.length >= 7 ? 2 : 1;
   return within(token, word, max) || (word.length > token.length && within(token, word.slice(0, token.length), max)) ? 1 : 0;
 }
@@ -104,14 +121,19 @@ function fit(token: string, word: string, fuzzy: boolean): number {
  * first allowing spelling mistakes, then (with `loose`) entries that fit at least one of the words.
  */
 export function searchDocs<T>(query: string, items: T[], docOf: (x: T) => SearchDoc, loose = true): { items: T[]; exact: boolean } {
-  const tokens = searchWords(query);
-  if (!tokens.length) return { items, exact: true };
+  // "6-8" or "10/11" asks for any of those grades; classes covering all of them come first.
+  let range: string[] = [];
+  const rest = query.replace(/\d{1,2}(?:\s*[-–—/,&]\s*\d{1,2})+(?!\d)/, (m) => { range = gradesIn(`grade ${m}`).map(String); return range.length ? " " : m; });
+  const tokens = searchWords(rest);
+  if (!tokens.length && !range.length) return { items, exact: true };
   const run = (fuzzy: boolean, all: boolean) =>
     items
       .map((item, i) => {
         const d = docOf(item);
-        const strong = tokens.map((t) => Math.max(0, ...d.strong.map((w) => fit(t, w, fuzzy))));
-        const each = all ? tokens.map((t, k) => Math.max(strong[k]!, ...d.generic.map((w) => fit(t, w, fuzzy) / 2))) : strong;
+        // When only some words fit, the subject matters more than the grade or the place.
+        const strong = tokens.map((t) => Math.max(0, ...d.strong.map((w) => fit(t, w, fuzzy) * (!all && d.subject.includes(w) ? 3 : 1))));
+        const each = all ? tokens.map((t, k) => Math.max(strong[k]!, ...d.generic.map((w) => fit(t, w, fuzzy, true) / 2))) : strong;
+        if (range.length) { const n = range.filter((g) => d.strong.includes(g)).length; each.push(n ? 2 + (2 * n) / range.length : 0); }
         const ok = all ? each.every((s) => s > 0) : each.some((s) => s > 0);
         return { item, i, score: ok ? each.reduce((a, b) => a + b, 0) : 0 };
       })
