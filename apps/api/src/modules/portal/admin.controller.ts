@@ -62,7 +62,7 @@ export class AccessAdminController {
     const [rows, total] = await Promise.all([
       this.db.user.findMany({
         where, skip: (q.page - 1) * q.pageSize, take: q.pageSize, orderBy: orderFrom(q.sort, { name: 'displayName', status: 'status', lastLogin: 'lastLoginAt', created: 'createdAt' }, { createdAt: 'desc' }),
-        select: { id: true, displayName: true, username: true, email: true, phone: true, locale: true, status: true, lockedUntil: true, lastLoginAt: true, createdAt: true, mfaEnabled: true, roles: { select: { id: true, branchId: true, role: { select: { id: true, key: true, name: true } }, branch: { select: { name: true } } } } },
+        select: { id: true, displayName: true, username: true, email: true, phone: true, locale: true, status: true, lockedUntil: true, lastLoginAt: true, createdAt: true, mfaEnabled: true, teacher: { select: { _count: { select: { classTeachers: { where: { class: { isActive: true } } } } } } }, roles: { select: { id: true, branchId: true, role: { select: { id: true, key: true, name: true } }, branch: { select: { name: true } } } } },
       }),
       this.db.user.count({ where }),
     ]);
@@ -150,6 +150,45 @@ export class AccessAdminController {
     await this.db.$transaction(async (tx) => {
       await tx.user.update({ where: { id }, data: { failedLogins: 0, lockedUntil: null } });
       await audit(tx, a, 'user.unlocked', 'User', id, {});
+    });
+  }
+
+  /** Sends a fresh invitation; earlier links stop working. */
+  @Post('users/:id/invite') @HttpCode(204) @RequirePermissions('users.manage')
+  async resendInvite(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    const u = await this.manageable(a, id);
+    if (u.status !== 'INVITED') throw Errors.conflict('ALREADY_ACTIVE');
+    if (!u.email && !u.phone) throw Errors.badRequest('CONTACT_REQUIRED');
+    const token = randomToken();
+    await this.db.$transaction(async (tx) => {
+      await tx.verificationToken.updateMany({ where: { userId: id, purpose: 'INVITATION', usedAt: null }, data: { usedAt: new Date() } });
+      await tx.verificationToken.create({ data: { userId: id, purpose: 'INVITATION', tokenHash: sha256(token), target: u.phone ?? u.email, expiresAt: new Date(Date.now() + 7 * 86_400_000) } });
+      await emit(tx, 'user.invited', { userId: id, token });
+      await audit(tx, a, 'auth.reinvited', 'User', id);
+    });
+    sendCriticalSoon(this.db, id);
+  }
+
+  /**
+   * Removes a login. The row is kept (soft delete) because attendance, payments, documents and the audit log refer to it,
+   * but every way in is closed and the username, email and phone are released so they can be invited again.
+   * A teacher's profile and class assignments stay; only the public listing is switched off.
+   */
+  @Delete('users/:id') @HttpCode(204) @RequirePermissions('users.manage')
+  async removeUser(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    const u = await this.manageable(a, id);
+    const linked = await this.db.user.findUnique({ where: { id }, select: { student: { select: { id: true } }, guardian: { select: { id: true } } } });
+    // Student and parent logins are managed with their own records.
+    if (linked?.student || linked?.guardian) throw Errors.conflict('USER_LINKED');
+    const now = new Date();
+    await this.db.$transaction(async (tx) => {
+      await tx.user.update({ where: { id }, data: { status: 'DISABLED', deletedAt: now, email: null, phone: null, username: null, passwordHash: null, mfaSecret: null, mfaEnabled: false, emailVerifiedAt: null, phoneVerifiedAt: null } });
+      await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: now } });
+      await tx.verificationToken.updateMany({ where: { userId: id, usedAt: null }, data: { usedAt: now } });
+      await tx.device.updateMany({ where: { userId: id }, data: { pushToken: null } });
+      await tx.userRole.deleteMany({ where: { userId: id } });
+      await tx.teacher.updateMany({ where: { userId: id }, data: { isPublic: false } });
+      await audit(tx, a, 'user.removed', 'User', id, { displayName: u.displayName, username: u.username, email: u.email, phone: u.phone, status: u.status, roles: u.roles.map((r) => ({ role: r.role.key, branchId: r.branchId })) });
     });
   }
 

@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { UserPlus, UserCog } from 'lucide-react';
+import { UserPlus, UserCog, Send, Trash2 } from 'lucide-react';
 import { useLocale, useT } from '@/lib/i18n';
 import { api, errorMessage } from '@/lib/api';
 import { PortalShell, useMe, can } from '@/components/Portal';
@@ -28,6 +28,19 @@ function Users() {
   async function status(u: any, s: 'ACTIVE' | 'SUSPENDED') {
     if (!(await ask(s === 'SUSPENDED' ? t('adm.confirmSuspend', { name: u.displayName }) : t('adm.confirmActivate', { name: u.displayName }), s === 'SUSPENDED'))) return;
     try { await api(`/admin/users/${u.id}/status`, { method: 'POST', body: { status: s } }); toast(true, t('dt.saved')); setK(k + 1); } catch (ex) { toast(false, errorMessage(ex, t)); }
+  }
+  async function resend(u: any) {
+    if (!(await ask(t('adm.um.confirmResend', { name: u.displayName, to: [u.email, u.phone].filter(Boolean).join(', ') || '—' }), false))) return;
+    setBusy(true);
+    try { await api(`/admin/users/${u.id}/invite`, { method: 'POST' }); toast(true, t('adm.um.resent')); } catch (ex) { toast(false, errorMessage(ex, t)); }
+    setBusy(false);
+  }
+  async function remove(u: any) {
+    const n = u.teacher?._count?.classTeachers ?? 0;
+    if (!(await ask(t('adm.um.confirmRemove', { name: u.displayName }) + (n ? ' ' + t('adm.um.removeClasses', { n }) : ''), true))) return;
+    setBusy(true);
+    try { await api(`/admin/users/${u.id}`, { method: 'DELETE' }); toast(true, t('adm.um.removed')); setK(k + 1); } catch (ex) { toast(false, errorMessage(ex, t)); }
+    setBusy(false);
   }
   async function saveRoles(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); const b = formData(e); const role = roles?.find((r) => r.key === b.roleKey);
@@ -74,7 +87,9 @@ function Users() {
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setErr(null); setEdit(u); }}><UserCog size={15} aria-hidden />{t('adm.um.edit')}</button>
           {u.roles.some((r: any) => r.role.key !== 'STUDENT' && r.role.key !== 'PARENT' && r.role.key !== 'TEACHER') && <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setErr(null); setRoleEdit(u); }}>{t('adm.changeRole')}</button>}
           {u.status === 'ACTIVE' && <button type="button" className="btn btn-ghost btn-sm" onClick={() => status(u, 'SUSPENDED')}>{t('adm.suspend')}</button>}
-          {u.status === 'SUSPENDED' && <button type="button" className="btn btn-ghost btn-sm" onClick={() => status(u, 'ACTIVE')}>{t('adm.activate')}</button>}</span> }] : []),
+          {u.status === 'SUSPENDED' && <button type="button" className="btn btn-ghost btn-sm" onClick={() => status(u, 'ACTIVE')}>{t('adm.activate')}</button>}
+          {u.status === 'INVITED' && <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => resend(u)}><Send size={15} aria-hidden />{t('adm.um.resend')}</button>}
+          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => remove(u)} aria-label={`${t('adm.um.remove')} — ${u.displayName}`}><Trash2 size={15} aria-hidden />{t('adm.um.remove')}</button></span> }] : []),
       ]} />
     <Dialog open={inv} onClose={() => setInv(false)} title={t('adm.invite')}
       footer={<><button type="button" className="btn btn-ghost" onClick={() => setInv(false)}>{t('actions.cancel')}</button><button form="inv-form" className="btn btn-primary" disabled={busy}>{t('adm.sendInvite')}</button></>}>
