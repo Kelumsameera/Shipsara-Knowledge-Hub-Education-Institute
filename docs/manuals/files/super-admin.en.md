@@ -1,6 +1,6 @@
 # Super administrator manual
 
-*Sipsara Knowledge Hub · Generated 2026-12-11*
+*Sipsara Knowledge Hub · Generated 2026-12-12*
 
 ## About this manual
 
@@ -45,11 +45,11 @@ Switch between සිංහල and English with the language button in the heade
 ### How accounts are created
 
 - **Students and parents** do not sign up themselves. After the institute approves a registration, the student and the verified parents receive an invitation by SMS or email with a link to set a password.
-- **Staff accounts** are created by an administrator in **Users**.
+- **Staff accounts** are created by an administrator in **Users**, and teacher accounts in **Teachers**. They receive an invitation link to set a password.
 
 ### Signing in
 
-1. Open **Login** from the website header.
+1. Open **Log in** from the website header.
 2. Enter your email, phone number or student ID, and your password.
 3. You are taken to your own portal: students to the student portal, parents to the parent portal, teachers to *My teaching*, and staff to the dashboard.
 
@@ -113,7 +113,7 @@ The tour only remembers where you are in it. It never changes your records, clas
 ### A menu item I need is missing.
 Menus show only what your role allows. Ask an administrator to check your role and branch.
 
-### I see "branch scope" or "not assigned" errors.
+### I see "You do not have permission to do this."
 You tried to open data outside your branch or a class you do not teach. Choose *All branches* in the branch picker only if your role covers all branches.
 
 ### The scanner says "Already recorded".
@@ -152,7 +152,7 @@ Open **Register** on the website. The form has four steps:
 
 - You see **Application sent**. If you gave an email address, a confirmation email is sent.
 - The institute checks the details and approves or declines the application.
-- When it is approved, you receive an SMS with the **student ID** and a link to set up the student and parent accounts.
+- When it is approved, you receive two SMS messages with the **student ID**: one has the link for the student's account and the other has the link for the parent's account. The links are valid for 7 days.
 - Student ID cards and attendance QR codes are issued only after approval.
 
 > **Note** If you made a mistake, contact the institute instead of sending the form again.
@@ -173,7 +173,7 @@ Open **Students → Admissions** (*Applications to review*). You need the *appro
 
 ### Declining
 
-Choose **Decline**. If the applicant gave an email address, a polite decline email is sent. No account is created.
+Choose **Reject** and write a reason (required; it stays inside the institute). If the applicant gave an email address, a polite email is sent without the reason. No account is created.
 
 ### Adding a student at the office
 
@@ -193,16 +193,16 @@ Only approved students have a student ID and an ID card. Each card carries the s
 
 ### Designing a card
 
-1. Open **Students → ID cards** and choose **Edit card design** (the *Student ID Card Designer*). You need permission to edit document templates.
+1. Open **Students → Student ID cards** and choose **Edit card design** (the *Student ID Card Designer*). You need permission to edit document templates.
 2. Arrange the institute logo, student photo, name, student ID, QR code and contact details on the front and back.
-3. Under the privacy settings untick any field you want to keep off **every** card printed with this template.
+3. Under **Guardian details on printed cards** untick any guardian or emergency contact detail you want to keep off **every** card printed with this template.
 4. Save and publish the template. Publishing requires the *publish templates* permission.
 
 Contact details on the card come from **Settings → General**. Empty fields are not shown.
 
 ### Printing
 
-In **ID cards** select one or more students and choose **Print cards**. Use the preview to check the card before printing a batch.
+In **Student ID cards** select one or more students and choose **Print cards**. Use the preview to check the card before printing a batch.
 
 The QR code holds an opaque attendance credential, not personal information.
 
@@ -226,9 +226,9 @@ Open **Classes** and choose **New class**. You need the *manage classes* permiss
 |---|---|
 | Class code | Capital letters, numbers and dashes, for example `G10-MATHS-A`. Must be unique. |
 | Class name | English, and Sinhala if available. |
-| Subject, grade, academic year | Chosen from the lists kept in **Subjects**, **Grades** and **Years**. |
+| Subject, grade, academic year | Chosen from the lists kept in **Subjects**, **Grades** and **Academic years**. |
 | Teacher, branch, classroom | The classroom is optional (online classes have none). |
-| Class type | In person or online. |
+| Class type | Physical, Online, or Physical + online. |
 | Student limit | When full, new applicants join the waiting list. |
 | Monthly fee (Rs.) | Stored in cents; used for invoices. |
 | Starts on / Ends on | The end date is optional. |
@@ -236,11 +236,24 @@ Open **Classes** and choose **New class**. You need the *manage classes* permiss
 
 ### Clash checks
 
-When you save, the system refuses a time that clashes with another class in the same **classroom**, the same **teacher**, or students who also attend another class at that time. The message names the clashing class code.
+The system refuses a time that clashes with another class in the same **classroom**, the same **teacher**, or students who also attend another class at that time. The message names the clashing class code. The class itself is still created, only without that time: do not create it again. Close the window, choose **Schedule** next to the class and add a different time.
 
 ### After saving
 
-Sessions for the next 21 days are added to the timetable for each weekly time. See [Weekly timetable](#a-weekly-timetable).
+Choose **Create class & generate timetable** to add sessions for the next 21 days straight away for each weekly time. With **Create class** the sessions are added automatically later, usually within about an hour. See [Weekly timetable](#a-weekly-timetable).
+
+### Changing a class and its website card
+
+Choose **Edit** next to the class.
+
+1. **Picture on the card**: **Upload a picture** (PNG, JPEG or WebP). The whole picture is shown. **Use the standard picture** goes back to the original one. The picture is saved at once.
+2. **Weekly times**: add, change, pause or stop a time. Each time is saved with its own button.
+3. **Class details**: names, subject, grade, branch, fee, student limit, teachers, the short note on the card, and whether the website shows the class. Press **Save details**.
+
+The website shows changes after about a minute.
+
+- If the day and time are written in your own picture, upload a new picture after you change the time.
+- If you switch a class off, its coming weekly sessions leave the timetable and families are not told. The weekly times are kept for when you switch it on again.
 
 ---
 
@@ -252,28 +265,29 @@ Each class has one or more **weekly times** (day, start and end). From them the 
 
 ### Viewing the timetable
 
-**Timetable** shows day, week and month views of sessions in your scope. Filter by class, teacher or room. Teachers see the sessions they teach and the sessions they cover as a substitute.
+**Timetable** shows day, week and month views of sessions in your scope. Filter by class, teacher or room. Teachers do not have this menu item; they see the sessions they teach and cover in **My teaching timetable**.
 
 ### Managing weekly times
 
-Open a class and choose **Schedule**:
+In **Classes**, choose **Schedule** beside the class. You can also add, edit, pause and stop weekly times in **Edit**, together with the card picture and the class details; generating sessions is only in **Schedule**.
 
 - **Add a time**: optionally add sessions for the next 21 days straight away.
 - **Edit time**: choose whether sessions already on the timetable move to the new time or stay as they are.
 - **Stop this time**: choose to remove future sessions (nobody is told), keep them, or cancel them and tell parents (a reason is required).
 - **Generate sessions**: create sessions for a date range of up to 6 months. Existing sessions are not duplicated and institute holidays are skipped.
 
-Sessions that have started, have attendance or have an online meeting are never changed by these actions.
+Moving or removing sessions never changes sessions that have started, have attendance or have an online meeting. **Cancel them and tell parents** cancels every future session of that time, including ones with an online meeting.
 
 ### One session at a time
 
 Select a session on the timetable to:
 
 - **Cancel session**: give a reason. Enrolled families are notified.
-- **Move session**: choose the new date and time. Families are notified.
-- **Add one-off session**: an extra, revision, makeup, special, trial or exam session on a single day. Tick **Tell parents by SMS and app** to notify them.
+- **Move session**: choose the new date and time and give a reason. Families are notified.
 
-The worker also sends class reminders to students and parents (in-app and push only).
+To add an extra class, choose **Add session** above the timetable: a regular, extra, revision, makeup, special or exam session on a single day. **Tell parents by SMS and app** is already ticked; untick it if families should not be told.
+
+About one hour before a class, the system also reminds students and parents in the app, by push and by email if the account has an email address. No SMS is sent for reminders.
 
 ---
 
@@ -287,8 +301,8 @@ Pause a weekly time when a class stops for a while (for example during exams or 
 
 1. Open the class and choose **Schedule**.
 2. Next to the weekly time choose **Pause**.
-3. Write the **reason for pausing**. It is included in the message to parents.
-4. Choose what happens to sessions already on the timetable.
+3. Write the **reason for pausing** (at least 3 letters).
+4. Choose what happens to sessions already on the timetable. **Remove them** takes them away and sends families one message with your reason. **Cancel them and tell parents** sends a cancellation message for each session, without the reason. **Keep them on the timetable** sends no message.
 
 While paused, no new sessions are created for that time. Sessions that have started, have attendance or have an online meeting are never changed.
 
@@ -315,14 +329,14 @@ A substitute covers **one session**, not the whole class.
 
 ### Assigning a substitute (staff with *manage sessions*)
 
-> **Important** The web portal does not yet have a button to assign a substitute. The timetable shows an assigned substitute, but assigning one is currently done through the API: `POST /api/v1/sessions/{sessionId}/substitute` with `{"teacherId": "<teacher id>"}` (or `null` to remove). Ask your system administrator.
+> **Important** The web portal does not yet have a button to assign a substitute. The timetable shows an assigned substitute, but only the system administrator can assign or remove one for now. Give them the class, date, time and the teacher's name.
 
 - The system refuses a teacher who already teaches another session at that time.
 - Each change is written to the audit log. At present the system does **not** send a message to the substitute when they are assigned, so tell them directly.
 
 ### What the substitute sees and can do
 
-- The session appears on the substitute's own timetable and in *My teaching*, marked as a substitute session.
+- The session appears in the substitute's *My teaching timetable*, in the same list as their own classes. It is not marked there as a substitute session.
 - The substitute can open attendance and scan or mark students **for that session only**, within their branch.
 - If the substitute is removed or replaced, they lose access immediately, even if attendance is already open. The regular teacher keeps access throughout.
 
@@ -332,13 +346,13 @@ A substitute covers **one session**, not the whole class.
 
 ## Taking attendance
 
-Open **Attendance** (or **Scan Attendance**). Only today's sessions in your scope are listed. Teachers see their own classes and sessions they cover as a substitute.
+Open **Scan Attendance**. Only today's sessions in your scope are listed. (The **Attendance** or **Live monitor** page only shows today's counts.) Teachers see their own classes and sessions they cover as a substitute.
 
 ### Steps
 
 1. **Choose the class** and select **Open attendance**.
 2. Scan QR codes (see [QR scanning](#a-qr-scanning)) or use **Manual marking** when a student has no card or the QR cannot be read. Each manual mark is recorded with your name.
-3. To mark a student absent, give a reason of at least 3 characters.
+3. Students who were not checked in are marked **Absent** automatically when you close attendance, and their families are told then. Only staff with the *correct attendance* permission see **Mark absent**; it needs a reason of at least 3 characters.
 4. Select **Close attendance** when the class ends.
 
 ### Statuses
@@ -352,7 +366,7 @@ Open **Attendance** (or **Scan Attendance**). Only today's sessions in your scop
 
 ### Messages to families
 
-- Check-in and check-out: verified parents who receive attendance alerts get an SMS and an app/push message; the student's own account gets an app/push message (no SMS).
+- Check-in and check-out: verified parents who have a portal account get an SMS and an app/push message automatically, and an email if the account has an email address; the student's own account gets an app/push message (no SMS).
 - Absent: the student and parents are told in the same way.
 
 Attendance records are never overwritten. To fix a mistake use [Attendance corrections](#a-attendance-corrections).
@@ -371,7 +385,7 @@ The scanner reads the QR code on a student's ID card or digital QR card.
 - **Scan from photo**: pick a photo of the QR code. Use a clear, close photo.
 - **Type it**: enter the student ID or the QR text in *Student ID or QR text*.
 
-The first scan checks a student **in**; a later scan checks them **out**.
+Before scanning, choose **Check in** or **Check out** above the scanner. It starts on **Check in**. Change it to **Check out** when students leave; scanning again in **Check in** only shows *Already recorded*.
 
 ### Messages you may see
 
@@ -381,7 +395,7 @@ The first scan checks a student **in**; a later scan checks them **out**.
 | Already recorded | A duplicate scan. Nothing new was counted. |
 | Too early to check out | The minimum stay has not passed. The message shows the time check-out is accepted. Nothing was recorded. |
 | Recorded — needs staff check | Recorded but flagged for a staff member to review. |
-| Scan not accepted | The card is not valid for this session (for example, the student is not enrolled). |
+| This student is not enrolled in this class. | The scan was refused and nothing was recorded. |
 
 ### Offline
 
@@ -397,7 +411,7 @@ If the connection drops, scans are **saved on this device** and sent automatical
 
 Attendance is **append-only**: the original scans are always kept. A correction adds a new entry and updates the summary.
 
-1. Open **Attendance → History** and find the record. You only see records in your branch scope.
+1. Open **Attendance → Attendance history** and find the record. You only see records in your branch scope.
 2. Choose **Correct**.
 3. Pick the **new status** and write a **reason** (required, for example a medical note or a scanner fault).
 4. Save.
@@ -414,7 +428,7 @@ Open **Invoices**. You see invoices for students in your branch scope. All amoun
 
 ### Monthly class invoices
 
-1. On the **Finance** dashboard choose **Create monthly class invoices**.
+1. Open **Finance → Finance overview** and find **Create monthly class invoices**.
 2. Pick the **month** and choose **Create invoices**.
 3. One invoice is created per active enrolment in a class with a monthly fee, using the class's monthly fee. Invoices that already exist are skipped, so running it twice is safe. The result shows how many were created and how many already existed.
 
@@ -458,15 +472,15 @@ Transfers wait in **Bank transfers to verify** with the status *Being checked*. 
 
 ### Online payments
 
-Payments made online through PayHere are confirmed only by PayHere's signed server notification, never by the browser. They appear automatically when confirmed.
+Online payment through PayHere is not set up yet, so all fees are paid at the office. When it is set up, online payments will appear here automatically after PayHere confirms them.
 
 ### Receipts
 
-Open a payment and choose **View receipt**, then **Print**.
+In the **Payments** list select the receipt number, then choose **Print**. A bank transfer gets its receipt number only after it is approved.
 
 ### Daily totals
 
-The **Finance** dashboard shows *Collected today*, *Collected today by method*, *Open invoices* and *Income by month*. Figures come only from recorded payments and invoices in your scope; nothing is estimated.
+**Finance overview** shows *Collected today*, *Amount due*, *Open invoices*, *Bank transfers to verify* and *Refund requests*. **Financial reports** also shows *Collected today by method* and *Income by month*. Figures come only from recorded payments and invoices in your scope; nothing is estimated.
 
 ---
 
@@ -478,7 +492,7 @@ Refunds always need **two different people**: one requests, another approves.
 
 ### Request a refund
 
-1. Open the payment and choose **Request refund**.
+1. Open **Finance overview**, find the completed payment in the **Payments** list at the bottom of the page and choose **Request refund** beside it.
 2. Enter the amount (not more than was paid) and the **reason**.
 3. The request appears in **Refunds** with the status *Requested*.
 
@@ -486,7 +500,7 @@ Refunds always need **two different people**: one requests, another approves.
 
 A user with the *approve refunds* permission opens **Refunds** and chooses **Approve** or **Reject**. The system refuses a decision by the same person who made the request, and a request can be decided only once. Every request and decision is written to the audit log.
 
-> **Important** For card and PayHere payments, the money itself is returned in the PayHere merchant portal. The system records the approved refund; it does not move money.
+> **Important** The system records the approved refund; it does not move money. The office returns the money to the family by cash, bank transfer or the card machine. Follow the published refund policy: full refund when the student withdraws before the first session; a month that has already begun is not refunded.
 
 ---
 
@@ -528,11 +542,11 @@ Correct answers stay hidden from students until results are published.
 
 ### Marking
 
-Multiple-choice answers are marked automatically. For other answers open **Marking**, enter marks (between 0 and the question's maximum) and feedback, then **Save marks**.
+Multiple-choice answers are marked automatically. For other answers open **Marking**, enter marks (between 0 and the question's maximum) and feedback, then choose **Save** beside each answer. For a paper exam open **Enter marks**, type each student's marks and choose **Save marks**.
 
 ### Releasing results: three steps
 
-1. **Calculate results**.
+1. Open the **Results** tab. For an online exam choose **Calculate results**; for a paper exam choose **Send for review**.
 2. **Approve results**, by someone allowed to publish results.
 3. **Publish to students and parents**. Students and guardians who may view results are notified.
 
@@ -554,17 +568,17 @@ Online classes use Zoom. Meetings are created from the timetable once the Zoom i
 
 Open **Online classes**. Sessions are grouped into *Today*, *Upcoming* and *Missed classes*.
 
-- **Join class** opens about 15 minutes before the start.
-- If you cannot join, the reason is shown: *Opens 15 minutes before class*, *Class has ended*, *Cancelled*, *Not enrolled*, *Please settle overdue class fees* or *Link not ready yet*.
-- When a recording is ready, families of enrolled students get a message with a link.
+- **Join class** opens 15 minutes before the start. Only the student's own account can join; parents see the list of classes.
+- If a student cannot join, the reason is shown: *Opens 15 minutes before class*, *Class has ended*, *Cancelled*, *Not enrolled*, *Please settle overdue class fees* or *Link not ready yet*. Fees stop a student joining only when that class's fee is more than 30 days overdue.
+- When a recording is ready, families of enrolled students get a message. The portal does not show recordings yet; ask the institute how to watch it.
 
 ### Teachers
 
-Open **Online classes** and choose **Start class (host)** for your session. The list shows who has joined.
+Open **Online classes** and choose **Start class (host)** for your session. The **Joined** column shows how many times students have joined.
 
 ### Staff (*manage Zoom*)
 
-- **Admin → Online** shows the *Zoom connection*: *Connected to Zoom* or *Development mode (no Zoom credentials)*.
+- **Learning → Zoom meetings** shows the *Zoom connection*: *Connected to Zoom* or *Development mode (no Zoom credentials)*.
 - **Create / update meetings now** creates missing meetings and updates or cancels changed ones.
 - **Set manual link** lets you paste a meeting link for one session.
 - Cloud recording is used only when recording is enabled **and** recording consent is confirmed.
@@ -596,7 +610,7 @@ In **Settings → Notifications** set **Quiet from** and **Quiet until**. Non-ur
 
 ### When nothing arrives
 
-If an SMS or email provider is not connected yet, messages are recorded but not sent. Staff can see the delivery state in **Admin → Email** and **Admin → SMS**.
+If an SMS or email provider is not connected yet, messages are recorded but not sent. Staff can see the delivery state in **Messages → Email history** and **Messages → SMS history**.
 
 ---
 
@@ -656,7 +670,7 @@ Administrators can be required to use two-step verification in **Settings → Se
 
 ## Backups and restore
 
-Open **Admin → Backup** (*manage backups* permission, super administrator by default).
+Open **System → Backup and restore** (*manage backups* permission, super administrator by default).
 
 - **Create backup** makes an encrypted copy of the whole database. Each file has a SHA-256 checksum.
 - When object storage is connected and tested, each backup is copied to private permanent storage and checked. The newest copies are kept (14 by default). Without object storage, backups stay on the server only until the next update, so **download each one straight away**.
@@ -675,7 +689,7 @@ Restoring is deliberately **not** available in the web pages, so a click can nev
 
 ## Managing Help Center articles
 
-Open **Admin → Documentation**. You need the *manage documentation* permission (super admin, institute admin and content manager by default).
+Open **Website → Documentation**. You need the *manage documentation* permission (super admin, institute admin and content manager by default).
 
 ![The Documentation page](/help-media/admin-documentation.en.png)
 
@@ -688,7 +702,7 @@ Open **Admin → Documentation**. You need the *manage documentation* permission
    - *Public*: anyone, without signing in.
    - *Signed-in users*: any account.
    - *Restricted*: only the roles and/or permissions you tick.
-5. Optionally link the article to screens with **context keys**; the (?) button on those screens then opens it.
+5. Optionally tick screens under **Screens that open this article (?)**; the (?) button on those screens then opens it.
 
 New articles are saved as **drafts**. Drafts and archived articles are never shown in the Help Center, in search or through direct links.
 

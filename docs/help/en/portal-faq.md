@@ -15,7 +15,7 @@ manuals: [student, parent, teacher, finance, admin, super-admin]
 ## A menu item I need is missing.
 Menus show only what your role allows. Ask an administrator to check your role and branch.
 
-## I see "branch scope" or "not assigned" errors.
+## I see "You do not have permission to do this."
 You tried to open data outside your branch or a class you do not teach. Choose *All branches* in the branch picker only if your role covers all branches.
 
 ## The scanner says "Already recorded".

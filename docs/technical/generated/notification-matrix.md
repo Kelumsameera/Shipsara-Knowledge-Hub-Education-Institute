@@ -27,7 +27,7 @@ Recipient and channel columns are derived by static analysis of the handler sour
 | `class.rescheduled` | CLASS_RESCHEDULED | Enrolled students (own account) + their verified guardians | In-app, SMS, Push, Email (if address saved) |
 | `schedule.paused` | CLASS_PAUSED | Enrolled students (own account) + their verified guardians | In-app, SMS, Push, Email (if address saved) |
 | `schedule.resumed` | CLASS_RESUMED | Enrolled students (own account) + their verified guardians | In-app, SMS, Push, Email (if address saved) |
-| `user.invited` | INVITE_STUDENT, INVITE_PARENT | The account holder | SMS, Email (if address saved) |
+| `user.invited` | INVITE_STUDENT, INVITE_STAFF, INVITE_PARENT | The account holder | SMS, Email (if address saved) |
 | `auth.password_changed` | PASSWORD_CHANGED | The account holder | In-app, SMS, Email (if address saved) |
 | `student.registered` | REGISTRATION_RECEIVED | Applicant / guardian email addresses from the form | Email |
 | `student.rejected` | REGISTRATION_DECLINED | Applicant / guardian email addresses from the form | Email |

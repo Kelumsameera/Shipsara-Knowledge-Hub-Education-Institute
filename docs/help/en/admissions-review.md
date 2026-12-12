@@ -24,7 +24,7 @@ Open **Students → Admissions** (*Applications to review*). You need the *appro
 
 ## Declining
 
-Choose **Decline**. If the applicant gave an email address, a polite decline email is sent. No account is created.
+Choose **Reject** and write a reason (required; it stays inside the institute). If the applicant gave an email address, a polite email is sent without the reason. No account is created.
 
 ## Adding a student at the office
 

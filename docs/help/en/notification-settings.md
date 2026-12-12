@@ -32,4 +32,4 @@ In **Settings → Notifications** set **Quiet from** and **Quiet until**. Non-ur
 
 ## When nothing arrives
 
-If an SMS or email provider is not connected yet, messages are recorded but not sent. Staff can see the delivery state in **Admin → Email** and **Admin → SMS**.
+If an SMS or email provider is not connected yet, messages are recorded but not sent. Staff can see the delivery state in **Messages → Email history** and **Messages → SMS history**.

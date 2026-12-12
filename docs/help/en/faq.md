@@ -19,10 +19,10 @@ You cannot sign up directly. Register the student with the online form. After th
 Use **Forgot password** on the login page with your email, phone number or student ID.
 
 ## Why didn't I get an SMS when my child was scanned?
-Attendance SMS go only to guardians the institute has verified and who have attendance alerts on. Check with the institute that your phone number is correct. Non-urgent messages may also wait until quiet hours end.
+Attendance SMS go only to guardians the institute has verified and who have attendance alerts on. Check with the institute that your phone number is correct. Attendance messages are sent straight away, also at night.
 
 ## Can I pay fees online?
-Yes, when the institute has turned on PayHere. Open **Payments** in your portal. Otherwise pay at the front office.
+Not yet. Please pay at the institute office. You can see your fees, payments and receipts under **Class Fees** in your portal.
 
 ## Is my child's data safe?
 Each person sees only what their role allows. Parents see only their verified children. Passwords are stored as one-way hashes and sensitive actions are recorded in an audit log.

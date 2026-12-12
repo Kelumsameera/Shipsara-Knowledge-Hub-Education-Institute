@@ -15,7 +15,7 @@ manuals: [admin, super-admin]
 
 Attendance is **append-only**: the original scans are always kept. A correction adds a new entry and updates the summary.
 
-1. Open **Attendance → History** and find the record. You only see records in your branch scope.
+1. Open **Attendance → Attendance history** and find the record. You only see records in your branch scope.
 2. Choose **Correct**.
 3. Pick the **new status** and write a **reason** (required, for example a medical note or a scanner fault).
 4. Save.

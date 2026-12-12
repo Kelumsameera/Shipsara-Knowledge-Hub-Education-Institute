@@ -2,7 +2,7 @@
 
 # Database models
 
-PostgreSQL (UTF-8) via Prisma. 95 models, 31 enums, 19 migrations (latest `20261217090000_help_center`). Money columns are integer cents (LKR); timestamps are UTC.
+PostgreSQL (UTF-8) via Prisma. 95 models, 31 enums, 20 migrations (latest `20261218090000_class_picture`). Money columns are integer cents (LKR); timestamps are UTC.
 
 | Model | Fields | Related models | Columns |
 |---|--:|---|---|
@@ -29,7 +29,7 @@ PostgreSQL (UTF-8) via Prisma. 95 models, 31 enums, 19 migrations (latest `20261
 | Term | 6 | AcademicYear | id, academicYearId, name, startDate, endDate, academicYear |
 | Grade | 10 | Student, Class, Course, CourseGrade | id, code, nameEn, nameSi, level, sortOrder, students, classes, courses, courseGrades |
 | Subject | 7 | Class, Course, QuestionBank | id, code, nameEn, nameSi, classes, courses, questions |
-| Class | 28 | Branch, Subject, Grade, AcademicYear, ClassTeacher, Enrollment, Schedule, ClassSession, Assignment, Examination | id, code, nameEn, nameSi, branchId, subjectId, gradeId, academicYearId, mode, capacity, monthlyFee, medium, isActive, isPublic, descriptionEn, descriptionSi, createdAt, updatedAt, branch, subject, grade, academicYear, teachers, enrollments, schedules, sessions, assignments, examinations |
+| Class | 29 | Branch, Subject, Grade, AcademicYear, ClassTeacher, Enrollment, Schedule, ClassSession, Assignment, Examination | id, code, nameEn, nameSi, branchId, subjectId, gradeId, academicYearId, mode, capacity, monthlyFee, medium, isActive, isPublic, descriptionEn, descriptionSi, imageKey, createdAt, updatedAt, branch, subject, grade, academicYear, teachers, enrollments, schedules, sessions, assignments, examinations |
 | ClassTeacher | 5 | Class, Teacher | classId, teacherId, isPrimary, class, teacher |
 | Enrollment | 8 | Student, Class | id, studentId, classId, status, enrolledAt, endedAt, student, class |
 | Schedule | 13 | Class, Classroom, ClassSession | id, classId, classroomId, dayOfWeek, startTime, endTime, validFrom, validUntil, pausedAt, pauseReason, class, classroom, sessions |

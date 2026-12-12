@@ -13,7 +13,7 @@ manuals: [admin, super-admin]
 ---
 # Managing Help Center articles
 
-Open **Admin → Documentation**. You need the *manage documentation* permission (super admin, institute admin and content manager by default).
+Open **Website → Documentation**. You need the *manage documentation* permission (super admin, institute admin and content manager by default).
 
 ![The Documentation page](/help-media/admin-documentation.en.png)
 
@@ -26,7 +26,7 @@ Open **Admin → Documentation**. You need the *manage documentation* permission
    - *Public*: anyone, without signing in.
    - *Signed-in users*: any account.
    - *Restricted*: only the roles and/or permissions you tick.
-5. Optionally link the article to screens with **context keys**; the (?) button on those screens then opens it.
+5. Optionally tick screens under **Screens that open this article (?)**; the (?) button on those screens then opens it.
 
 New articles are saved as **drafts**. Drafts and archived articles are never shown in the Help Center, in search or through direct links.
 

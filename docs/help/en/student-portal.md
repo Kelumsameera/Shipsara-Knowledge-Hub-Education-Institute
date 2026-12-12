@@ -17,15 +17,15 @@ After signing in you arrive at **Home**. The menu on the left (or the menu butto
 
 | Menu | What it shows |
 |---|---|
-| Home | Today's classes, whether you are checked in, latest results and your **student QR card**. |
+| Home | Today's classes, whether you are checked in, your next class, this month's attendance and your **student QR card**. |
 | My classes | Your weekly timetable, including cancelled and moved sessions. |
 | Online classes | Join online classes (see [Online classes](online-classes)). |
 | Recorded courses | Courses you can watch. Some lessons need a subscription, open later or must be done in order. |
-| Exams | Start or continue online exams; see when exams open. |
+| Examinations | Start or continue online exams; see when exams open. |
 | Assignments | Write and upload answers, save drafts and submit (see [Assignments](assignments)). |
-| Results | Published exam and assignment marks. |
+| My Results | Published exam and assignment marks. |
 | Attendance | Your attendance history: present, late, no check-out and absent. |
-| Payments | Fees due, online payment and receipts (see [Paying fees](paying-fees-online)). |
+| Class Fees | Fees due, your payments and receipts. Pay at the institute office (see [Paying fees](paying-fees-online)). |
 | Notifications | Your messages. |
 | Support | Ask the institute for help. |
 

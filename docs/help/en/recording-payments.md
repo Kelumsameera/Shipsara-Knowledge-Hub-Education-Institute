@@ -29,12 +29,12 @@ Transfers wait in **Bank transfers to verify** with the status *Being checked*. 
 
 ## Online payments
 
-Payments made online through PayHere are confirmed only by PayHere's signed server notification, never by the browser. They appear automatically when confirmed.
+Online payment through PayHere is not set up yet, so all fees are paid at the office. When it is set up, online payments will appear here automatically after PayHere confirms them.
 
 ## Receipts
 
-Open a payment and choose **View receipt**, then **Print**.
+In the **Payments** list select the receipt number, then choose **Print**. A bank transfer gets its receipt number only after it is approved.
 
 ## Daily totals
 
-The **Finance** dashboard shows *Collected today*, *Collected today by method*, *Open invoices* and *Income by month*. Figures come only from recorded payments and invoices in your scope; nothing is estimated.
+**Finance overview** shows *Collected today*, *Amount due*, *Open invoices*, *Bank transfers to verify* and *Refund requests*. **Financial reports** also shows *Collected today by method* and *Income by month*. Figures come only from recorded payments and invoices in your scope; nothing is estimated.
