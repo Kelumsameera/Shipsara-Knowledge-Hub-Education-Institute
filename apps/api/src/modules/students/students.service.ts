@@ -444,11 +444,14 @@ export class StudentsService {
           }
         : {}),
     };
-    if (auth.role === "TEACHER" || auth.role === "ASSISTANT_TEACHER") {
+    const teacher = auth.role === "TEACHER" || auth.role === "ASSISTANT_TEACHER";
+    // No teacher profile must match nothing: Prisma ignores an undefined filter value.
+    const teacherId = auth.teacherId ?? "-";
+    if (teacher) {
       where.enrollments = {
         some: {
           status: "ACTIVE",
-          class: { teachers: { some: { teacherId: auth.teacherId } } },
+          class: { teachers: { some: { teacherId } } },
         },
       };
     }
@@ -477,6 +480,28 @@ export class StudentsService {
           branch: { select: { id: true, name: true, nameSi: true } },
           grade: { select: { nameEn: true, nameSi: true } },
           createdAt: true,
+          // Current classes only; teachers see just the classes they teach.
+          enrollments: {
+            where: {
+              status: { in: ["ACTIVE", "WAITLISTED"] },
+              ...(teacher
+                ? { class: { teachers: { some: { teacherId } } } }
+                : {}),
+            },
+            orderBy: { enrolledAt: "asc" },
+            select: {
+              status: true,
+              class: {
+                select: {
+                  id: true,
+                  code: true,
+                  nameEn: true,
+                  nameSi: true,
+                  subject: { select: { id: true, nameEn: true, nameSi: true } },
+                },
+              },
+            },
+          },
         },
       }),
       this.db.student.count({ where }),

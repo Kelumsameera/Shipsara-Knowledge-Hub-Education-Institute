@@ -404,6 +404,15 @@ function Students() {
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<any>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const nameOf = (x: any): string => (l === "si" ? x.nameSi || x.nameEn : x.nameEn);
+  const classLabel = (e: any) =>
+    `${nameOf(e.class)}${e.status === "WAITLISTED" ? ` (${t("st.classWaiting")})` : ""}`;
+  // Two classes of one subject show the subject once.
+  const subjectsOf = (s: any): string[] => [
+    ...new Map<string, string>(
+      (s.enrollments ?? []).map((e: any) => [e.class.subject.id, nameOf(e.class.subject)]),
+    ).values(),
+  ];
   const cols: Column<any>[] = [
     {
       key: "studentNo",
@@ -422,6 +431,27 @@ function Students() {
       header: t("web.grade"),
       cell: (s) =>
         s.grade ? (l === "si" ? s.grade.nameSi : s.grade.nameEn) : "—",
+    },
+    {
+      key: "classes",
+      header: t("st.joinedClasses"),
+      cell: (s) =>
+        s.enrollments?.length ? (
+          <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
+            {s.enrollments.map((e: any) => (
+              <li key={e.class.id}>{classLabel(e)}</li>
+            ))}
+          </ul>
+        ) : (
+          "—"
+        ),
+      csv: (s) => (s.enrollments ?? []).map(classLabel).join("; "),
+    },
+    {
+      key: "subjects",
+      header: t("st.joinedSubjects"),
+      cell: (s) => subjectsOf(s).join(", ") || "—",
+      csv: (s) => subjectsOf(s).join("; "),
     },
     {
       key: "status",

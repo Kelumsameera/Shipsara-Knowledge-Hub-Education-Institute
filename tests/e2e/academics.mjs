@@ -70,6 +70,16 @@ for (const index of [1, 2]) {
 const e2 = await call('POST', `/students/${extra[0].id}/enrollments`, admin, { classId: c1id });
 const e3 = await call('POST', `/students/${extra[1].id}/enrollments`, admin, { classId: c1id });
 check('capacity 2 → third student waitlisted', e2.body?.data?.status === 'ACTIVE' && e3.body?.data?.status === 'WAITLISTED', JSON.stringify([e2.body, e3.body]));
+const listed = async (token, q) => (await call('GET', `/students?q=${encodeURIComponent(q)}`, token)).body.data[0]?.enrollments ?? [];
+const seededClass = (await listed(admin, 'SKH-2026-000001')).find((e) => e.class.id === c1id);
+check('student list shows joined class and subject', seededClass?.status === 'ACTIVE' && !!seededClass.class.subject?.nameEn, JSON.stringify(seededClass));
+check('student list marks waitlisted class', (await listed(admin, `Academics Fixture ${tag} 2`)).find((e) => e.class.id === c1id)?.status === 'WAITLISTED');
+// Another teacher's class: the admin sees it on the student, this teacher must not.
+await call('POST', `/students/${seeded.id}/enrollments`, admin, { classId: c2.body.data.id });
+check('admin list shows another teacher\'s class', (await listed(admin, 'SKH-2026-000001')).some((e) => e.class.id === c2.body.data.id));
+const teacherSees = await listed(teacher, 'SKH-2026-000001');
+check('teacher list shows only classes they teach', teacherSees.some((e) => e.class.id === c1id) && !teacherSees.some((e) => e.class.id === c2.body.data.id), JSON.stringify(teacherSees));
+await call('DELETE', `/students/${seeded.id}/enrollments/${c2.body.data.id}`, admin);
 check('raise capacity promotes waitlist', (await call('PATCH', `/classes/${c1id}`, admin, { capacity: 3 })).status === 200 && (await call('GET', `/classes/${c1id}`, admin)).body.data.waitlisted === 0);
 check('capacity below enrolled refused', (await call('PATCH', `/classes/${c1id}`, admin, { capacity: 1 })).status === 409);
 
