@@ -19,10 +19,28 @@ const links = [
   { href: '/contact', label: 'nav.contact', icon: 'contact' },
 ] as const;
 
+/** The golden wave of the class pictures: it hangs under the menu bar and rises above the footer. */
+function GoldWave({ at }: { at: 'head' | 'foot' }) {
+  const head = at === 'head';
+  return (
+    <svg className={`gold-wave gold-wave-${at}`} viewBox={head ? '0 0 1440 52' : '0 0 1440 100'} preserveAspectRatio="none" aria-hidden focusable="false">
+      <defs><linearGradient id={`gold-wave-${at}`} x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor="#F5A800" /><stop offset=".55" stopColor="#FFC107" /><stop offset="1" stopColor="#FFD54F" /></linearGradient></defs>
+      {head ? <>
+        <path fill={`url(#gold-wave-${at})`} d="M0 5H1440V46C1200 20 1000 26 760 38C520 50 240 50 0 24Z" />
+        <path className="gold-wave-fill" d="M0 0H1440V14C1180 0 980 10 760 26C520 42 240 42 0 17Z" />
+      </> : <>
+        <path fill={`url(#gold-wave-${at})`} d="M0 54C160 26 360 32 600 62C860 94 1120 52 1440 8V95H0Z" />
+        <path className="gold-wave-fill" d="M0 62C160 34 360 40 600 70C860 102 1120 84 1440 44V100H0Z" />
+      </>}
+    </svg>
+  );
+}
+
 export function SiteHeader({ locale }: { locale: Locale; home?: boolean }) {
   return (
     <header className="site-head sipsara-site-head">
       <div className="site-head-accent" aria-hidden />
+      <GoldWave at="head" />
       <div className="wrap sipsara-site-bar">
         <Link href="/" className="brand" aria-label={t(locale, 'app.name')}>
           <Image src="/brand/logo.png" alt="" width={102} height={68} priority />
@@ -102,6 +120,7 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
   const address = si ? c.addressSi || c.address : c.address;
   return (
     <footer className="site-foot">
+      <GoldWave at="foot" />
       {embed && <div className="wrap site-foot-visit">
         <div className="site-foot-visit-text">
           <span className="site-foot-eyebrow"><MapPin size={16} aria-hidden />{t(locale, 'web.fVisit')}</span>
