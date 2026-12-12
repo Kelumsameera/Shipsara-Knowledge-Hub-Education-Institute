@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, BookOpen, ChartNoAxesCombined, GraduationCap, MonitorPlay, Navigation, UserPlus, UsersRound } from 'lucide-react';
+import { TeacherAvatar } from '@/components/TeacherAvatar';
 import { t } from '@skh/i18n';
 import { getLocale, publicGet } from '@/lib/server';
 import { SiteHeader, SiteFooter, ContactList, SocialLinks } from '@/components/SiteChrome';
@@ -9,7 +10,7 @@ import { WhatsappIcon } from '@/components/SocialIcons';
 import { contactFrom, directionsLink, waLink } from '@/lib/contact';
 import { ClassList, pickVaried, PublicClass } from '@/components/ClassList';
 
-interface Teacher { id: string; fullName: string; fullNameSi: string | null; bio: string | null; bioSi: string | null; qualifications: string | null; classTeachers: { class: { nameEn: string; nameSi: string | null } }[] }
+interface Teacher { id: string; fullName: string; fullNameSi: string | null; bio: string | null; bioSi: string | null; qualifications: string | null; photoKey?: string | null; classTeachers: { class: { nameEn: string; nameSi: string | null } }[] }
 interface Catalog { branches: { id: string; name: string; nameSi: string | null; address: string | null; phone: string | null; email: string | null }[] }
 interface PublicSettings { 'institute.contact'?: { phone?: string; whatsapp?: string; address?: string; facebook?: string; instagram?: string; youtube?: string; tiktok?: string } }
 interface Announcement { id: string; titleEn: string; titleSi: string | null; bodyEn: string; bodySi: string | null; isEmergency: boolean }
@@ -144,6 +145,7 @@ export default async function Home() {
               <div className="grid">
                 {teachers.map((tr) => (
                   <article key={tr.id} className="panel">
+                    <TeacherAvatar teacher={tr} name={si ? tr.fullNameSi || tr.fullName : tr.fullName} />
                     <h3>{si ? tr.fullNameSi || tr.fullName : tr.fullName}</h3>
                     {(si ? tr.bioSi || tr.bio : tr.bio) && <p>{si ? tr.bioSi || tr.bio : tr.bio}</p>}
                     {tr.qualifications && <p className="muted">{tr.qualifications}</p>}

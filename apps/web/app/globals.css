@@ -865,3 +865,6 @@ a.kpi:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)
 .doc-revs { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; font-size: .9rem; }
 
 .doc-table th, .doc-table td:nth-child(5) { white-space: nowrap; }
+
+/* Teacher cards on the home page: space between the photo and the name. */
+#teachers .teacher-avatar { margin-bottom: .75rem; }
