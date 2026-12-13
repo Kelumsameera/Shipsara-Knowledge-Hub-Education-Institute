@@ -111,6 +111,19 @@ export type NavItem = {
   soon?: boolean;
 };
 export type NavGroup = { key: string; items: NavItem[] };
+const GROUP_ICON: Record<string, LucideIcon> = {
+  "ui.g.students": Users,
+  "ui.g.academics": BookOpen,
+  "ui.g.attendance": ClipboardCheck,
+  "ui.g.learning": PlaySquare,
+  "ui.g.exams": FileQuestion,
+  "ui.g.documents": FileText,
+  "ui.g.finance": CreditCard,
+  "ui.g.comms": MessageSquare,
+  "ui.g.website": Globe,
+  "ui.g.system": Settings,
+  "ui.g.account": UserRound,
+};
 
 const STAFF: NavGroup[] = [
   {
@@ -683,20 +696,9 @@ function AdminSidebar({
     router.replace("/login");
   }
   const [filter, setFilter] = useState("");
-  const [closed, setClosed] = useState<Record<string, boolean>>({});
-  useEffect(() => {
-    try {
-      setClosed(JSON.parse(localStorage.getItem("skh_nav_closed") ?? "{}"));
-    } catch {
-      /* ignore */
-    }
-  }, []);
-  const toggle = (k: string) =>
-    setClosed((c) => {
-      const n = { ...c, [k]: !c[k] };
-      localStorage.setItem("skh_nav_closed", JSON.stringify(n));
-      return n;
-    });
+  // One section is open at a time: the current page's, until another is picked ("" = all shut).
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => setPicked(null), [path]);
   const f = filter.trim().toLowerCase();
   const shown = f
     ? groups
@@ -707,6 +709,9 @@ function AdminSidebar({
         .filter((g) => g.items.length)
     : groups;
   const current = activeItem(groups, path);
+  // A section with a single page is shown as that page, with nothing to open.
+  const isFlat = (g: NavGroup) =>
+    !g.key || groups.find((x) => x.key === g.key)?.items.length === 1;
   const showFind = groups.reduce((n, g) => n + g.items.length, 0) > 12;
   return (
     <aside className="sb" aria-label={t("web.menu")}>
@@ -743,23 +748,34 @@ function AdminSidebar({
       )}
       <nav className="sb-nav">
         {shown.map((g) => {
-          const open = f
-            ? true
-            : !closed[g.key] || g.items.some((i) => i === current?.i);
+          const flat = isFlat(g);
+          const active = current?.g.key === g.key;
+          const open = flat || !!f || (picked === null ? active : picked === g.key);
+          const GroupIcon = GROUP_ICON[g.key] ?? Layers;
+          const id = `sb-${g.key.replace(/\W/g, "-")}`;
           return (
-            <div key={g.key || "main"} className="sb-group" data-open={open}>
-              {g.key && (
+            <div
+              key={g.key || "main"}
+              className="sb-group"
+              data-open={open}
+              data-active={active}
+              data-flat={flat}
+            >
+              {!flat && (
                 <button
                   type="button"
-                  onClick={() => toggle(g.key)}
+                  onClick={() => setPicked(open ? "" : g.key)}
                   aria-expanded={open}
+                  aria-controls={id}
                 >
+                  <GroupIcon size={20} aria-hidden />
                   <span>{t(g.key)}</span>
-                  <ChevronDown size={14} className="chev" aria-hidden />
+                  <ChevronDown size={16} className="chev" aria-hidden />
                 </button>
               )}
-              {open &&
-                g.items.map((i) => {
+              {/* Always rendered: the collapsed rail shows every page as an icon. */}
+              <div className="sb-sub" id={id}>
+                {g.items.map((i) => {
                   const Icon = i.icon;
                   if (i.soon)
                     return (
@@ -793,6 +809,7 @@ function AdminSidebar({
                     </Link>
                   );
                 })}
+              </div>
             </div>
           );
         })}
