@@ -546,8 +546,8 @@ a.kpi:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)
 .scrim { display: none; }
 @media (max-width: 1023px) {
   .app, .app[data-collapsed='true'] { grid-template-columns: minmax(0, 1fr); }
-  .sb { position: fixed; left: 0; top: 0; bottom: 0; width: 272px; transform: translateX(-100%); transition: transform .2s ease; box-shadow: var(--shadow-lg); }
-  .app[data-drawer='true'] .sb { transform: none; }
+  .sb { position: fixed; left: 0; top: 0; bottom: 0; width: 272px; transform: translateX(-100%); transition: transform .2s ease; }
+  .app[data-drawer='true'] .sb { transform: none; box-shadow: var(--shadow-lg); }
   .app[data-drawer='true'] .scrim { display: block; position: fixed; inset: 0; background: rgba(10,8,20,.45); z-index: 25; }
   .app .sb .lbl, .app .sb .tag, .app .sb-find, .app .sb-group > button span, .app .sb-group > button .chev, .app .logo-wide { display: revert; }
   .app .logo-icon { display: none; }
