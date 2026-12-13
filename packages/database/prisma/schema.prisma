@@ -468,6 +468,8 @@ model Class {
   descriptionEn  String?
   descriptionSi  String?
   imageKey       String? // picture of the website card, in StoredFile
+  startDate      DateTime?     @db.Date // first day of the course; null = counted from each student's enrolledAt
+  durationMonths Int? // length of the course; null = runs on with no end
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   branch         Branch        @relation(fields: [branchId], references: [id])

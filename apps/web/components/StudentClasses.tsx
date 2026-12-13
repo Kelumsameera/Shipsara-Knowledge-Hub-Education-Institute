@@ -4,6 +4,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useLocale, useT } from "@/lib/i18n";
 import { api, errorMessage } from "@/lib/api";
 import { useToast } from "@/components/Ui";
+import { CourseProgress } from "@/components/CourseProgress";
 
 /** Every class the user may see; the list endpoint returns at most 100 per page. */
 async function allClasses(): Promise<any[]> {
@@ -111,6 +112,7 @@ export function StudentClasses({ student, canManage, onBusy }: { student: any; c
                   <button type="button" className="btn btn-ghost btn-sm" disabled={busy} aria-label={`${t("sc.remove")} ${nameOf(e.class)}`} onClick={() => { open(""); setRemoving(e.class.id); }}><Trash2 size={13} aria-hidden />{t("sc.remove")}</button>
                 </span>)}
             </div>
+            {e.status === "ACTIVE" && <CourseProgress enrollment={e} name={nameOf(e.class)} />}
             {removing === e.class.id && (
               <div className="row" role="group" aria-label={t("sc.confirm")} style={{ marginTop: ".35rem" }}>
                 <span>{t("sc.confirm")}</span>

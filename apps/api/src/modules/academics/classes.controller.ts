@@ -13,6 +13,7 @@ const classSchema = z.object({
   mode: z.enum(['PHYSICAL', 'ONLINE', 'HYBRID']).default('PHYSICAL'), capacity: z.number().int().min(1).max(2000),
   monthlyFee: z.number().int().min(0).max(100_000_000), medium: z.enum(['SINHALA', 'ENGLISH', 'TAMIL']).default('SINHALA'),
   isActive: z.boolean().optional(), isPublic: z.boolean().optional(), descriptionEn: z.string().max(4000).optional().nullable(), descriptionSi: z.string().max(4000).optional().nullable(),
+  startDate: z.coerce.date().optional().nullable(), durationMonths: z.number().int().min(1).max(120).optional().nullable(),
   teacherIds: z.array(z.string().uuid()).max(10).optional(),
 });
 const scheduleBase = z.object({ classroomId: z.string().uuid().optional().nullable(), dayOfWeek: z.number().int().min(0).max(6), startTime: hm, endTime: hm, validFrom: z.coerce.date(), validUntil: z.coerce.date().optional().nullable(), force: z.boolean().default(false) });

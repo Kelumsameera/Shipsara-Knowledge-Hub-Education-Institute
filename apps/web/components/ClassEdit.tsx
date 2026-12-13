@@ -55,7 +55,7 @@ export function ClassEditDialog({ classId, onClose, onChanged }: { classId: stri
 function Details({ cls, lists, setBusy, onDirty, onSaved }: { cls: any; lists: Record<'branches' | 'subjects' | 'grades' | 'years' | 'teachers', any[] | null>; setBusy: (b: boolean) => void; onDirty: () => void; onSaved: () => void }) {
   const t = useT(); const l = useLocale(); const toast = useToast();
   // The class as it was when this form opened: only fields the user changed here are sent.
-  const [was] = useState(cls);
+  const [was] = useState(() => ({ ...cls, startDate: cls.startDate?.slice(0, 10) ?? null }));
   const assigned: any[] = [...was.teachers].sort((a: any, b: any) => Number(b.isPrimary) - Number(a.isPrimary)).map((x: any) => x.teacher);
   const [teacherIds, setTeachers] = useState<string[]>(assigned.map((x) => x.id));
   const [isActive, setActive] = useState<boolean>(was.isActive); const [isPublic, setPublic] = useState<boolean>(was.isPublic);
@@ -70,6 +70,7 @@ function Details({ cls, lists, setBusy, onDirty, onSaved }: { cls: any; lists: R
       code: v('code').toUpperCase(), nameEn: v('nameEn'), nameSi: v('nameSi') || null, subjectId: v('subjectId'), gradeId: v('gradeId') || null, branchId: v('branchId'),
       academicYearId: v('academicYearId') || null, mode: v('mode'), medium: v('medium'), capacity: Number(v('capacity')), monthlyFee: Math.round(Number(v('fee') || 0) * 100),
       descriptionEn: v('descriptionEn') || null, descriptionSi: v('descriptionSi') || null, isActive, isPublic,
+      startDate: v('startDate') || null, durationMonths: v('durationMonths') ? Number(v('durationMonths')) : null,
     };
     const body: Record<string, unknown> = Object.fromEntries(Object.entries(next).filter(([key, value]) => value !== (was[key] || (typeof value === 'number' ? 0 : typeof value === 'boolean' ? false : null))));
     if (teacherIds.join() !== assigned.map((x) => x.id).join()) body.teacherIds = teacherIds;
@@ -93,6 +94,8 @@ function Details({ cls, lists, setBusy, onDirty, onSaved }: { cls: any; lists: R
         <Input name="capacity" type="number" label={t('sch.capacity')} required min={1} max={2000} defaultValue={was.capacity} />
         <Input name="fee" inputMode="decimal" label={t('sch.feeRs')} pattern="\d{0,6}(\.\d{1,2})?" placeholder="1500" hint={t('sch.feeHint')} defaultValue={was.monthlyFee ? String(was.monthlyFee / 100) : ''} />
         <Select name="academicYearId" label={t('sch.year')} defaultValue={was.academicYearId ?? ''} options={[['', '—'], ...options(lists.years, was.academicYear, (r) => r.name)]} />
+        <Input name="startDate" type="date" label={t('sch.courseStart')} hint={t('sch.courseStartHint')} defaultValue={was.startDate ?? ''} />
+        <Input name="durationMonths" type="number" label={t('sch.duration')} hint={t('sch.durationHint')} min={1} max={120} defaultValue={was.durationMonths ?? ''} />
         <Input name="code" label={t('sch.code')} hint={t('sch.codeHint')} required pattern="[A-Za-z0-9\-]{2,30}" defaultValue={was.code} />
       </div>
       <fieldset className="sch-fieldset"><legend>{t('sch.teachers')}</legend>

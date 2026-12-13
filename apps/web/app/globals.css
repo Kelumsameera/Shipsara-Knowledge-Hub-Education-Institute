@@ -898,3 +898,10 @@ a.kpi:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)
 .class-finder-status p { margin: 0; font-weight: 600; }
 .class-finder-more { margin: 2rem 0 0; font-size: 1.25rem; }
 @media (max-width: 640px) { .class-finder { grid-template-columns: 1fr; } }
+
+/* Course progress of a student (admin students) */
+.course-progress { display: grid; gap: .15rem; min-width: 170px; max-width: 260px; margin-top: .35rem; }
+.course-progress-bar { height: 8px; border-radius: 999px; background: var(--border); overflow: hidden; }
+.course-progress-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--primary); }
+.course-progress-bar.is-done > span { background: var(--success); }
+@media (max-width: 760px) { .course-progress { min-width: 140px; } }

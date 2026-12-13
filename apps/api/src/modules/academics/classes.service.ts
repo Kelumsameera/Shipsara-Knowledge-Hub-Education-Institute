@@ -9,6 +9,7 @@ export interface ClassInput {
   code: string; nameEn: string; nameSi?: string | null; branchId: string; subjectId: string; gradeId?: string | null; academicYearId?: string | null;
   mode: 'PHYSICAL' | 'ONLINE' | 'HYBRID'; capacity: number; monthlyFee: number; medium: 'SINHALA' | 'ENGLISH' | 'TAMIL';
   isActive?: boolean; isPublic?: boolean; descriptionEn?: string | null; descriptionSi?: string | null; teacherIds?: string[];
+  startDate?: Date | null; durationMonths?: number | null;
 }
 export type SessionKindInput = 'REGULAR' | 'SPECIAL' | 'REVISION' | 'TRIAL' | 'EXTRA' | 'MAKEUP' | 'EXAM';
 /** Colombo date range starting today, `days` long (inclusive). */

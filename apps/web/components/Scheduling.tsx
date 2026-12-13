@@ -82,6 +82,7 @@ export function NewClassDialog({ onClose, onDone }: { onClose: () => void; onDon
         code: v('code'), nameEn: v('nameEn'), nameSi: v('nameSi') || null, branchId: b, subjectId: v('subjectId'), gradeId: v('gradeId') || null,
         academicYearId: v('academicYearId') || null, mode: v('mode'), capacity: Number(v('capacity')), monthlyFee: Math.round(Number(v('fee') || 0) * 100),
         teacherIds: v('teacherId') ? [v('teacherId')] : [],
+        startDate: v('validFrom') || null, durationMonths: v('durationMonths') ? Number(v('durationMonths')) : null,
       } })).data;
     } catch (ex) { setErr(scheduleError(ex, t)); setBusy(false); return; }
     // The class exists now; add each weekly time and report any that could not be added.
@@ -120,6 +121,7 @@ export function NewClassDialog({ onClose, onDone }: { onClose: () => void; onDon
         <Select name="academicYearId" label={t('sch.year')} options={[['', '—'], ...opt(years, (r) => r.name)]} />
         <Input name="validFrom" type="date" label={t('sch.startDate')} defaultValue={today()} />
         <Input name="validUntil" type="date" label={t('sch.endDate')} />
+        <Input name="durationMonths" type="number" label={t('sch.duration')} hint={t('sch.durationHint')} min={1} max={120} />
       </div>
       <fieldset className="sch-fieldset"><legend>{t('sch.weekly')}</legend>
         <p className="muted" style={{ marginTop: 0 }}>{t('sch.weeklyHint')}</p>

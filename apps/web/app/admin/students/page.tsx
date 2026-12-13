@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Image, Pencil, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { GuardianEditDialog } from "@/components/GuardianEdit";
 import { StudentClasses } from "@/components/StudentClasses";
+import { CourseProgress, progressText } from "@/components/CourseProgress";
 import { useLocale, useT } from "@/lib/i18n";
 import { api, errorMessage, fetchPrivateDataUrl } from "@/lib/api";
 import { PortalShell, can, useMe } from "@/components/Portal";
@@ -453,6 +454,24 @@ function Students() {
           "—"
         ),
       csv: (s) => (s.enrollments ?? []).map(classLabel).join("; "),
+    },
+    {
+      key: "progress",
+      header: t("st.courseProgress"),
+      cell: (s) =>
+        s.enrollments?.length ? (
+          <div style={{ display: "grid", gap: ".5rem" }}>
+            {s.enrollments.map((e: any) => (
+              <div key={e.class.id}>
+                {s.enrollments.length > 1 && <small style={{ display: "block" }}>{nameOf(e.class)}</small>}
+                <CourseProgress enrollment={e} name={nameOf(e.class)} />
+              </div>
+            ))}
+          </div>
+        ) : (
+          "—"
+        ),
+      csv: (s) => (s.enrollments ?? []).map((e: any) => `${nameOf(e.class)}: ${progressText(e, t)}`).join("; "),
     },
     {
       key: "subjects",

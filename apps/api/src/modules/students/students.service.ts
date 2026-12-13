@@ -498,9 +498,12 @@ export class StudentsService {
             orderBy: { enrolledAt: "asc" },
             select: {
               status: true,
+              enrolledAt: true,
               class: {
                 select: {
                   id: true,
+                  startDate: true,
+                  durationMonths: true,
                   code: true,
                   nameEn: true,
                   nameSi: true,
@@ -563,9 +566,12 @@ export class StudentsService {
           where: { status: { in: ["ACTIVE", "WAITLISTED"] } },
           select: {
             status: true,
+            enrolledAt: true,
             class: {
               select: {
                 id: true,
+                startDate: true,
+                durationMonths: true,
                 code: true,
                 nameEn: true,
                 nameSi: true,
