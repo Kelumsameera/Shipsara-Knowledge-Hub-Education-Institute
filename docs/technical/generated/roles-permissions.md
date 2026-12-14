@@ -8,15 +8,15 @@ Privileged roles (two-step verification can be required): SUPER_ADMIN, INSTITUTE
 
 | Code | Role | Permissions granted |
 |---|---|---|
-| SA | SUPER_ADMIN | 66 |
-| IA | INSTITUTE_ADMIN | 64 |
-| BM | BRANCH_MANAGER | 38 |
-| AC | ACADEMIC_COORDINATOR | 16 |
-| T | TEACHER | 14 |
+| SA | SUPER_ADMIN | 69 |
+| IA | INSTITUTE_ADMIN | 67 |
+| BM | BRANCH_MANAGER | 41 |
+| AC | ACADEMIC_COORDINATOR | 17 |
+| T | TEACHER | 15 |
 | AT | ASSISTANT_TEACHER | 6 |
 | ACC | ACCOUNTANT | 12 |
-| REC | RECEPTIONIST | 10 |
-| AO | ATTENDANCE_OFFICER | 4 |
+| REC | RECEPTIONIST | 12 |
+| AO | ATTENDANCE_OFFICER | 6 |
 | S | STUDENT | 0 |
 | P | PARENT | 0 |
 | CM | CONTENT_MANAGER | 6 |
@@ -48,7 +48,10 @@ Privileged roles (two-step verification can be required): SUPER_ADMIN, INSTITUTE
 | `sessions.manage` | ✓ | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 | `attendance.read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |
 | `attendance.scan` | ✓ | ✓ | ✓ |  | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |
-| `attendance.correct` | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
+| `attendance.correct` | ✓ | ✓ | ✓ |  | ✓ |  |  |  |  |  |  |  |  |  |
+| `visits.read` | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |  |  |  |  |
+| `visits.scan` | ✓ | ✓ | ✓ |  |  |  |  | ✓ | ✓ |  |  |  |  |  |
+| `visits.manage` | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |  |
 | `zoom.manage` | ✓ | ✓ |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | `courses.read` | ✓ | ✓ |  | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |  |
 | `courses.manage` | ✓ | ✓ |  |  | ✓ |  |  |  |  |  |  | ✓ |  |  |

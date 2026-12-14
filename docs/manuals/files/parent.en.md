@@ -1,6 +1,6 @@
 # Parent manual
 
-*Sipsara Knowledge Hub · Generated 2026-12-12*
+*Sipsara Knowledge Hub · Generated 2026-12-14*
 
 ## About this manual
 

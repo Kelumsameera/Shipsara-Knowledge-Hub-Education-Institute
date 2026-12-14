@@ -2,7 +2,7 @@
 
 # API endpoint inventory
 
-317 endpoints. Every endpoint requires a session unless marked **Public**; permission columns list the `@RequirePermissions` decorators (all must be held). Handlers add branch scope and object-level checks (`AccessService.assertStudent/assertClass`). Interactive OpenAPI (Swagger) is served at `/api/docs` in non-production environments only.
+359 endpoints. Every endpoint requires a session unless marked **Public**; permission columns list the `@RequirePermissions` decorators (all must be held). Handlers add branch scope and object-level checks (`AccessService.assertStudent/assertClass`). Interactive OpenAPI (Swagger) is served at `/api/docs` in non-production environments only.
 
 | Method | Path | Access | Source |
 |---|---|---|---|
@@ -66,6 +66,16 @@
 | PUT | `/api/v1/admin/roles/:id` | `roles.manage` | apps/api/src/modules/portal/admin.controller.ts |
 | GET | `/api/v1/admin/settings` | `settings.manage` | apps/api/src/modules/portal/settings.controller.ts |
 | PUT | `/api/v1/admin/settings/:key` | `settings.manage` | apps/api/src/modules/portal/settings.controller.ts |
+| GET | `/api/v1/admin/site/events` | `cms.manage` | apps/api/src/modules/portal/site-content.controller.ts |
+| POST | `/api/v1/admin/site/events` | `cms.manage` | apps/api/src/modules/portal/site-content.controller.ts |
+| DELETE | `/api/v1/admin/site/events/:id` | `cms.manage` | apps/api/src/modules/portal/site-content.controller.ts |
+| PUT | `/api/v1/admin/site/events/:id` | `cms.manage` | apps/api/src/modules/portal/site-content.controller.ts |
+| GET | `/api/v1/admin/site/events/:id/picture` | `cms.manage` | apps/api/src/modules/portal/site-content.controller.ts |
+| POST | `/api/v1/admin/site/events/:id/picture` | `cms.manage` | apps/api/src/modules/portal/site-content.controller.ts |
+| DELETE | `/api/v1/admin/site/gallery/:id` | `cms.manage` | apps/api/src/modules/portal/site-content.controller.ts |
+| PATCH | `/api/v1/admin/site/gallery/:id` | `cms.manage` | apps/api/src/modules/portal/site-content.controller.ts |
+| POST | `/api/v1/admin/site/gallery/photo` | `cms.manage` | apps/api/src/modules/portal/site-content.controller.ts |
+| POST | `/api/v1/admin/site/gallery/video` | `cms.manage` | apps/api/src/modules/portal/site-content.controller.ts |
 | GET | `/api/v1/admin/stats` | `students.read` | apps/api/src/modules/portal/portal.controller.ts |
 | GET | `/api/v1/admin/storage` | `integrations.manage` | apps/api/src/modules/portal/storage.controller.ts |
 | POST | `/api/v1/admin/storage/cleanup` | `integrations.manage` | apps/api/src/modules/portal/storage.controller.ts |
@@ -77,6 +87,7 @@
 | GET | `/api/v1/admin/users/:id` | `users.read` | apps/api/src/modules/portal/admin.controller.ts |
 | PATCH | `/api/v1/admin/users/:id` | `users.manage` | apps/api/src/modules/portal/admin.controller.ts |
 | POST | `/api/v1/admin/users/:id/invite` | `users.manage` | apps/api/src/modules/portal/admin.controller.ts |
+| POST | `/api/v1/admin/users/:id/mfa/reset` | `users.manage` | apps/api/src/modules/portal/admin.controller.ts |
 | POST | `/api/v1/admin/users/:id/password` | `users.manage` | apps/api/src/modules/portal/admin.controller.ts |
 | PUT | `/api/v1/admin/users/:id/roles` | `users.manage` | apps/api/src/modules/portal/admin.controller.ts |
 | POST | `/api/v1/admin/users/:id/status` | `users.manage` | apps/api/src/modules/portal/admin.controller.ts |
@@ -99,17 +110,22 @@
 | PUT | `/api/v1/attempts/:id/answers` | Signed in (object-level checks in handler) | apps/api/src/modules/exams/exams.controller.ts |
 | GET | `/api/v1/attempts/:id/review` | Signed in (object-level checks in handler) | apps/api/src/modules/exams/exams.controller.ts |
 | POST | `/api/v1/attempts/:id/submit` | Signed in (object-level checks in handler) | apps/api/src/modules/exams/exams.controller.ts |
+| GET | `/api/v1/attendance/classes/:id/roster` | `attendance.read` | apps/api/src/modules/attendance/attendance.controller.ts |
+| POST | `/api/v1/attendance/classes/:id/session` | `attendance.scan` | apps/api/src/modules/attendance/attendance.controller.ts |
 | GET | `/api/v1/attendance/corrections` | `attendance.read` | apps/api/src/modules/attendance/attendance.controller.ts |
 | GET | `/api/v1/attendance/live` | `attendance.read` | apps/api/src/modules/attendance/attendance.controller.ts |
+| GET | `/api/v1/attendance/manual/sessions` | `attendance.read` | apps/api/src/modules/attendance/attendance.controller.ts |
 | GET | `/api/v1/attendance/my-qr` | Signed in (object-level checks in handler) | apps/api/src/modules/attendance/attendance.controller.ts |
 | GET | `/api/v1/attendance/records` | `attendance.read` | apps/api/src/modules/attendance/attendance.controller.ts |
 | GET | `/api/v1/attendance/reports/classes/:id` | `attendance.read` | apps/api/src/modules/attendance/attendance.controller.ts |
+| GET | `/api/v1/attendance/reports/summary` | `attendance.read` | apps/api/src/modules/attendance/attendance.controller.ts |
 | POST | `/api/v1/attendance/scan` | `attendance.scan` | apps/api/src/modules/attendance/attendance.controller.ts |
 | POST | `/api/v1/attendance/sessions/:id/close` | `attendance.scan` | apps/api/src/modules/attendance/attendance.controller.ts |
 | POST | `/api/v1/attendance/sessions/:id/correct` | `attendance.correct` | apps/api/src/modules/attendance/attendance.controller.ts |
+| POST | `/api/v1/attendance/sessions/:id/manual` | `attendance.read` | apps/api/src/modules/attendance/attendance.controller.ts |
 | POST | `/api/v1/attendance/sessions/:id/open` | `attendance.scan` | apps/api/src/modules/attendance/attendance.controller.ts |
 | GET | `/api/v1/attendance/sessions/:id/roster` | `attendance.read` | apps/api/src/modules/attendance/attendance.controller.ts |
-| GET | `/api/v1/attendance/sessions/:id/students/:studentId/photo` | `attendance.scan` | apps/api/src/modules/attendance/attendance.controller.ts |
+| GET | `/api/v1/attendance/sessions/:id/students/:studentId/photo` | `attendance.read` | apps/api/src/modules/attendance/attendance.controller.ts |
 | GET | `/api/v1/attendance/sessions/active` | `attendance.scan` | apps/api/src/modules/attendance/attendance.controller.ts |
 | GET | `/api/v1/attendance/students/:id` | Signed in (object-level checks in handler) | apps/api/src/modules/attendance/attendance.controller.ts |
 | POST | `/api/v1/attendance/sync` | `attendance.scan` | apps/api/src/modules/attendance/attendance.controller.ts |
@@ -120,6 +136,7 @@
 | POST | `/api/v1/auth/logout` | Signed in (object-level checks in handler) | apps/api/src/modules/auth/auth.controller.ts |
 | POST | `/api/v1/auth/logout-all` | Signed in (object-level checks in handler) | apps/api/src/modules/auth/auth.controller.ts |
 | GET | `/api/v1/auth/me` | Signed in (object-level checks in handler) | apps/api/src/modules/auth/auth.controller.ts |
+| POST | `/api/v1/auth/mfa/disable` | Signed in (object-level checks in handler) | apps/api/src/modules/auth/auth.controller.ts |
 | POST | `/api/v1/auth/mfa/enable` | Signed in (object-level checks in handler) | apps/api/src/modules/auth/auth.controller.ts |
 | POST | `/api/v1/auth/mfa/setup` | Signed in (object-level checks in handler) | apps/api/src/modules/auth/auth.controller.ts |
 | POST | `/api/v1/auth/password/change` | Signed in (object-level checks in handler) | apps/api/src/modules/auth/auth.controller.ts |
@@ -181,6 +198,8 @@
 | GET | `/api/v1/finance/invoices/:id` | Signed in (object-level checks in handler) | apps/api/src/modules/finance/finance.controller.ts |
 | POST | `/api/v1/finance/invoices/:id/void` | `finance.verify` | apps/api/src/modules/finance/finance.controller.ts |
 | POST | `/api/v1/finance/invoices/generate-monthly` | `finance.collect` | apps/api/src/modules/finance/finance.controller.ts |
+| GET | `/api/v1/finance/package-courses` | `packages.manage` | apps/api/src/modules/finance/finance.controller.ts |
+| GET | `/api/v1/finance/packages` | `packages.manage` | apps/api/src/modules/finance/finance.controller.ts |
 | POST | `/api/v1/finance/packages` | `packages.manage` | apps/api/src/modules/finance/finance.controller.ts |
 | PATCH | `/api/v1/finance/packages/:id` | `packages.manage` | apps/api/src/modules/finance/finance.controller.ts |
 | GET | `/api/v1/finance/payments` | `finance.read` | apps/api/src/modules/finance/finance.controller.ts |
@@ -230,6 +249,7 @@
 | GET | `/api/v1/notifications/deliveries` | `notifications.send` | apps/api/src/modules/notifications/notifications.controller.ts |
 | POST | `/api/v1/notifications/deliveries/:id/retry` | `notifications.send` | apps/api/src/modules/notifications/notifications.controller.ts |
 | GET | `/api/v1/notifications/deliveries/summary` | `notifications.send` | apps/api/src/modules/notifications/notifications.controller.ts |
+| POST | `/api/v1/notifications/device/unregister` | Signed in (object-level checks in handler) | apps/api/src/modules/notifications/notifications.controller.ts |
 | POST | `/api/v1/notifications/devices` | Signed in (object-level checks in handler) | apps/api/src/modules/notifications/notifications.controller.ts |
 | GET | `/api/v1/notifications/preferences` | Signed in (object-level checks in handler) | apps/api/src/modules/notifications/notifications.controller.ts |
 | PUT | `/api/v1/notifications/preferences` | Signed in (object-level checks in handler) | apps/api/src/modules/notifications/notifications.controller.ts |
@@ -248,8 +268,12 @@
 | GET | `/api/v1/public/courses` | Public | apps/api/src/modules/lms/lms.controller.ts |
 | GET | `/api/v1/public/courses/:slug` | Public | apps/api/src/modules/lms/lms.controller.ts |
 | GET | `/api/v1/public/courses/:slug/image/:kind` | Public | apps/api/src/modules/lms/lms.controller.ts |
+| GET | `/api/v1/public/events` | Public | apps/api/src/modules/portal/site-content.controller.ts |
+| GET | `/api/v1/public/gallery` | Public | apps/api/src/modules/portal/site-content.controller.ts |
+| GET | `/api/v1/public/pages` | Public | apps/api/src/modules/portal/portal.controller.ts |
 | GET | `/api/v1/public/pages/:slug` | Public | apps/api/src/modules/portal/portal.controller.ts |
 | GET | `/api/v1/public/settings` | Public | apps/api/src/modules/portal/portal.controller.ts |
+| GET | `/api/v1/public/site-image/:id` | Public | apps/api/src/modules/portal/site-content.controller.ts |
 | GET | `/api/v1/public/teachers` | Public | apps/api/src/modules/portal/portal.controller.ts |
 | GET | `/api/v1/public/teachers/:id/photo` | Public | apps/api/src/modules/academics/teacher-photo.controller.ts |
 | GET | `/api/v1/question-bank` | `exams.manage` | apps/api/src/modules/exams/exams.controller.ts |
@@ -319,6 +343,24 @@
 | DELETE | `/api/v1/video-uploads/:assetId` | Signed in (object-level checks in handler) | apps/api/src/modules/lms/lms.controller.ts |
 | POST | `/api/v1/video-uploads/:assetId/complete` | Signed in (object-level checks in handler) | apps/api/src/modules/lms/lms.controller.ts |
 | POST | `/api/v1/video-uploads/:assetId/parts` | Signed in (object-level checks in handler) | apps/api/src/modules/lms/lms.controller.ts |
+| POST | `/api/v1/visits/:id/cancel` | `visits.manage` | apps/api/src/modules/visits/visits.controller.ts |
+| POST | `/api/v1/visits/:id/close-missing` | `visits.manage` | apps/api/src/modules/visits/visits.controller.ts |
+| POST | `/api/v1/visits/:id/correct` | `visits.manage` | apps/api/src/modules/visits/visits.controller.ts |
+| GET | `/api/v1/visits/branches` | `visits.read` | apps/api/src/modules/visits/visits.controller.ts |
+| GET | `/api/v1/visits/live` | `visits.read` | apps/api/src/modules/visits/visits.controller.ts |
+| POST | `/api/v1/visits/lookup` | `visits.scan` | apps/api/src/modules/visits/visits.controller.ts |
+| POST | `/api/v1/visits/manual` | `visits.scan` | apps/api/src/modules/visits/visits.controller.ts |
+| GET | `/api/v1/visits/records` | `visits.read` | apps/api/src/modules/visits/visits.controller.ts |
+| GET | `/api/v1/visits/reports/summary` | `visits.read` | apps/api/src/modules/visits/visits.controller.ts |
+| POST | `/api/v1/visits/scan` | `visits.scan` | apps/api/src/modules/visits/visits.controller.ts |
+| GET | `/api/v1/visits/search` | `visits.scan` | apps/api/src/modules/visits/visits.controller.ts |
+| GET | `/api/v1/visits/students/:id/history` | Signed in (object-level checks in handler) | apps/api/src/modules/visits/visits.controller.ts |
+| GET | `/api/v1/visits/students/:id/photo` | `visits.scan` | apps/api/src/modules/visits/visits.controller.ts |
+| GET | `/api/v1/visits/templates` | `settings.manage` | apps/api/src/modules/visits/visits.controller.ts |
+| POST | `/api/v1/visits/templates` | `settings.manage` | apps/api/src/modules/visits/visits.controller.ts |
+| GET | `/api/v1/visits/types` | `visits.read` | apps/api/src/modules/visits/visits.controller.ts |
+| POST | `/api/v1/visits/types` | `visits.manage` | apps/api/src/modules/visits/visits.controller.ts |
+| PATCH | `/api/v1/visits/types/:id` | `visits.manage` | apps/api/src/modules/visits/visits.controller.ts |
 | GET | `/api/v1/zoom/health` | `zoom.manage` | apps/api/src/modules/zoom/zoom.controller.ts |
 | GET | `/api/v1/zoom/meetings` | `zoom.manage` | apps/api/src/modules/zoom/zoom.controller.ts |
 | POST | `/api/v1/zoom/reconcile` | `schedules.manage` | apps/api/src/modules/zoom/zoom.controller.ts |

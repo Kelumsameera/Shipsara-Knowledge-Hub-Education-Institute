@@ -1,6 +1,6 @@
 # දෙමාපිය අත්පොත
 
-*Sipsara Knowledge Hub · සකස් කළේ 2026-12-12*
+*Sipsara Knowledge Hub · සකස් කළේ 2026-12-14*
 
 ## මෙම අත්පොත ගැන
 

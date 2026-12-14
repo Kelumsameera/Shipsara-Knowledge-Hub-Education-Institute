@@ -23,6 +23,17 @@ Open **Scan Attendance**. Only today's sessions in your scope are listed. (The *
 3. Students who were not checked in are marked **Absent** automatically when you close attendance, and their families are told then. Only staff with the *correct attendance* permission see **Mark absent**; it needs a reason of at least 3 characters.
 4. Select **Close attendance** when the class ends.
 
+## Manual attendance
+
+Open **Attendance → Manual attendance** and choose the class. Its enrolled students appear at once.
+
+1. Press **P** (present), **A** (absent), **L** (late) or **E** (excused) for each student. **Mark All Present** marks the whole class.
+2. Use **⋮** for arrival and departure times, and the speech bubble for a note.
+3. Press **Save Attendance**. If the class has no session on the timetable that day, set the class time first; saving records it.
+4. Press **Finalize Session** when the class ends.
+
+P, A, L and E do not send arrival or departure messages. Recording a time does, when the notification box is ticked.
+
 ## Statuses
 
 | Status | Meaning |

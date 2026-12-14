@@ -2,11 +2,11 @@
 
 # Database models
 
-PostgreSQL (UTF-8) via Prisma. 95 models, 31 enums, 20 migrations (latest `20261218090000_class_picture`). Money columns are integer cents (LKR); timestamps are UTC.
+PostgreSQL (UTF-8) via Prisma. 99 models, 34 enums, 22 migrations (latest `20261219090000_class_duration`). Money columns are integer cents (LKR); timestamps are UTC.
 
 | Model | Fields | Related models | Columns |
 |---|--:|---|---|
-| User | 35 | UserPhoto, UserRole, Session, Device, Student, Guardian, Teacher, Staff, Notification, AuditLog, DocumentTemplate, DocumentAsset, DocumentIssue, VerificationToken, UserPreference | id, email, phone, username, passwordHash, displayName, photoKey, photo, locale, status, emailVerifiedAt, phoneVerifiedAt, mfaSecret, mfaEnabled, failedLogins, lockedUntil, lastLoginAt, createdAt, updatedAt, deletedAt, roles, sessions, devices, student, guardian, teacher, staff, notifications, auditLogs, documentTemplatesCreated, documentTemplatesUpdated, documentAssetsCreated, documentsIssued, tokens, preference |
+| User | 37 | UserPhoto, UserRole, Session, Device, Student, Guardian, Teacher, Staff, Notification, AuditLog, DocumentTemplate, DocumentAsset, DocumentIssue, VerificationToken, UserPreference, Visit | id, email, phone, username, passwordHash, displayName, photoKey, photo, locale, status, emailVerifiedAt, phoneVerifiedAt, mfaSecret, mfaEnabled, failedLogins, lockedUntil, lastLoginAt, createdAt, updatedAt, deletedAt, roles, sessions, devices, student, guardian, teacher, staff, notifications, auditLogs, documentTemplatesCreated, documentTemplatesUpdated, documentAssetsCreated, documentsIssued, tokens, preference, visitsCheckedIn, visitsCheckedOut |
 | Role | 8 | RolePermission, UserRole | id, key, name, description, isSystem, createdAt, permissions, users |
 | Permission | 4 | RolePermission | id, key, description, roles |
 | RolePermission | 4 | Role, Permission | roleId, permissionId, role, permission |
@@ -14,9 +14,9 @@ PostgreSQL (UTF-8) via Prisma. 95 models, 31 enums, 20 migrations (latest `20261
 | Session | 13 | User, Device | id, userId, refreshTokenHash, deviceId, userAgent, ip, activeRoleId, expiresAt, revokedAt, createdAt, lastUsedAt, user, device |
 | Device | 10 | User, Session | id, userId, name, platform, pushToken, trusted, lastSeenAt, createdAt, user, sessions |
 | VerificationToken | 11 | User | id, userId, purpose, tokenHash, target, payload, attempts, expiresAt, usedAt, createdAt, user |
-| Branch | 20 | Classroom, Student, Class, UserRole, Invoice, AttendanceDevice, DocumentTemplate, DocumentAsset, DocumentIssue | id, code, name, nameSi, address, phone, email, managerId, isActive, createdAt, updatedAt, classrooms, students, classes, userRoles, invoices, attendanceDevices, documentTemplates, documentAssets, documentIssues |
-| Classroom | 9 | Branch, Schedule, ClassSession | id, branchId, name, capacity, facilities, status, branch, schedules, sessions |
-| Student | 47 | User, StudentPhoto, Branch, Grade, StudentGuardian, Enrollment, AttendanceEvent, AttendanceSummary, Invoice, Payment, Subscription, ExamAttempt, ExamResult, Submission, LessonProgress, Certificate, ConsentRecord, AbsenceRequest, DocumentIssue, StudentCourseInterest | id, studentNo, userId, branchId, fullNameEn, fullNameSi, preferredName, dateOfBirth, photoKey, school, gradeId, medium, address, phone, email, emergencyName, emergencyPhone, status, qrSecret, registeredAt, approvedAt, cardIssuedAt, approvedById, rejectionReason, createdAt, updatedAt, deletedAt, user, photo, branch, grade, guardians, enrollments, attendanceEvents, attendanceSummaries, invoices, payments, subscriptions, examAttempts, examResults, submissions, lessonProgress, certificates, consents, absenceRequests, documentIssues, courseInterests |
+| Branch | 21 | Classroom, Student, Class, UserRole, Invoice, AttendanceDevice, Visit, DocumentTemplate, DocumentAsset, DocumentIssue | id, code, name, nameSi, address, phone, email, managerId, isActive, createdAt, updatedAt, classrooms, students, classes, userRoles, invoices, attendanceDevices, visits, documentTemplates, documentAssets, documentIssues |
+| Classroom | 10 | Branch, Schedule, ClassSession, Visit | id, branchId, name, capacity, facilities, status, branch, schedules, sessions, visits |
+| Student | 49 | User, StudentPhoto, Branch, Grade, StudentGuardian, Enrollment, AttendanceEvent, AttendanceSummary, Invoice, Payment, Subscription, ExamAttempt, ExamResult, Submission, LessonProgress, Certificate, ConsentRecord, AbsenceRequest, DocumentIssue, StudentCourseInterest, Visit, VisitEvent | id, studentNo, userId, branchId, fullNameEn, fullNameSi, preferredName, dateOfBirth, photoKey, school, gradeId, medium, address, phone, email, emergencyName, emergencyPhone, status, qrSecret, registeredAt, approvedAt, cardIssuedAt, approvedById, rejectionReason, createdAt, updatedAt, deletedAt, user, photo, branch, grade, guardians, enrollments, attendanceEvents, attendanceSummaries, invoices, payments, subscriptions, examAttempts, examResults, submissions, lessonProgress, certificates, consents, absenceRequests, documentIssues, courseInterests, visits, visitEvents |
 | ContactMessage | 8 | — | id, name, email, phone, message, ipHash, createdAt, handledAt |
 | StoredFile | 6 | — | key, data, mimeType, size, createdAt, updatedAt |
 | UserPhoto | 5 | User | userId, data, mimeType, updatedAt, user |
@@ -29,16 +29,20 @@ PostgreSQL (UTF-8) via Prisma. 95 models, 31 enums, 20 migrations (latest `20261
 | Term | 6 | AcademicYear | id, academicYearId, name, startDate, endDate, academicYear |
 | Grade | 10 | Student, Class, Course, CourseGrade | id, code, nameEn, nameSi, level, sortOrder, students, classes, courses, courseGrades |
 | Subject | 7 | Class, Course, QuestionBank | id, code, nameEn, nameSi, classes, courses, questions |
-| Class | 29 | Branch, Subject, Grade, AcademicYear, ClassTeacher, Enrollment, Schedule, ClassSession, Assignment, Examination | id, code, nameEn, nameSi, branchId, subjectId, gradeId, academicYearId, mode, capacity, monthlyFee, medium, isActive, isPublic, descriptionEn, descriptionSi, imageKey, createdAt, updatedAt, branch, subject, grade, academicYear, teachers, enrollments, schedules, sessions, assignments, examinations |
+| Class | 31 | Branch, Subject, Grade, AcademicYear, ClassTeacher, Enrollment, Schedule, ClassSession, Assignment, Examination | id, code, nameEn, nameSi, branchId, subjectId, gradeId, academicYearId, mode, capacity, monthlyFee, medium, isActive, isPublic, descriptionEn, descriptionSi, imageKey, startDate, durationMonths, createdAt, updatedAt, branch, subject, grade, academicYear, teachers, enrollments, schedules, sessions, assignments, examinations |
 | ClassTeacher | 5 | Class, Teacher | classId, teacherId, isPrimary, class, teacher |
 | Enrollment | 8 | Student, Class | id, studentId, classId, status, enrolledAt, endedAt, student, class |
 | Schedule | 13 | Class, Classroom, ClassSession | id, classId, classroomId, dayOfWeek, startTime, endTime, validFrom, validUntil, pausedAt, pauseReason, class, classroom, sessions |
-| ClassSession | 20 | Class, Schedule, Classroom, AttendanceEvent, AttendanceSummary, ZoomMeeting | id, classId, scheduleId, classroomId, substituteTeacherId, kind, startsAt, endsAt, status, attendanceOpen, cancelReason, note, rescheduledToId, createdAt, class, schedule, classroom, attendanceEvents, attendanceSummaries, zoomMeeting |
+| ClassSession | 21 | Class, Schedule, Classroom, AttendanceEvent, AttendanceSummary, Visit, ZoomMeeting | id, classId, scheduleId, classroomId, substituteTeacherId, kind, startsAt, endsAt, status, attendanceOpen, cancelReason, note, rescheduledToId, createdAt, class, schedule, classroom, attendanceEvents, attendanceSummaries, visits, zoomMeeting |
 | Holiday | 4 | — | id, date, name, branchId |
 | AttendanceEvent | 16 | ClassSession, Student | id, idempotencyKey, sessionId, studentId, type, source, recordedById, deviceId, deviceTime, serverReceivedAt, isDelayed, needsReview, reason, supersedesId, session, student |
 | AttendanceSummary | 9 | ClassSession, Student | id, sessionId, studentId, status, checkInAt, checkOutAt, updatedAt, session, student |
 | AttendanceDevice | 7 | Branch | id, branchId, name, secretHash, isActive, createdAt, branch |
 | AbsenceRequest | 10 | Student | id, studentId, requestedById, fromDate, toDate, reason, status, reviewedById, createdAt, student |
+| VisitType | 15 | Visit, VisitActivity, VisitEvent | id, code, nameEn, nameSi, descriptionEn, descriptionSi, colour, isSystem, isActive, sortOrder, createdAt, updatedAt, visits, activities, events |
+| Visit | 28 | Student, Branch, VisitType, Classroom, ClassSession, User, VisitActivity, VisitEvent | id, studentId, branchId, visitTypeId, status, checkedInAt, checkedOutAt, durationMinutes, checkInSource, checkOutSource, checkInById, checkOutById, classroomId, location, note, sessionId, closedBySystem, createdAt, updatedAt, student, branch, visitType, classroom, session, checkInBy, checkOutBy, activities, events |
+| VisitActivity | 10 | Visit, VisitType | id, visitId, visitTypeId, startedAt, endedAt, note, staffId, createdAt, visit, visitType |
+| VisitEvent | 14 | Visit, Student, VisitType | id, idempotencyKey, visitId, studentId, type, source, visitTypeId, at, recordedById, reason, serverReceivedAt, visit, student, visitType |
 | ZoomMeeting | 18 | ClassSession, OnlineAttendance | id, sessionId, externalId, joinUrl, startUrlEnc, passcode, isManualLink, status, lastSyncedAt, isDev, scheduledFor, durationMin, hostUser, recordingUrl, recordingPasscode, createdAt, session, attendance |
 | OnlineAttendance | 10 | ZoomMeeting | id, meetingId, studentId, participantEmail, joinedAt, leftAt, durationSec, externalKey, source, meeting |
 | Course | 57 | Teacher, Subject, Grade, CourseSection, CoursePackageItem, Certificate, CourseTeacher, CourseGrade, StudentCourseInterest | id, slug, titleEn, titleSi, descriptionEn, descriptionSi, shortDescriptionEn, shortDescriptionSi, fullDescriptionEn, fullDescriptionSi, category, thumbnailKey, coverKey, teacherId, subjectId, gradeId, courseFee, registrationFee, durationTextEn, durationTextSi, ageRange, targetAudienceEn, targetAudienceSi, entryRequirementsEn, entryRequirementsSi, objectivesEn, objectivesSi, syllabusEn, syllabusSi, deliveryModes, association, certificatesApplicable, assignmentsAvailable, examinationsAvailable, recordedLessonsAvailable, enrollmentOpen, isFeatured, seoTitleEn, seoTitleSi, seoDescriptionEn, seoDescriptionSi, status, isPublished, isFree, sequential, prerequisiteId, createdAt, updatedAt, teacher, subject, grade, sections, packageItems, certificates, courseTeachers, courseGrades, courseInterests |
@@ -121,6 +125,9 @@ PostgreSQL (UTF-8) via Prisma. 95 models, 31 enums, 20 migrations (latest `20261
 | AttendanceEventType | CHECK_IN, CHECK_OUT, MANUAL_CHECK_IN, MANUAL_CHECK_OUT, CORRECTION, MARK_ABSENT, MARK_EXCUSED |
 | AttendanceSource | QR_DIGITAL, QR_CARD, MANUAL_ID, TERMINAL, CORRECTION, OFFLINE_SYNC |
 | AttendanceStatus | PRESENT, LATE, ABSENT, EXCUSED, CHECKED_IN, CHECKED_OUT, EARLY_DEPARTURE, MISSING_CHECKOUT, PENDING_VERIFICATION, CORRECTED |
+| VisitStatus | ACTIVE, CLOSED, CANCELLED |
+| VisitSource | QR_DIGITAL, QR_CARD, MANUAL_ID, TERMINAL, CORRECTION, OFFLINE_SYNC, SYSTEM |
+| VisitEventType | CHECK_IN, CHECK_OUT, ACTIVITY_CHANGED, CORRECTION, AUTO_CLOSED, NOTE, CANCELLED |
 | CourseStatus | DRAFT, PUBLISHED, ARCHIVED |
 | PackageType | FREE, SINGLE_COURSE, MONTHLY, TERM, ANNUAL, PHYSICAL_CLASS, ONLINE_CLASS, HYBRID_CLASS, SUBJECT_BUNDLE, GRADE_BUNDLE, TRIAL, LIFETIME |
 | SubscriptionStatus | PENDING, ACTIVE, GRACE_PERIOD, EXPIRED, CANCELLED, SUSPENDED, REFUNDED |

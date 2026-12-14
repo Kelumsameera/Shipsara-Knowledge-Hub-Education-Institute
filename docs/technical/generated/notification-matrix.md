@@ -8,6 +8,9 @@ Recipient and channel columns are derived by static analysis of the handler sour
 
 | Outbox event | Template(s) | Recipients | Channels |
 |---|---|---|---|
+| `visit.arrival` | — | — | In-app, Email (if address saved) |
+| `visit.departure` | — | — | In-app, Email (if address saved) |
+| `visit.extended` | — | — | In-app, Email (if address saved) |
 | `attendance.check_in` | ATTENDANCE_CHECK_IN, STUDENT_ATTENDANCE_CHECK_IN | Verified guardians with attendance alerts on; Student (own account) | In-app, SMS, Push |
 | `attendance.check_out` | ATTENDANCE_CHECK_OUT, STUDENT_ATTENDANCE_CHECK_OUT | Verified guardians with attendance alerts on; Student (own account) | In-app, SMS, Push |
 | `attendance.absent` | STUDENT_ATTENDANCE_ABSENT, ATTENDANCE_ABSENT | Verified guardians with attendance alerts on; Student (own account) | In-app, SMS, Push |
@@ -15,7 +18,8 @@ Recipient and channel columns are derived by static analysis of the handler sour
 | `payment.completed` | PAYMENT_RECEIVED | Verified guardians | In-app, Push, Email (if address saved) |
 | `results.published` | RESULTS_PUBLISHED | Verified guardians allowed to view results; Student (own account) | In-app, Push, Email (if address saved) |
 | `assignment.created` | ASSIGNMENT_NEW | Student (own account) | In-app, Push, Email (if address saved) |
-| `announcement.published` | ANNOUNCEMENT, ANNOUNCEMENT_URGENT | Announcement audience: students, verified parents, one class (students + verified parents), teachers or staff (branch-scoped) | In-app, SMS (urgent only), Push, Email (if address saved) |
+| `announcement.published` | ANNOUNCEMENT, ANNOUNCEMENT_URGENT | Announcement audience: students, verified parents, one class (students + verified parents), teachers or staff (branch-scoped) | In-app, Email (if address saved) |
+| `announcement.deliver` | — | — | In-app, SMS (urgent only), Push, Email (if address saved) |
 | `assignment.marked` | ASSIGNMENT_MARKED | Verified guardians allowed to view results; Student (own account) | In-app, Push, Email (if address saved) |
 | `student.approved` | — | The approved student and the verified guardians who received an invitation | SMS, Email (if address saved) |
 | `auth.password_reset_requested` | PASSWORD_RESET | The account holder | SMS, Email (if address saved) |
