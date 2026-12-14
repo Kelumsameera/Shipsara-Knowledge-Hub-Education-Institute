@@ -3,9 +3,13 @@ import { t } from '@skh/i18n';
 import { getLocale, publicGet } from '@/lib/server';
 import { SiteHeader, SiteFooter } from '@/components/SiteChrome';
 import { ClassCard, PublicClass } from '@/components/ClassList';
+import { LoadProblem } from '@/components/LoadProblem';
 import { ClassFinder } from '@/components/ClassFinder';
 
-export const metadata: Metadata = { title: 'Classes · පන්ති', description: 'Find physical, online and hybrid classes by grade and subject.' };
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return { title: t(locale, 'web.classesTitle'), description: t(locale, 'web.classesMetaDesc'), alternates: { canonical: '/classes' } };
+}
 interface Catalog { grades: { id: string; nameEn: string; nameSi: string }[]; subjects: { id: string; code: string; nameEn: string; nameSi: string }[] }
 interface Course { slug: string; titleEn: string; titleSi: string | null; category: string | null }
 
@@ -31,7 +35,7 @@ export default async function Classes({ searchParams }: { searchParams: Promise<
               search: w('findClass'), placeholder: w('cfPlaceholder'), grade: w('grade'), allGrades: w('allGrades'), subject: w('cfSubject'), allSubjects: w('allSubjects'), mode: w('cfMode'), allModes: w('allModes'),
               physical: w('physical'), online: w('online'), hybrid: w('hybrid'), submit: t(locale, 'actions.search'), clear: w('cfClear'), suggestions: w('cfSuggestions'), class: w('cfClass'), course: w('cfCourse'),
               count: t(locale, 'web.cfCount', { n: '#' }), similar: w('cfSimilar'), none: w('cfNone'), noGrade: w('cfNoGrade'), title: w('classesTitle'),
-            }} /> : <p className="alert alert-warn">{t(locale, 'errors.generic')}</p>}
+            }} /> : <LoadProblem locale={locale} />}
         </div>
       </main>
       <SiteFooter locale={locale} />

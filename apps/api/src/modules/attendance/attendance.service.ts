@@ -5,7 +5,7 @@ import type { ScanInput } from '@skh/validation';
 import type { ScanResult } from '@skh/types';
 import { PrismaService, AuthContext, Errors, audit, emit, Tx } from '../../common/core';
 import { AccessService } from '../../common/access.service';
-import { decide, finalize, parseQr, signDigitalQr, MIN_STAY_MS } from './attendance.logic';
+import { decide, finalize, parseQr, signDigitalQr, verifyDigitalQr, MIN_STAY_MS } from './attendance.logic';
 import { dispatchNow } from '@skh/worker/dist/dispatch';
 import type { Response } from 'express';
 import { sendPrivateInline, sendPrivateInlineBytes, mimeOf } from '../../common/files';
@@ -35,7 +35,7 @@ export class AttendanceService {
     const s = await this.db.student.findUniqueOrThrow({ where: { id: auth.studentId }, select: { qrSecret: true, status: true } });
     if (s.status !== 'ACTIVE') throw Errors.forbidden('STUDENT_NOT_ACTIVE');
     const exp = Math.floor(Date.now() / 1000) + DEFAULTS.qrTokenTtlSeconds;
-    return { qr: signDigitalQr(qrKey(), s.qrSecret, exp), expiresAt: new Date(exp * 1000).toISOString() };
+    return { qr: signDigitalQr(qrKey(), auth.studentId, s.qrSecret, exp), expiresAt: new Date(exp * 1000).toISOString() };
   }
 
   async openSession(auth: AuthContext, sessionId: string, open: boolean) {
@@ -45,7 +45,7 @@ export class AttendanceService {
       if (open) {
         await tx.classSession.update({ where: { id: sessionId }, data: { attendanceOpen: true, status: session.status === 'SCHEDULED' ? 'READY' : session.status } });
       } else {
-        await this.finalizeSession(tx, sessionId, session.classId);
+        await this.finalizeSession(tx, session);
       }
       await audit(tx, auth, open ? 'attendance.session_opened' : 'attendance.session_closed', 'ClassSession', sessionId);
     });
@@ -94,7 +94,12 @@ export class AttendanceService {
     if (input.qr) {
       const p = parseQr(qrKey(), input.qr, Math.floor(Date.now() / 1000), input.offline ? Math.floor(OFFLINE_MAX_AGE_MS / 1000) : 15);
       if (p.kind === 'invalid') throw Errors.badRequest(p.reason);
-      student = await this.db.student.findUnique({ where: { qrSecret: p.qrSecret } });
+      if (p.kind === 'student') {
+        student = await this.db.student.findUnique({ where: { id: p.studentId } });
+        // An offline scan is judged by the time it was made, not by when it was uploaded.
+        const reason = student && verifyDigitalQr(qrKey(), p, student.qrSecret, Math.floor((input.offline ? input.deviceTime.getTime() : Date.now()) / 1000), input.offline ? CLOCK_SKEW_MS / 1000 : 15);
+        if (reason) throw Errors.badRequest(reason);
+      } else student = await this.db.student.findUnique({ where: { qrSecret: p.qrSecret } });
     } else {
       student = await this.db.student.findUnique({ where: { studentNo: input.studentNo!.toUpperCase().trim() } });
     }
@@ -199,6 +204,8 @@ export class AttendanceService {
         if (!enrolled) throw Errors.forbidden('errors.notEnrolled');
       }
       const prev = await tx.attendanceSummary.findUnique({ where: { sessionId_studentId: { sessionId, studentId } } });
+      // Students who have left the class can still be corrected; students who never belonged to it cannot.
+      if (!prev && !(await tx.enrollment.count({ where: { studentId, classId: session.classId } }))) throw Errors.forbidden('errors.notEnrolled');
       await tx.attendanceEvent.create({
         data: { idempotencyKey: `corr:${sessionId}:${studentId}:${Date.now()}`, sessionId, studentId, type: 'CORRECTION', source: 'CORRECTION', recordedById: auth.userId, deviceTime: new Date(), reason },
       });
@@ -212,17 +219,26 @@ export class AttendanceService {
   }
 
   /** On close: mark enrolled students without a check-in as absent and flag missing check-outs. */
-  private async finalizeSession(tx: Tx, sessionId: string, classId: string) {
+  private async finalizeSession(tx: Tx, session: { id: string; classId: string; startsAt: Date }) {
+    const { id: sessionId, classId } = session;
+    const grace = (await getSetting(this.db, 'settings.attendance')).lateGraceMinutes;
     const enrolled = await tx.enrollment.findMany({ where: { classId, status: 'ACTIVE' }, select: { studentId: true } });
     const summaries = await tx.attendanceSummary.findMany({ where: { sessionId } });
     const byStudent = new Map(summaries.map((s) => [s.studentId, s]));
+    // What staff decided stands, unless the student was scanned again afterwards.
+    const events = await tx.attendanceEvent.findMany({ where: { sessionId }, orderBy: { serverReceivedAt: 'asc' }, select: { studentId: true, type: true } });
+    const lastEvent = new Map(events.map((e) => [e.studentId, e.type]));
+    const absent: string[] = [];
     for (const { studentId } of enrolled) {
       const s = byStudent.get(studentId);
       if (s && ['EXCUSED', 'CORRECTED', 'PENDING_VERIFICATION'].includes(s.status)) continue;
-      const final = finalize(s ?? null);
-      await tx.attendanceSummary.upsert({ where: { sessionId_studentId: { sessionId, studentId } }, create: { sessionId, studentId, status: final as never }, update: { status: final as never } });
-      if (final === 'ABSENT') await emit(tx, 'attendance.absent', { studentId, sessionId }, `absent:${sessionId}:${studentId}`);
+      const corrected = !!s && lastEvent.get(studentId) === 'CORRECTION';
+      const final = corrected ? s.status : finalize(s ?? null, session, grace);
+      if (!corrected) await tx.attendanceSummary.upsert({ where: { sessionId_studentId: { sessionId, studentId } }, create: { sessionId, studentId, status: final as never }, update: { status: final as never } });
+      if (final === 'ABSENT' && !s?.checkInAt) absent.push(studentId);
     }
+    // A session can be reopened and closed again; families hear about an absence once.
+    await tx.outboxEvent.createMany({ data: absent.map((studentId) => ({ type: 'attendance.absent', payload: { studentId, sessionId }, dedupeKey: `absent:${sessionId}:${studentId}` })), skipDuplicates: true });
     await tx.classSession.update({ where: { id: sessionId }, data: { status: 'COMPLETED', attendanceOpen: false } });
   }
 
@@ -251,7 +267,7 @@ export class AttendanceService {
   private classScope(auth: AuthContext) {
     return {
       ...(auth.branchIds ? { branchId: { in: auth.branchIds } } : {}),
-      ...(auth.role === 'TEACHER' || auth.role === 'ASSISTANT_TEACHER' ? { teachers: { some: { teacherId: auth.teacherId } } } : {}),
+      ...(auth.role === 'TEACHER' || auth.role === 'ASSISTANT_TEACHER' ? { teachers: { some: { teacherId: auth.teacherId ?? '-' } } } : {}),
     };
   }
 
@@ -303,10 +319,7 @@ export class AttendanceService {
     const sessions = await this.db.classSession.findMany({
       where: {
         startsAt: { gte: from, lt: to },
-        class: {
-          ...(auth.branchIds ? { branchId: { in: auth.branchIds } } : {}),
-          ...(auth.role === 'TEACHER' || auth.role === 'ASSISTANT_TEACHER' ? { teachers: { some: { teacherId: auth.teacherId } } } : {}),
-        },
+        class: this.classScope(auth),
       },
       include: { class: { select: { id: true, code: true, nameEn: true, nameSi: true, _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } } } }, classroom: { select: { name: true } } },
       orderBy: { startsAt: 'asc' },

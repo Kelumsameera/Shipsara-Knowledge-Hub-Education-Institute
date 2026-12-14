@@ -6,6 +6,7 @@ import QRCode from 'qrcode';
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 import { paginationSchema } from '@skh/validation';
+import { publicSiteUrl } from '@skh/config/dist/siteUrl';
 import { Auth, AuthContext, Errors, PrismaService, RequirePermissions, ZodPipe, assertBranch, audit, branchFilter, emit, nextDocumentNumber, randomToken } from '../../common/core';
 import { sendPrivateInline, sendPrivateInlineBytes, mimeOf } from '../../common/files';
 import { CARD_STUDENT_SELECT, loadInstituteContact, toCardData } from '../../common/cardData';
@@ -54,9 +55,11 @@ export class RecordsController {
     doc.font('Helvetica-Bold').fontSize(25).fillColor('#310D70').text(c.student.fullNameEn, 60, 370, { width: width - 120, align: 'center' });
     if (c.course?.titleEn) doc.font('Helvetica').fontSize(15).fillColor('#211831').text(`Course: ${c.course.titleEn}`, 60, 430, { width: width - 120, align: 'center' });
     doc.font('Helvetica').fontSize(12).fillColor('#5c536a').text(`Certificate No: ${c.number}\nIssued: ${c.issuedAt.toISOString().slice(0, 10)}${c.revokedAt ? `\nStatus: REVOKED` : ''}`, 65, 690);
-    const qr = await QRCode.toBuffer(`/verify/${c.verifyCode}`, { type: 'png', width: 180, margin: 1 });
+    const verifyUrl = `${publicSiteUrl()}/verify/${c.verifyCode}`;
+    const qr = await QRCode.toBuffer(verifyUrl, { type: 'png', width: 180, margin: 1 });
     doc.image(qr, width - 170, 655, { width: 90, height: 90 });
     doc.font('Helvetica').fontSize(9).fillColor('#5c536a').text('Scan to verify', width - 180, 750, { width: 110, align: 'center' });
+    doc.fontSize(7).text(verifyUrl, width - 225, 764, { width: 190, align: 'center' });
     await new Promise<void>((resolve) => { doc.on('end', () => resolve()); doc.end(); });
   }
 

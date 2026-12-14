@@ -1,11 +1,12 @@
 'use client';
 import { useState } from 'react';
 import QRCode from 'qrcode';
-import { useRouter } from 'next/navigation';
 import { Monitor, Smartphone } from 'lucide-react';
 import { useLocale, useT } from '@/lib/i18n';
-import { api, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage } from '@/lib/api';
 import { SettingsShell } from '@/components/Settings';
+import { useSignOut } from '@/components/Portal';
+import { useToast } from '@/components/Ui';
 import { Field, PasswordInput } from '@/components/Forms';
 import { useLoad, State } from '@/components/Views';
 
@@ -83,13 +84,18 @@ function TwoStep() {
 }
 
 function Sessions() {
-  const t = useT(); const l = useLocale(); const router = useRouter();
+  const t = useT(); const l = useLocale(); const toast = useToast(); const signOut = useSignOut();
   const { data, loading, error, reload } = useLoad<any[]>('/auth/sessions');
   const [busy, setBusy] = useState<string | null>(null);
   const when = (d: string) => new Date(d).toLocaleString(l === 'si' ? 'si-LK' : 'en-LK', { timeZone: 'Asia/Colombo', dateStyle: 'medium', timeStyle: 'short' });
   const device = (ua?: string | null) => !ua ? t('ui.p.unknownDevice') : /mobile|android|iphone/i.test(ua) ? (ua.match(/Android|iPhone|iPad/)?.[0] ?? 'Mobile') : (ua.match(/Windows|Mac OS X|Linux/)?.[0]?.replace('Mac OS X', 'macOS') ?? 'Desktop') + (ua.match(/Edg|Chrome|Firefox|Safari/)?.[0] ? ` · ${ua.match(/Edg|Chrome|Firefox|Safari/)![0].replace('Edg', 'Edge')}` : '');
-  async function revoke(id: string) { setBusy(id); await api(`/auth/sessions/${id}`, { method: 'DELETE' }).catch(() => {}); setBusy(null); reload(); }
-  async function all() { if (!confirm(t('ui.p.confirmRevokeAll'))) return; await api('/auth/logout-all', { method: 'POST' }).catch(() => {}); router.replace('/login'); }
+  async function revoke(id: string) {
+    setBusy(id);
+    try { await api(`/auth/sessions/${id}`, { method: 'DELETE' }); toast(true, t('ui.p.revoked')); reload(); }
+    catch (e) { toast(false, e instanceof ApiError ? errorMessage(e, t) : t('ui.p.revokeFailed')); }
+    setBusy(null);
+  }
+  async function all() { if (!confirm(t('ui.p.confirmRevokeAll'))) return; await signOut('/auth/logout-all'); }
   return (
     <section className="card" aria-labelledby="h-ses">
       <div className="card-h"><h2 id="h-ses">{t('ui.p.sessions')}</h2><span className="meta">{t('ui.p.sessionsHint')}</span></div>

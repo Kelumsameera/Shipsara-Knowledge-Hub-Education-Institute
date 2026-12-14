@@ -4,7 +4,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import {
   GraduationCap, UserPlus, Presentation, Users, CalendarDays, LogIn, LogOut, Repeat, Wallet, AlertCircle, MailWarning, FileText,
-  ScanLine, School, Video, CreditCard, Receipt, TrendingUp, TrendingDown, CheckCircle2, Palette, X, Check, PanelLeft, PanelLeftClose, type LucideIcon,
+  ScanLine, School, Video, CreditCard, Receipt, TrendingUp, TrendingDown, CheckCircle2, Palette, X, Check, DatabaseBackup, Database, Cpu, PanelLeft, PanelLeftClose, type LucideIcon,
 } from 'lucide-react';
 import { useLocale, useT, pick } from '@/lib/i18n';
 import { money, fmtTime, modeKey } from '@/lib/format';
@@ -55,12 +55,10 @@ function Dashboard({ days }: { days: number }) {
   const err = stats.error || dash.error;
   if (err) return <div className="alert alert-bad" role="alert">{errorMessage(err, t)}</div>;
   const fin = d?.finance;
-  const thisMonth = new Date().toLocaleString('en-CA', { timeZone: 'Asia/Colombo', year: 'numeric', month: '2-digit' }).slice(0, 7);
-  const incomeNow = fin?.incomeByMonth.find((m: any) => m.month === thisMonth)?.amount ?? 0;
-  const subsActive = fin ? (fin.subscriptions.ACTIVE ?? 0) + (fin.subscriptions.GRACE_PERIOD ?? 0) : 0;
   const day = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString(l === 'si' ? 'si-LK' : 'en-LK', { month: 'short', day: 'numeric' });
   const mon = (ym: string) => new Date(ym + '-01T00:00:00').toLocaleDateString(l === 'si' ? 'si-LK' : 'en-LK', { month: 'short' });
   const lkr = (v: number) => money(v, l);
+  const when = (x: string) => new Date(x).toLocaleString(l === 'si' ? 'si-LK' : 'en-LK', { timeZone: 'Asia/Colombo', dateStyle: 'medium', timeStyle: 'short' });
   const loading = !s || !d;
 
   const alerts = s ? [
@@ -79,6 +77,11 @@ function Dashboard({ days }: { days: number }) {
           <Kpi icon={LogIn} tone="ok" value={s.attendanceToday.checkedIn} label={t('web.statInClass')} href="/admin/attendance" />
         </>)}
       </div>
+      {!loading && fin && <div className="kpis" style={{ marginTop: '.75rem' }}>
+        <Kpi icon={Wallet} tone="ok" value={lkr(fin.incomeThisMonth)} label={t('ui.k.income')} sub={t('fin.netRefunds')} href="/admin/finance" trend={change(fin.incomeByMonth, 'amount')} />
+        <Kpi icon={AlertCircle} tone={fin.outstanding.amount ? 'warn' : ''} value={lkr(fin.outstanding.amount)} label={t('ui.k.outstanding')} sub={t('ui.k.invoicesN', { n: fin.outstanding.invoices })} href="/admin/finance" />
+        <Kpi icon={Repeat} value={fin.activeSubscriptions} label={t('ui.k.activeSubs')} href="/admin/subscriptions" />
+      </div>}
       {!loading && <details className="dashboard-extra-metrics">
         <summary>{t('ui.d.moreMetrics')}</summary>
         <div className="kpis">
@@ -86,11 +89,6 @@ function Dashboard({ days }: { days: number }) {
           <Kpi icon={Users} value={s.parents} label={t('web.statParents')} />
           <Kpi icon={LogOut} tone={s.attendanceToday.missingCheckout ? 'warn' : ''} value={s.attendanceToday.missingCheckout} label={t('web.missingCheckout')} href="/admin/attendance" />
           <Kpi icon={FileText} value={d.upcomingExamCount} label={t('ui.k.upcomingExams')} />
-          {fin && <>
-            <Kpi icon={Wallet} tone="ok" value={lkr(incomeNow)} label={t('ui.k.income')} href="/admin/finance" trend={change(fin.incomeByMonth, 'amount')} />
-            <Kpi icon={AlertCircle} tone={fin.outstanding.amount ? 'warn' : ''} value={lkr(fin.outstanding.amount)} label={t('ui.k.outstanding')} sub={t('ui.k.invoicesN', { n: fin.outstanding.invoices })} href="/admin/finance" />
-            <Kpi icon={Repeat} value={subsActive} label={t('ui.k.activeSubs')} />
-          </>}
           {can(me, 'notifications.send') && <Kpi icon={MailWarning} tone={s.notifications.failed30d ? 'bad' : ''} value={s.notifications.failed30d} label={t('ui.k.failed')} href="/admin/notifications" />}
         </div>
       </details>}
@@ -136,6 +134,19 @@ function Dashboard({ days }: { days: number }) {
           {!d ? skel(240) : d.enrolmentBySubject.length ? <Charts.HBars data={d.enrolmentBySubject.map((r: any) => ({ name: (l === 'si' && r.nameSi) || r.name, count: r.count }))} name={t('ui.c.students')} label={t('ui.c.bySubject')} /> : <Empty text={t('ui.c.noData')} />}
         </Card>
 
+        {d?.deliveries24h && <Card title={t('ui.w.deliveries24h')} link="/admin/notifications" linkLabel={t('ui.w.open')} className="w6">
+          <ul className="mini">{([['sent', 'ui.c.sent', 'chip-ok'], ['queued', 'ui.c.queued', 'chip-warn'], ['failed', 'ui.c.failed', 'chip-bad'], ['notSent', 'ui.c.notSent', '']] as const).map(([k, label, tone]) => (
+            <li key={k}><span className="grow"><b>{t(label)}</b></span><span className={`chip ${d.deliveries24h[k] ? tone : ''}`}>{d.deliveries24h[k]}</span></li>))}</ul>
+        </Card>}
+        {d?.system && <Card title={t('sh.title')} link="/admin/system" linkLabel={t('ui.w.open')} className="w6">
+          <ul className="mini">
+            <li><Database size={16} aria-hidden /><span className="grow"><b>{t('sh.database')}</b><small>{t('sh.latency')}: {d.system.database.latencyMs} ms</small></span><span className="chip chip-ok">{t(`sh.st.${d.system.database.status}`)}</span></li>
+            <li><Cpu size={16} aria-hidden /><span className="grow"><b>{t('sh.worker')}</b><small>{t('sh.heartbeat')}: {d.system.worker.heartbeatAt ? when(d.system.worker.heartbeatAt) : t('sh.never')}</small></span><span className={`chip ${d.system.worker.status === 'RUNNING' ? 'chip-ok' : 'chip-bad'}`}>{t(`sh.st.${d.system.worker.status}`)}</span></li>
+            {d.system.backup && <li><DatabaseBackup size={16} aria-hidden /><span className="grow"><b>{t('ui.w.newestBackup')}</b><small>{d.system.backup.at ? when(d.system.backup.at) : t('ui.w.noBackup')}{d.system.backup.lastFailedAt ? ` · ${t('ui.w.backupFailed')}` : ''}</small></span>
+              <Link href="/admin/backup" className={`chip ${d.system.backup.at && !d.system.backup.lastFailedAt ? 'chip-ok' : 'chip-warn'}`}>{t('ui.w.review')}</Link></li>}
+          </ul>
+        </Card>}
+
         {fin ? (<>
           <Card title={t('ui.c.income')} link="/admin/finance" linkLabel={t('ui.w.open')} className="w4">
             {fin.incomeByMonth.length ? <Charts.TrendArea data={fin.incomeByMonth.map((r: any) => ({ ...r, month: mon(r.month) }))} x="month" y="amount" name={t('ui.c.paid')} label={t('ui.c.income')} format={lkr} /> : <Empty text={t('ui.c.noData')} />}
@@ -167,9 +178,9 @@ function Dashboard({ days }: { days: number }) {
         {d?.deliveries.length > 0 && (
           <Card title={t('ui.c.deliveries')} link="/admin/notifications" linkLabel={t('ui.w.open')} className={fin ? 'w6' : 'w4'}>
             <Charts.StackedBars label={t('ui.c.deliveries')} x="channel" data={Object.values(d.deliveries.reduce((acc: any, r: any) => {
-              const row = (acc[r.channel] ??= { channel: r.channel, sent: 0, failed: 0, queued: 0 });
-              if (r.status === 'FAILED') row.failed += r.count; else if (r.status === 'QUEUED' || r.status === 'PROCESSING') row.queued += r.count; else row.sent += r.count; return acc;
-            }, {}))} series={[{ key: 'sent', label: t('ui.c.sent'), colour: 3 }, { key: 'queued', label: t('ui.c.queued'), colour: 2 }, { key: 'failed', label: t('ui.c.failed'), colour: 4 }]} />
+              const row = (acc[r.channel] ??= { channel: r.channel, sent: 0, failed: 0, queued: 0, notSent: 0 });
+              if (r.status === 'FAILED') row.failed += r.count; else if (r.status === 'QUEUED' || r.status === 'PROCESSING') row.queued += r.count; else if (r.status === 'SENT' || r.status === 'DELIVERED') row.sent += r.count; else row.notSent += r.count; return acc;
+            }, {}))} series={[{ key: 'sent', label: t('ui.c.sent'), colour: 3 }, { key: 'queued', label: t('ui.c.queued'), colour: 2 }, { key: 'failed', label: t('ui.c.failed'), colour: 4 }, { key: 'notSent', label: t('ui.c.notSent'), colour: 5 }]} />
           </Card>)}
         {d?.activity.length > 0 && (
           <Card title={t('ui.w.activity')} className={fin ? 'w6' : 'w4'}>

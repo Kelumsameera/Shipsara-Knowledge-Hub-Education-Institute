@@ -1,12 +1,22 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
+import type { Prisma } from '@skh/database';
 import { paginationSchema } from '@skh/validation';
 import { Auth, AuthContext, PrismaService, RequirePermissions, ZodPipe, Errors, audit } from '../../common/core';
 import { getIntegration } from '../../common/integrations';
 
 const CATEGORIES = ['ATTENDANCE', 'ACADEMIC', 'SCHEDULE', 'FINANCE', 'GENERAL'] as const;
 const CHANNELS = ['EMAIL', 'SMS', 'PUSH', 'IN_APP'] as const;
+
+const pushToken = z.string().regex(/^(ExponentPushToken|ExpoPushToken)\[.+\]$/);
+
+/** Deliveries a caller may see: staff limited to some branches only get messages to people of those branches. */
+export function deliveryScope(a: AuthContext): Prisma.NotificationDeliveryWhereInput {
+  if (a.branchIds === null) return {};
+  const branch = { branchId: { in: a.branchIds } };
+  return { notification: { user: { OR: [{ student: branch }, { guardian: { students: { some: { student: branch } } } }, { roles: { some: branch } }] } } };
+}
 
 @ApiTags('notifications')
 @Controller('notifications')
@@ -49,7 +59,7 @@ export class NotificationsController {
 
   /** Mobile app registers its Expo push token. */
   @Post('devices') 
-  async registerDevice(@Auth() a: AuthContext, @Body(new ZodPipe(z.object({ pushToken: z.string().regex(/^(ExponentPushToken|ExpoPushToken)\[.+\]$/), platform: z.enum(['ios', 'android', 'web']), name: z.string().max(80).optional() }))) b: { pushToken: string; platform: string; name?: string }) {
+  async registerDevice(@Auth() a: AuthContext, @Body(new ZodPipe(z.object({ pushToken, platform: z.enum(['ios', 'android', 'web']), name: z.string().max(80).optional() }))) b: { pushToken: string; platform: string; name?: string }) {
     await this.db.device.updateMany({ where: { pushToken: b.pushToken, NOT: { userId: a.userId } }, data: { pushToken: null } });
     const existing = await this.db.device.findFirst({ where: { userId: a.userId, pushToken: b.pushToken } });
     const d = existing
@@ -58,10 +68,16 @@ export class NotificationsController {
     return { data: { id: d.id } };
   }
 
+  /** Signing out on a phone stops its notifications. The token is sent in the body so it never reaches URL logs. */
+  @Post('device/unregister') @HttpCode(204)
+  async unregisterDevice(@Auth() a: AuthContext, @Body(new ZodPipe(z.object({ pushToken }))) b: { pushToken: string }) {
+    await this.db.device.updateMany({ where: { userId: a.userId, pushToken: b.pushToken }, data: { pushToken: null } });
+  }
+
   /** Staff: delivery log with real statuses (DEV_LOGGED = not delivered externally). */
   @Get('deliveries') @RequirePermissions('notifications.send')
-  async deliveries(@Query(new ZodPipe(paginationSchema.extend({ status: z.string().optional(), channel: z.string().optional() }))) q: { page: number; pageSize: number; status?: string; channel?: string }) {
-    const where = { ...(q.status ? { status: q.status as never } : {}), ...(q.channel ? { channel: q.channel as never } : {}) };
+  async deliveries(@Auth() a: AuthContext, @Query(new ZodPipe(paginationSchema.extend({ status: z.string().optional(), channel: z.string().optional() }))) q: { page: number; pageSize: number; status?: string; channel?: string }) {
+    const where = { ...deliveryScope(a), ...(q.status ? { status: q.status as never } : {}), ...(q.channel ? { channel: q.channel as never } : {}) };
     const [data, total] = await Promise.all([
       this.db.notificationDelivery.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (q.page - 1) * q.pageSize, take: q.pageSize,
         select: { id: true, channel: true, target: true, status: true, provider: true, attempts: true, lastError: true, segments: true, sentAt: true, deliveredAt: true, createdAt: true, nextAttemptAt: true, notification: { select: { event: true, category: true } } } }),
@@ -72,13 +88,14 @@ export class NotificationsController {
 
   /** Email dashboard summary. "SENT" means the SMTP server accepted the message, not that it reached an inbox. */
   @Get('deliveries/summary') @RequirePermissions('notifications.send')
-  async summary(@Query('channel') channel = 'EMAIL') {
+  async summary(@Auth() a: AuthContext, @Query('channel') channel = 'EMAIL') {
     const ch = (['EMAIL', 'SMS'].includes(channel) ? channel : 'EMAIL') as 'EMAIL' | 'SMS';
+    const mine = { ...deliveryScope(a), channel: ch };
     const [byStatus, lastOk, lastFail, retrying] = await Promise.all([
-      this.db.notificationDelivery.groupBy({ by: ['status'], where: { channel: ch }, _count: { _all: true } }),
-      this.db.notificationDelivery.findFirst({ where: { channel: ch, status: { in: ['SENT', 'DELIVERED'] } }, orderBy: { sentAt: 'desc' }, select: { sentAt: true } }),
-      this.db.notificationDelivery.findFirst({ where: { channel: ch, status: 'FAILED' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true, lastError: true } }),
-      this.db.notificationDelivery.count({ where: { channel: ch, status: 'QUEUED', attempts: { gt: 0 } } }),
+      this.db.notificationDelivery.groupBy({ by: ['status'], where: mine, _count: { _all: true } }),
+      this.db.notificationDelivery.findFirst({ where: { ...mine, status: { in: ['SENT', 'DELIVERED'] } }, orderBy: { sentAt: 'desc' }, select: { sentAt: true } }),
+      this.db.notificationDelivery.findFirst({ where: { ...mine, status: 'FAILED' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true, lastError: true } }),
+      this.db.notificationDelivery.count({ where: { ...mine, status: 'QUEUED', attempts: { gt: 0 } } }),
     ]);
     const counts = Object.fromEntries(byStatus.map((r) => [r.status, r._count._all]));
     let smtp: Record<string, unknown> | null = null;
@@ -94,7 +111,7 @@ export class NotificationsController {
   /** Re-queue a failed (or no-provider) delivery for another round of attempts. */
   @Post('deliveries/:id/retry') @HttpCode(200) @RequirePermissions('notifications.send')
   async retry(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
-    const r = await this.db.notificationDelivery.updateMany({ where: { id, status: { in: ['FAILED', 'DEV_LOGGED'] }, channel: { not: 'IN_APP' } }, data: { status: 'QUEUED', attempts: 0, lastError: null, nextAttemptAt: new Date() } });
+    const r = await this.db.notificationDelivery.updateMany({ where: { ...deliveryScope(a), id, status: { in: ['FAILED', 'DEV_LOGGED'] }, channel: { not: 'IN_APP' } }, data: { status: 'QUEUED', attempts: 0, lastError: null, nextAttemptAt: new Date() } });
     if (!r.count) throw Errors.conflict('NOT_RETRYABLE');
     await audit(this.db, a, 'notification.delivery_retried', 'NotificationDelivery', id);
     return { data: { queued: true } };

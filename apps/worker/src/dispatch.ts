@@ -7,7 +7,8 @@ import { Prisma, type PrismaClient } from '@skh/database';
 import { handlers, SECRET_FIELDS } from './handlers';
 import { loadAdapters, PermanentError, type Adapter } from './adapters';
 
-export const MAX_DELIVERY_ATTEMPTS = 5;
+/** With backoffMs this covers provider outages of about three hours; a bad recipient still fails at once (PermanentError). */
+export const MAX_DELIVERY_ATTEMPTS = 10;
 export const backoffMs = (attempt: number) => Math.min(30_000 * 2 ** (attempt - 1), 3600_000);
 type Adapters = Record<'EMAIL' | 'SMS' | 'PUSH', Adapter>;
 
@@ -25,9 +26,23 @@ export async function runEvent(db: PrismaClient, ev: { id: string; type: string;
   return !!handler;
 }
 
+/** A class reminder is worthless once its class has started or no longer takes place. Returns why, or null to send. */
+async function staleReminder(db: PrismaClient, n: { event: string; data: Prisma.JsonValue }): Promise<string | null> {
+  const sessionId = n.event === 'CLASS_REMINDER' ? (n.data as { sessionId?: unknown } | null)?.sessionId : null;
+  if (typeof sessionId !== 'string') return null;
+  const s = await db.classSession.findUnique({ where: { id: sessionId }, select: { status: true, startsAt: true } });
+  if (!s || ['CANCELLED', 'RESCHEDULED'].includes(s.status)) return 'CLASS_CANCELLED';
+  return s.startsAt <= new Date() ? 'CLASS_STARTED' : null;
+}
+
 /** Sends one already-claimed delivery and records the outcome (retry with backoff, or FAILED). */
-export async function deliverOne(db: PrismaClient, id: string, adapters: Adapters): Promise<'SENT' | 'RETRY' | 'FAILED'> {
-  const d = await db.notificationDelivery.findUniqueOrThrow({ where: { id }, include: { notification: { select: { category: true } } } });
+export async function deliverOne(db: PrismaClient, id: string, adapters: Adapters): Promise<'SENT' | 'RETRY' | 'FAILED' | 'SKIPPED'> {
+  const d = await db.notificationDelivery.findUniqueOrThrow({ where: { id }, include: { notification: { select: { category: true, event: true, data: true } } } });
+  const stale = await staleReminder(db, d.notification);
+  if (stale) {
+    await db.notificationDelivery.update({ where: { id }, data: { status: 'SKIPPED', lastError: stale } });
+    return 'SKIPPED';
+  }
   const adapter = adapters[d.channel as 'EMAIL' | 'SMS' | 'PUSH'];
   try {
     const r = await adapter.send(d.target, d.subject, d.body, `delivery:${d.id}`);

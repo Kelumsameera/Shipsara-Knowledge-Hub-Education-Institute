@@ -35,9 +35,31 @@ import {
   privateUpload,
   sendPrivateInlineBytes,
 } from "../../common/files";
-import { StudentsService } from "./students.service";
+import { StudentPatch, StudentsService } from "./students.service";
 
 const STUDENT_PHOTO_TYPES = ["image/png", "image/jpeg", "image/webp"];
+
+/** Staff may clear any optional detail with null; the name, date of birth and medium stay required. */
+const { shape: optional } = studentRegistrationSchema;
+const studentPatchSchema = patchOf(studentRegistrationSchema)
+  .omit({
+    consentDataProcessing: true,
+    consentRecording: true,
+    guardian: true,
+    classIds: true,
+    courseIds: true,
+  })
+  .extend({
+    fullNameSi: optional.fullNameSi.nullable(),
+    preferredName: optional.preferredName.nullable(),
+    school: optional.school.nullable(),
+    gradeId: optional.gradeId.nullable(),
+    address: optional.address.nullable(),
+    phone: optional.phone.nullable(),
+    email: optional.email.nullable(),
+    emergencyName: optional.emergencyName.nullable(),
+    emergencyPhone: optional.emergencyPhone.nullable(),
+  });
 
 const listQuery = paginationSchema.extend({
   status: z.string().optional(),
@@ -124,18 +146,7 @@ export class StudentsController {
   async update(
     @Auth() a: AuthContext,
     @Param("id", ParseUUIDPipe) id: string,
-    @Body(
-      new ZodPipe(
-        patchOf(studentRegistrationSchema).omit({
-          consentDataProcessing: true,
-          consentRecording: true,
-          guardian: true,
-          classIds: true,
-          courseIds: true,
-        }),
-      ),
-    )
-    b: Partial<StudentRegistrationInput>,
+    @Body(new ZodPipe(studentPatchSchema)) b: StudentPatch,
   ) {
     return { data: await this.svc.update(a, id, b) };
   }

@@ -21,18 +21,19 @@ function Reports() {
   const f = d.data?.finance;
   function exportCsv() {
     if (!s.data) return;
+    const lkr = (minor: unknown) => (Number(minor) / 100).toFixed(2);
     const lines = [
       ["Metric", "Value"],
-      ["Collected today", String(s.data.collectedToday)],
-      ["Outstanding", String(s.data.outstanding)],
+      ["Collected today (LKR)", lkr(s.data.collectedToday)],
+      ["Outstanding (LKR)", lkr(s.data.outstanding)],
       ["Open invoices", String(s.data.openInvoices)],
       ["Pending verification", String(s.data.pendingVerification)],
       ["Refund requests", String(s.data.refundRequests)],
     ];
     for (const [method, amount] of Object.entries(s.data.byMethod ?? {}))
-      lines.push([`Today · ${method}`, String(amount)]);
+      lines.push([`Today · ${method} (LKR)`, lkr(amount)]);
     for (const row of f?.incomeByMonth ?? [])
-      lines.push([`Income · ${row.month}`, String(row.amount)]);
+      lines.push([`Income · ${row.month} (LKR)`, lkr(row.amount)]);
     const esc = (v: string) =>
       /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
     const blob = new Blob(
@@ -90,6 +91,7 @@ function Reports() {
           <section className="card w8">
             <div className="card-h">
               <h2>{t("fin.incomeByMonth")}</h2>
+              <small className="muted">{t("fin.netRefunds")}</small>
             </div>
             {f.incomeByMonth?.length ? (
               <StackedBars

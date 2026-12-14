@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { MessageCircle, Send } from "lucide-react";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
 import { api, errorMessage } from "@/lib/api";
 import { PortalShell, useMe } from "@/components/Portal";
 import { WithChild } from "@/components/ChildPicker";
@@ -13,6 +13,7 @@ const CATEGORIES = ["ACADEMIC", "PAYMENT", "TECHNICAL", "GENERAL"];
 
 function Board({ studentId }: { studentId?: string }) {
   const t = useT();
+  const l = useLocale();
   const me = useMe();
   const toast = useToast();
   const staff = me.permissions.includes("support.handle");
@@ -21,12 +22,15 @@ function Board({ studentId }: { studentId?: string }) {
   const detail = useLoad<any>(open ? `/support/tickets/${open}` : null, [open]);
   const agents = useLoad<any[]>(staff ? "/support/agents" : null, [staff]);
   const [err, setErr] = useState("");
+  const [detailErr, setDetailErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [replyBusy, setReplyBusy] = useState(false);
   const [statusBusy, setStatusBusy] = useState(false);
   async function create(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const fd = new FormData(e.currentTarget);
+    // React clears currentTarget once the handler waits for the network.
+    const form = e.currentTarget;
+    const fd = new FormData(form);
     setBusy(true);
     setErr("");
     try {
@@ -39,7 +43,7 @@ function Board({ studentId }: { studentId?: string }) {
           ...(studentId ? { studentId } : {}),
         },
       });
-      (e.currentTarget as HTMLFormElement).reset();
+      form.reset();
       toast(true, t("sp.created"));
       list.reload();
     } catch (x) {
@@ -51,11 +55,12 @@ function Board({ studentId }: { studentId?: string }) {
   async function reply(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!open) return;
-    const fd = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const fd = new FormData(form);
     const file = fd.get("file");
     const body = String(fd.get("body") ?? "").trim();
     setReplyBusy(true);
-    setErr("");
+    setDetailErr("");
     try {
       if (file instanceof File && file.size > 0) {
         const data = new FormData();
@@ -70,11 +75,11 @@ function Board({ studentId }: { studentId?: string }) {
           method: "POST",
           body: { body },
         });
-      (e.currentTarget as HTMLFormElement).reset();
+      form.reset();
       detail.reload();
       list.reload();
     } catch (x) {
-      setErr(errorMessage(x, t));
+      setDetailErr(errorMessage(x, t));
     } finally {
       setReplyBusy(false);
     }
@@ -85,17 +90,25 @@ function Board({ studentId }: { studentId?: string }) {
   }) {
     if (!open) return;
     setStatusBusy(true);
-    setErr("");
+    setDetailErr("");
     try {
       await api(`/support/tickets/${open}`, { method: "PATCH", body: change });
       detail.reload();
       list.reload();
     } catch (x) {
-      setErr(errorMessage(x, t));
+      setDetailErr(errorMessage(x, t));
     } finally {
       setStatusBusy(false);
     }
   }
+  // The previous request stays in memory while the next one loads, so it must not be shown as the chosen one.
+  const ticket = detail.data?.id === open ? detail.data : null;
+  const authorName = (id: string) =>
+    id === me.id
+      ? t("adm.you")
+      : staff && id === ticket?.createdById
+        ? (list.data?.find((x) => x.id === open)?.createdBy ?? t("sp.title"))
+        : (agents.data?.find((x) => x.id === id)?.displayName ?? t("sp.title"));
   return (
     <div className="dash" style={{ alignItems: "start" }}>
       <section className="card w4">
@@ -140,7 +153,7 @@ function Board({ studentId }: { studentId?: string }) {
           <h2>{t("sp.title")}</h2>
         </div>
         <State
-          loading={list.loading}
+          loading={list.loading && !list.data}
           error={list.error}
           empty={!list.data?.length}
           emptyText={t("sp.empty")}
@@ -151,7 +164,11 @@ function Board({ studentId }: { studentId?: string }) {
                 type="button"
                 key={x.id}
                 className={`support-row ${open === x.id ? "selected" : ""}`}
-                onClick={() => setOpen(x.id)}
+                aria-pressed={open === x.id}
+                onClick={() => {
+                  setDetailErr("");
+                  setOpen(x.id);
+                }}
               >
                 <span>
                   <b>{x.subject}</b>
@@ -168,19 +185,29 @@ function Board({ studentId }: { studentId?: string }) {
             ))}
           </div>
         </State>
-        {open && detail.data && (
-          <div className="support-detail">
+        {open && !ticket && (
+          <State loading={detail.loading} error={detail.error}>
+            {null}
+          </State>
+        )}
+        {open && ticket && (
+          <div className="support-detail" key={open}>
+            {detailErr && (
+              <div className="alert alert-bad" role="alert">
+                {detailErr}
+              </div>
+            )}
             <div
               className="row"
               style={{ justifyContent: "space-between", alignItems: "center" }}
             >
-              <h3>{detail.data.subject}</h3>
+              <h3>{ticket.subject}</h3>
               {staff && (
                 <div className="row" style={{ gap: ".5rem" }}>
                   <label className="field" style={{ margin: 0, minWidth: 150 }}>
                     <span className="sr-only">{t("sp.status")}</span>
                     <select
-                      value={detail.data.status}
+                      value={ticket.status}
                       disabled={statusBusy}
                       onChange={(e) => updateTicket({ status: e.target.value })}
                     >
@@ -196,7 +223,7 @@ function Board({ studentId }: { studentId?: string }) {
                   <label className="field" style={{ margin: 0, minWidth: 170 }}>
                     <span className="sr-only">{t("sp.assignedTo")}</span>
                     <select
-                      value={detail.data.assignedToId ?? ""}
+                      value={ticket.assignedToId ?? ""}
                       disabled={statusBusy || !agents.data}
                       onChange={(e) =>
                         updateTicket({ assignedToId: e.target.value || null })
@@ -214,7 +241,7 @@ function Board({ studentId }: { studentId?: string }) {
               )}
             </div>
             <div className="stack">
-              {detail.data.messages.map((m: any) => (
+              {ticket.messages.map((m: any) => (
                 <article key={m.id} className="support-message">
                   <p>{m.body}</p>
                   {m.hasAttachment && (
@@ -223,17 +250,20 @@ function Board({ studentId }: { studentId?: string }) {
                     </a>
                   )}
                   <small className="muted">
-                    {new Date(m.createdAt).toLocaleString()} ·{" "}
-                    {m.authorId === me.id
-                      ? t("ui.p.name")
-                      : staff
-                        ? t("sp.assignedTo")
-                        : t("sp.title")}
+                    {new Date(m.createdAt).toLocaleString(
+                      l === "si" ? "si-LK" : "en-LK",
+                      {
+                        timeZone: "Asia/Colombo",
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      },
+                    )}{" "}
+                    · {authorName(m.authorId)}
                   </small>
                 </article>
               ))}
             </div>
-            {detail.data.status !== "CLOSED" && (
+            {ticket.status !== "CLOSED" && (
               <form onSubmit={reply} className="row support-reply">
                 <Textarea
                   name="body"
@@ -255,7 +285,7 @@ function Board({ studentId }: { studentId?: string }) {
                 </button>
               </form>
             )}
-            {detail.data.status === "CLOSED" && (
+            {ticket.status === "CLOSED" && (
               <p className="muted">{t("sp.closed")}</p>
             )}
           </div>

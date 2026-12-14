@@ -164,6 +164,18 @@ export class AccessAdminController {
     });
   }
 
+  /** For someone who lost their authenticator: turns two-step verification off and signs them out everywhere. */
+  @Post('users/:id/mfa/reset') @HttpCode(204) @RequirePermissions('users.manage')
+  async resetMfa(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
+    const u = await this.manageable(a, id);
+    if (!u.mfaEnabled) throw Errors.conflict('MFA_NOT_ON');
+    await this.db.$transaction(async (tx) => {
+      await tx.user.update({ where: { id }, data: { mfaEnabled: false, mfaSecret: null } });
+      await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+      await audit(tx, a, 'user.mfa.reset', 'User', id, {});
+    });
+  }
+
   /** Sends a fresh invitation; earlier links stop working. */
   @Post('users/:id/invite') @HttpCode(204) @RequirePermissions('users.manage')
   async resendInvite(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {

@@ -114,6 +114,8 @@ export function errorMessage(e: unknown, t: (k: string) => string) {
   if (c === 'STUDENT_NOT_ACTIVE') return t('errors.studentNotActive');
   if (c === 'ALREADY_ACTIVE') return t('errors.alreadyActive');
   if (c === 'CONTACT_REQUIRED') return t('errors.contactRequired');
+  if (c === 'FILE_CONTENT_MISMATCH' || c === 'IMAGE_REQUIRED') return t('errors.fileContent');
+  if (c === 'GALLERY_FULL' || c === 'EVENTS_FULL') return t('errors.siteListFull');
   if (c === 'VIDEO_STORAGE_NOT_CONFIGURED') return t('errors.videoStorage');
   return t('errors.generic');
 }

@@ -85,6 +85,8 @@ export interface NotifyInput {
   /** Set false to not add the account's own email automatically (default: add it when the user has one). */
   email?: boolean;
   data?: Record<string, unknown>;
+  /** The message is useless from this time on. If quiet hours would hold it that long, only the in-app entry is kept. */
+  notAfter?: Date;
 }
 
 const EMAIL_RE = /^[^\s@<>,;"']+@[^\s@<>,;"']+\.[A-Za-z]{2,}$/;
@@ -120,6 +122,7 @@ export async function notify(tx: Tx, n: NotifyInput) {
   const inApp = await render(tx, n.event, 'IN_APP', locale, n.vars);
   const qh = await quietHours(tx);
   const when = meta.urgent ? new Date() : afterQuietHours(new Date(), qh.start, qh.end);
+  const tooLate = !!n.notAfter && when >= n.notAfter;
 
   const notification = await tx.notification.create({
     data: {
@@ -137,7 +140,7 @@ export async function notify(tx: Tx, n: NotifyInput) {
   if (n.email !== false && user.email && !channels.some((c) => c.channel === 'EMAIL')) channels.push({ channel: 'EMAIL', target: user.email });
   for (const c of channels) {
     const r = await render(tx, n.event, c.channel, locale, n.vars);
-    const skip = !c.target ? 'NO_TARGET' : !allowed(c.channel) ? 'PREFERENCE_OFF' : null;
+    const skip = !c.target ? 'NO_TARGET' : !allowed(c.channel) ? 'PREFERENCE_OFF' : tooLate ? 'QUIET_HOURS' : null;
     await tx.notificationDelivery.create({
       data: {
         notificationId: notification.id, channel: c.channel, target: c.target ?? '-', subject: r.subject, body: r.body,

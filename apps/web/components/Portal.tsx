@@ -85,7 +85,8 @@ import {
 import { useLocale, useT, setLocale } from "@/lib/i18n";
 import { usePrefs } from "@/lib/theme";
 import { HelpButton, OnboardingCard } from "@/components/Help";
-import { api, BRANCH_KEY } from "@/lib/api";
+import { api, ApiError, BRANCH_KEY, errorMessage } from "@/lib/api";
+import { useToast } from "@/components/Ui";
 
 export interface Me {
   id: string;
@@ -128,7 +129,14 @@ const GROUP_ICON: Record<string, LucideIcon> = {
 const STAFF: NavGroup[] = [
   {
     key: "ui.g.overview",
-    items: [{ href: "/admin", key: "nav.dashboard", icon: LayoutDashboard }],
+    items: [
+      {
+        href: "/admin",
+        key: "nav.dashboard",
+        icon: LayoutDashboard,
+        perm: "students.read",
+      },
+    ],
   },
   {
     key: "ui.g.students",
@@ -155,7 +163,7 @@ const STAFF: NavGroup[] = [
         href: "/admin/id-cards",
         key: "ui.n.idCards",
         icon: IdCard,
-        perm: "students.read",
+        perm: "students.manage",
       },
     ],
   },
@@ -347,13 +355,13 @@ const STAFF: NavGroup[] = [
         href: "/admin/discounts",
         key: "ui.n.discounts",
         icon: Percent,
-        perm: "finance.read",
+        perm: "packages.manage",
       },
       {
         href: "/admin/finance-reports",
         key: "ui.n.finReports",
         icon: LineChart,
-        perm: "reports.read",
+        perm: "finance.read",
       },
     ],
   },
@@ -559,11 +567,17 @@ const SIMPLE: Record<string, NavGroup[]> = {
       key: "",
       items: [
         { href: "/teacher", key: "web.myTeaching", icon: CalendarDays },
-        { href: "/teacher/courses", key: "lms.authoring", icon: PlaySquare },
+        {
+          href: "/teacher/courses",
+          key: "lms.authoring",
+          icon: PlaySquare,
+          perm: "courses.manage",
+        },
         {
           href: "/teacher/online",
           key: "nav.onlineClasses",
           icon: MonitorPlay,
+          perm: "zoom.manage",
         },
         { href: "/scan", key: "nav.scan", icon: ScanLine },
         {
@@ -625,6 +639,8 @@ export function homeFor(role: string) {
   if (role === "PARENT") return "/parent";
   if (role === "TEACHER" || role === "ASSISTANT_TEACHER") return "/teacher";
   if (role === "ATTENDANCE_OFFICER") return "/scan";
+  // The dashboard needs students.read, which this role does not have.
+  if (role === "CONTENT_MANAGER") return "/admin/pages";
   return "/admin";
 }
 function activeItem(groups: NavGroup[], path: string) {
@@ -675,6 +691,31 @@ const roleLabel = (k: string) =>
     .toLowerCase()
     .replace(/^\w/, (c) => c.toUpperCase());
 
+/**
+ * Ends the session and only then leaves the page. The session cookies can be cleared by the API alone, so after a
+ * failed request the user is still signed in: they stay here, see why, and can try again.
+ */
+export function useSignOut() {
+  const t = useT();
+  const toast = useToast();
+  const router = useRouter();
+  return async (path: "/auth/logout" | "/auth/logout-all" = "/auth/logout") => {
+    try {
+      await api(path, { method: "POST" });
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 401)) {
+        toast(
+          false,
+          t(path === "/auth/logout" ? "ui.signOutFailed" : "ui.p.revokeAllFailed"),
+        );
+        return;
+      }
+    }
+    try { localStorage.removeItem("skh_signed_in"); } catch {}
+    router.replace("/login");
+  };
+}
+
 // ── Sidebar ────────────────────────────────────────────────────────────────
 function AdminSidebar({
   me,
@@ -689,12 +730,7 @@ function AdminSidebar({
 }) {
   const t = useT();
   const { prefs, update } = usePrefs();
-  const router = useRouter();
-  async function logout() {
-    await api("/auth/logout", { method: "POST" }).catch(() => {});
-    try { localStorage.removeItem("skh_signed_in"); } catch {}
-    router.replace("/login");
-  }
+  const signOut = useSignOut();
   const [filter, setFilter] = useState("");
   // One section is open at a time: the current page's, until another is picked ("" = all shut).
   const [picked, setPicked] = useState<string | null>(null);
@@ -815,7 +851,7 @@ function AdminSidebar({
         })}
       </nav>
       <div className="sb-logout">
-        <button type="button" onClick={logout} aria-label={t("ui.signOut")}>
+        <button type="button" onClick={() => void signOut()} aria-label={t("ui.signOut")}>
           <LogOut size={18} aria-hidden />
           <span className="lbl">{t("ui.signOut")}</span>
         </button>
@@ -1071,6 +1107,7 @@ function NotificationPopover() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<any[]>([]);
   const [unread, setUnread] = useState(0);
+  const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const load = useCallback(
     () =>
@@ -1078,8 +1115,9 @@ function NotificationPopover() {
         .then((r) => {
           setItems(r.data);
           setUnread(r.meta?.unread ?? 0);
+          setFailed(false);
         })
-        .catch(() => {}),
+        .catch(() => setFailed(true)),
     [],
   );
   // Live updates over Server-Sent Events; if the stream cannot be used, poll every 60 s instead.
@@ -1190,7 +1228,12 @@ function NotificationPopover() {
             )}
           </div>
           <div className="pop-list">
-            {items.length === 0 && (
+            {items.length === 0 && failed && (
+              <div className="empty" role="alert">
+                {t("errors.generic")}
+              </div>
+            )}
+            {items.length === 0 && !failed && (
               <div className="empty">
                 <Bell size={22} aria-hidden />
                 {t("ui.noNotifications")}
@@ -1255,19 +1298,19 @@ function NotificationPopover() {
 // ── Profile menu ──────────────────────────────────────────────────────────
 function UserProfileMenu({ me }: { me: Me }) {
   const t = useT();
-  const router = useRouter();
+  const toast = useToast();
+  const signOut = useSignOut();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useOutside(ref, () => setOpen(false), open);
   const roleKeys = [...new Set(me.roles.map((r) => r.role.key))];
-  async function logout() {
-    await api("/auth/logout", { method: "POST" }).catch(() => {});
-    try { localStorage.removeItem("skh_signed_in"); } catch {}
-    router.replace("/login");
-  }
   async function switchRole(role: string) {
-    await api("/auth/switch-role", { method: "POST", body: { role } });
-    location.href = homeFor(role);
+    try {
+      await api("/auth/switch-role", { method: "POST", body: { role } });
+      location.href = homeFor(role);
+    } catch (e) {
+      toast(false, errorMessage(e, t));
+    }
   }
   const Item = ({
     href,
@@ -1378,7 +1421,7 @@ function UserProfileMenu({ me }: { me: Me }) {
               type="button"
               role="menuitem"
               className="pop-item"
-              onClick={logout}
+              onClick={() => void signOut()}
               style={{ color: "var(--danger)" }}
             >
               <LogOut size={16} aria-hidden />
@@ -1528,6 +1571,8 @@ export function PortalShell({
   const path = usePathname();
   const { prefs, syncFromAccount } = usePrefs();
   const [me, setMe] = useState<Me | null>(null);
+  const [failed, setFailed] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
   const [drawer, setDrawer] = useState(false);
   const [palette, setPalette] = useState(false);
   useEffect(() => {
@@ -1535,10 +1580,15 @@ export function PortalShell({
       .then((r) => {
         if (roles && !roles.includes(r.data.activeRole))
           router.replace(homeFor(r.data.activeRole));
-        else { setMe(r.data); try { localStorage.setItem("skh_signed_in", "1"); } catch {} }
+        else { setMe(r.data); setFailed(null); try { localStorage.setItem("skh_signed_in", "1"); } catch {} }
       })
-      .catch(() => router.replace(`/login?next=${encodeURIComponent(path)}`));
-  }, [path, roles, router]);
+      .catch((e) => {
+        // Only a refused session means "signed out". After a lost connection or a server error the user stays here.
+        if (e instanceof ApiError && (e.status === 401 || e.status === 403))
+          router.replace(`/login?next=${encodeURIComponent(path)}`);
+        else setFailed(e);
+      });
+  }, [path, roles, router, attempt]);
   // Pull account preferences once per session so other devices' changes apply here.
   useEffect(() => {
     if (me && !sessionStorage.getItem("skh_prefs_synced")) {
@@ -1564,7 +1614,19 @@ export function PortalShell({
     return (
       <div className="app" data-collapsed={prefs.sidebarCollapsed}>
         <aside className="sb" aria-hidden />
-        <main id="main" className="content" aria-busy="true">
+        <main id="main" className="content" aria-busy={!failed}>
+          {failed ? (
+            <div className="alert alert-bad" role="alert">
+              {failed instanceof ApiError ? errorMessage(failed, t) : t("ui.loadFailed")}{" "}
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => { setFailed(null); setAttempt((n) => n + 1); }}
+              >
+                {t("actions.retry")}
+              </button>
+            </div>
+          ) : (<>
           <div
             className="skel"
             style={{ height: 28, width: 220, marginBottom: 16 }}
@@ -1574,6 +1636,7 @@ export function PortalShell({
               <div key={i} className="skel" style={{ height: 96 }} />
             ))}
           </div>
+          </>)}
         </main>
       </div>
     );

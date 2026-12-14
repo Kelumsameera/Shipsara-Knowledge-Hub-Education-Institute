@@ -5,7 +5,8 @@ import type { Request } from 'express';
 import { z } from 'zod';
 import { Auth, AuthContext, Errors, PrismaService, Public, RequirePermissions, ZodPipe, audit, branchFilter } from '../../common/core';
 import { AccessService } from '../../common/access.service';
-import { ZoomService } from './zoom.service';
+import { INACTIVE, ZoomService } from './zoom.service';
+import { recordingRefused } from './recording-access';
 import { colomboDay } from '../attendance/attendance.service';
 import { feeCutoff } from '../academics/timetable.logic';
 
@@ -59,17 +60,25 @@ export class ZoomController {
     if (!s?.zoomMeeting) throw Errors.notFound();
     await this.access.assertClass(a, s.classId, 'zoom.manage');
     if (!s.zoomMeeting.isManualLink) throw Errors.conflict('NOT_MANUAL');
-    await this.db.zoomMeeting.delete({ where: { id: s.zoomMeeting.id } }); // next reconcile recreates an automatic meeting
-    await audit(this.db, a, 'meeting.manual_link_removed', 'ClassSession', id);
+    const meetingId = s.zoomMeeting.id;
+    await this.db.$transaction(async (tx) => {
+      // Deleting the meeting also deletes who joined and the recording link, so a used meeting stays (PUT can still replace its link).
+      // The row lock makes a student who is joining right now wait, so their record is never lost.
+      await tx.$queryRaw`SELECT id FROM "ZoomMeeting" WHERE id = ${meetingId} FOR UPDATE`;
+      const gone = await tx.zoomMeeting.deleteMany({ where: { id: meetingId, recordingUrl: null, attendance: { none: {} } } });
+      if (!gone.count) throw Errors.conflict('MEETING_HAS_ATTENDANCE');
+      await audit(tx, a, 'meeting.manual_link_removed', 'ClassSession', id);
+    }); // next reconcile recreates an automatic meeting
   }
 
   /** Host link: only the assigned teacher (or Zoom managers in scope). Never returned to students. */
   @Get('sessions/:id/host')
   async host(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
-    const s = await this.db.classSession.findUnique({ where: { id }, select: { classId: true, substituteTeacherId: true, zoomMeeting: { select: { id: true, isDev: true } } } });
+    const s = await this.db.classSession.findUnique({ where: { id }, select: { classId: true, status: true, substituteTeacherId: true, zoomMeeting: { select: { id: true, isDev: true } } } });
     if (!s?.zoomMeeting) throw Errors.notFound();
     const isSub = !!a.teacherId && s.substituteTeacherId === a.teacherId;
     if (!isSub) await this.access.assertClass(a, s.classId, 'zoom.manage');
+    if ((INACTIVE as readonly string[]).includes(s.status)) throw Errors.conflict('SESSION_NOT_ACTIVE');
     const url = await this.zoom.hostUrl(s.zoomMeeting.id);
     await audit(this.db, a, 'meeting.host_link_issued', 'ClassSession', id);
     return { data: { startUrl: url, isDev: s.zoomMeeting.isDev } };
@@ -78,7 +87,7 @@ export class ZoomController {
   /** Why a student may or may not join; shared by the dashboard list and the join endpoint. */
   private async joinCheck(studentId: string, session: { id: string; classId: string; startsAt: Date; endsAt: Date; status: string }) {
     const now = Date.now();
-    if (['CANCELLED', 'RESCHEDULED'].includes(session.status)) return 'CANCELLED';
+    if ((INACTIVE as readonly string[]).includes(session.status)) return 'CANCELLED';
     const en = await this.db.enrollment.findFirst({ where: { studentId, classId: session.classId, status: 'ACTIVE' }, select: { id: true } });
     if (!en) return 'NOT_ENROLLED';
     // Fees more than 30 days overdue for this class block private links, as the published terms say (front office can resolve and the link appears).
@@ -130,12 +139,13 @@ export class ZoomController {
   /** Recording links for enrolled students only (when the institute enabled recording with consent). */
   @Get('sessions/:id/recording')
   async recording(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
-    const s = await this.db.classSession.findUnique({ where: { id }, select: { classId: true, zoomMeeting: { select: { recordingUrl: true, recordingPasscode: true } } } });
+    const s = await this.db.classSession.findUnique({ where: { id }, select: { classId: true, endsAt: true, zoomMeeting: { select: { recordingUrl: true, recordingPasscode: true } } } });
     if (!s?.zoomMeeting?.recordingUrl) throw Errors.notFound();
     if (a.role === 'STUDENT') {
       const en = await this.db.enrollment.count({ where: { studentId: a.studentId ?? '-', classId: s.classId, status: 'ACTIVE' } });
       if (!en) throw Errors.forbidden();
     } else await this.access.assertClass(a, s.classId, 'classes.read');
+    if (await recordingRefused(this.db, s.classId, s.endsAt)) throw Errors.conflict('RECORDING_CONSENT_REFUSED');
     return { data: { url: s.zoomMeeting.recordingUrl, passcode: s.zoomMeeting.recordingPasscode } };
   }
 

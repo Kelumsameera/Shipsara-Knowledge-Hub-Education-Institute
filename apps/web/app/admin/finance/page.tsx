@@ -7,6 +7,7 @@ import { money, fmtDate } from '@/lib/format';
 import { PortalShell, useMe, can } from '@/components/Portal';
 import { useLoad, State } from '@/components/Views';
 import { FinChip } from '@/components/Fees';
+import { useConfirm } from '@/components/Ui';
 
 /** Rupees typed by staff → integer cents, rejecting anything that is not a plain amount. */
 const toMinor = (s: string) => (/^\d{1,7}(\.\d{1,2})?$/.test(s.trim()) ? Math.round(Number(s.trim()) * 100) : null);
@@ -73,9 +74,13 @@ function RecordPayment({ onSaved }: { onSaved: () => void }) {
 }
 
 function Payments({ status, title, verify, refund, version }: { status?: string; title: string; verify?: boolean; refund?: boolean; version: number }) {
-  const t = useT(); const l = useLocale(); const [err, setErr] = useState<string | null>(null);
+  const t = useT(); const l = useLocale(); const { ask, node } = useConfirm(); const [err, setErr] = useState<string | null>(null);
   const { data, loading, error, reload } = useLoad<any[]>(`/finance/payments?pageSize=30${status ? `&status=${status}` : ''}`, [version]);
   const act = async (fn: () => Promise<unknown>) => { setErr(null); try { await fn(); reload(); } catch (e) { setErr(errorMessage(e, t)); } };
+  const decide = async (p: any, approve: boolean) => {
+    if (!(await ask(`${approve ? t('fin.approve') : t('fin.reject')} — ${money(p.amount, l)}?`, !approve))) return;
+    await act(() => api(`/finance/payments/${p.id}/verify`, { method: 'POST', body: { approve } }));
+  };
   const askRefund = (p: any) => {
     const amt = prompt(`${t('fin.amount')} (Rs.)`, (p.amount / 100).toFixed(2)); if (!amt) return; const minor = toMinor(amt);
     const reason = prompt(t('fin.reason')); if (!minor || !reason) return;
@@ -94,20 +99,24 @@ function Payments({ status, title, verify, refund, version }: { status?: string;
               <td data-label={t('fin.amount')}>{money(p.amount, l)}</td><td data-label={t('fin.status')}><FinChip status={p.status} /></td>
               <td data-label={t('fin.receiptNo')}>{p.receiptNo ? <Link href={`/receipt/${p.id}`}>{p.receiptNo}</Link> : '—'}</td>
               <td className="row">
-                {verify && <><button className="btn btn-primary btn-sm" onClick={() => act(() => api(`/finance/payments/${p.id}/verify`, { method: 'POST', body: { approve: true } }))}>{t('fin.approve')}</button>
-                  <button className="btn btn-ghost btn-sm" onClick={() => act(() => api(`/finance/payments/${p.id}/verify`, { method: 'POST', body: { approve: false } }))}>{t('fin.reject')}</button></>}
+                {verify && <><button className="btn btn-primary btn-sm" onClick={() => decide(p, true)}>{t('fin.approve')}</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => decide(p, false)}>{t('fin.reject')}</button></>}
                 {refund && p.status === 'COMPLETED' && <button className="btn btn-ghost btn-sm" onClick={() => askRefund(p)}>{t('fin.requestRefund')}</button>}
               </td>
             </tr>))}</tbody></table>
       </State>
+      {node}
     </section>
   );
 }
 
 function Refunds() {
-  const t = useT(); const l = useLocale(); const [err, setErr] = useState<string | null>(null);
+  const t = useT(); const l = useLocale(); const { ask, node } = useConfirm(); const [err, setErr] = useState<string | null>(null);
   const { data, loading, error, reload } = useLoad<any[]>('/finance/refunds?status=REQUESTED');
-  const decide = async (id: string, d: 'approve' | 'reject') => { setErr(null); try { await api(`/finance/refunds/${id}/${d}`, { method: 'POST' }); reload(); } catch (e) { setErr(errorMessage(e, t)); } };
+  const decide = async (r: any, d: 'approve' | 'reject') => {
+    if (!(await ask(`${d === 'approve' ? t('fin.approve') : t('fin.reject')} — ${money(r.amount, l)}?`, d === 'reject'))) return;
+    setErr(null); try { await api(`/finance/refunds/${r.id}/${d}`, { method: 'POST' }); reload(); } catch (e) { setErr(errorMessage(e, t)); }
+  };
   return (
     <section className="panel stack" aria-labelledby="rf-h">
       <h2 id="rf-h">{t('fin.refundRequests')}</h2>
@@ -116,9 +125,10 @@ function Refunds() {
         <ul className="stack" style={{ listStyle: 'none', padding: 0 }}>{data?.map((r) => (
           <li key={r.id} className="row" style={{ justifyContent: 'space-between' }}>
             <span><strong>{money(r.amount, l)}</strong> · {r.payment.receiptNo} · {r.reason}</span>
-            <span className="row"><button className="btn btn-primary btn-sm" onClick={() => decide(r.id, 'approve')}>{t('fin.approve')}</button><button className="btn btn-ghost btn-sm" onClick={() => decide(r.id, 'reject')}>{t('fin.reject')}</button></span>
+            <span className="row"><button className="btn btn-primary btn-sm" onClick={() => decide(r, 'approve')}>{t('fin.approve')}</button><button className="btn btn-ghost btn-sm" onClick={() => decide(r, 'reject')}>{t('fin.reject')}</button></span>
           </li>))}</ul>
       </State>
+      {node}
     </section>
   );
 }

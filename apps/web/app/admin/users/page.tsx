@@ -69,6 +69,12 @@ function Users() {
   async function unlock(u: any) {
     try { await api(`/admin/users/${u.id}/unlock`, { method: 'POST' }); toast(true, t('adm.um.unlocked')); setEdit({ ...u, lockedUntil: null }); setK(k + 1); } catch (ex) { toast(false, errorMessage(ex, t)); }
   }
+  async function resetMfa(u: any) {
+    if (!(await ask(t('adm.um.confirmMfaReset', { name: u.displayName })))) return;
+    setBusy(true);
+    try { await api(`/admin/users/${u.id}/mfa/reset`, { method: 'POST' }); toast(true, t('adm.um.mfaResetDone')); setEdit({ ...u, mfaEnabled: false }); setK(k + 1); } catch (ex) { toast(false, errorMessage(ex, t)); }
+    setBusy(false);
+  }
   const locked = (u: any) => u.lockedUntil && new Date(u.lockedUntil) > new Date();
   return (<>
     <DataTable id="users" title={t('ui.n.users')} path="/admin/users" reloadKey={k}
@@ -140,6 +146,7 @@ function Users() {
             <button className="btn btn-primary btn-sm" disabled={busy}>{t('adm.um.setPassword')}</button>
         </form>
         {locked(edit) && <><hr /><p>{t('adm.um.lockedNote')}</p><button type="button" className="btn btn-ghost btn-sm" onClick={() => unlock(edit)}>{t('adm.um.unlock')}</button></>}
+        {edit.mfaEnabled && <><hr /><h3>{t('adm.um.mfa')}</h3><p className="muted" style={{ marginTop: 0 }}>{t('adm.um.mfaNote')}</p><button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => resetMfa(edit)}>{t('adm.um.mfaReset')}</button></>}
       </>}
     </Dialog>
     {node}

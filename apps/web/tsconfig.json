@@ -33,7 +33,8 @@
     "**/*.tsx",
     ".next-local-check/types/**/*.ts",
     ".next/types/**/*.ts",
-    "next-env.d.ts"
+    "next-env.d.ts",
+    ".next-check/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

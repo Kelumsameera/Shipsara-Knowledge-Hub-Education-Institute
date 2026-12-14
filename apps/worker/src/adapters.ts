@@ -48,7 +48,8 @@ class NotifyLkAdapter implements Adapter {
     if (/[\u0080-￿]/.test(body)) qs.set('type', 'unicode');
     const r = await fetch(`https://app.notify.lk/api/v1/send?${qs}`, { method: 'GET', signal: AbortSignal.timeout(15_000) });
     const json = (await r.json().catch(() => ({}))) as { status?: string; data?: unknown; message?: string };
-    if (r.status >= 400 && r.status < 500) throw new PermanentError(`notify.lk ${r.status}: ${json.message ?? ''}`);
+    // A wrong key, a timeout or rate limiting says nothing about this message, so those are retried.
+    if (r.status >= 400 && r.status < 500 && ![401, 403, 408, 429].includes(r.status)) throw new PermanentError(`notify.lk ${r.status}: ${json.message ?? ''}`);
     if (!r.ok || json.status !== 'success') throw new Error(`notify.lk error: ${r.status} ${json.message ?? json.status ?? ''}`);
     return { status: 'SENT', provider: 'notify.lk', segments: smsSegments(body) };
   }
@@ -71,6 +72,12 @@ class SmtpAdapter implements Adapter {
 /** Saved SMTP settings but no Vercel email service configured: keep messages queued (retryable) instead of connecting from Render. */
 export class RelayMissingAdapter implements Adapter {
   async send(): Promise<never> { throw new Error('EMAIL_RELAY_NOT_CONFIGURED'); }
+}
+
+/** Saved settings exist but cannot be read (e.g. a wrong encryption key): keep messages queued instead of logging them as done. */
+class UnreadableSettingsAdapter implements Adapter {
+  constructor(private kind: string) {}
+  async send(): Promise<never> { throw new Error(`${this.kind}_SETTINGS_UNREADABLE`); }
 }
 
 /** Email through the Vercel email service (signed HTTPS). Render never opens SMTP connections itself. */
@@ -144,6 +151,8 @@ function decrypt(blob: string): string {
 /**
  * Adapters from enabled integration settings saved by an administrator (encrypted), falling back to environment
  * variables, then to clearly labelled development adapters. Re-read periodically so changes apply without a restart.
+ * Throws when the settings cannot be read from the database: falling back to a development adapter there would
+ * record real messages as finished without sending them.
  */
 /** Institute contact for the email footer, from Settings → General (institute.contact). */
 let footer: { address?: string; phone?: string; email?: string } = {};
@@ -162,24 +171,30 @@ export async function loadAdapters(db: PrismaClient): Promise<Record<'EMAIL' | '
     const c = resolveContact(row?.value);
     footer = { address: c.address, phone: c.phone, email: c.email };
   } catch { /* keep previous footer */ }
-  try {
-    const rows = await db.integrationConfig.findMany({ where: { kind: { in: ['SMS', 'SMTP', 'EMAIL_RELAY'] }, isEnabled: true, secretsEnc: { not: null } } });
-    const relay = rows.find((r) => r.kind === 'EMAIL_RELAY');
-    const relayCfg = relay ? { url: String((relay.publicConfig as Record<string, string> | null)?.url ?? ''), secret: (JSON.parse(decrypt(relay.secretsEnc!)) as Record<string, string>).secret } : null;
-    for (const r of rows) {
-      const sec = JSON.parse(decrypt(r.secretsEnc!)) as Record<string, string>; const pub = (r.publicConfig ?? {}) as Record<string, string>;
-      // Test (sandbox) mode means nothing is sent to real phones: messages are only logged.
-      if (r.kind === 'SMS' && r.isSandbox) { base.SMS = new DevAdapter('SMS'); continue; }
-      if (r.kind === 'SMS' && r.provider === 'notifylk' && pub.userId && sec.apiKey && pub.senderId) base.SMS = new NotifyLkAdapter(pub.userId, sec.apiKey, pub.senderId);
-      // Test (sandbox) mode for email: messages are logged, not sent.
-      if (r.kind === 'SMTP' && r.isSandbox) { base.EMAIL = new DevAdapter('EMAIL'); continue; }
-      if (r.kind === 'SMTP' && pub.host && pub.from) {
-        const cfg = { host: pub.host, port: Number(pub.port ?? 587), secure: smtpSecure(pub.secure, Number(pub.port ?? 587)), user: pub.user, pass: sec.pass, from: pub.from, fromName: pub.fromName, replyTo: pub.replyTo };
-        // Saved settings are only ever sent through the Vercel email service; the API host never opens SMTP itself.
-        base.EMAIL = relayCfg?.url && relayCfg.secret ? new RelayEmailAdapter(relayCfg.url, relayCfg.secret, cfg) : new RelayMissingAdapter();
-      }
+  const unreadable = new Set<string>();
+  const secretsOf = (r: { kind: string; secretsEnc: string | null }) => {
+    try { return JSON.parse(decrypt(r.secretsEnc!)) as Record<string, string>; }
+    catch (e) { unreadable.add(r.kind); console.error(`integration ${r.kind}: saved settings cannot be read: ${(e as Error).message}`); return null; }
+  };
+  const rows = await db.integrationConfig.findMany({ where: { kind: { in: ['SMS', 'SMTP', 'EMAIL_RELAY'] }, isEnabled: true, secretsEnc: { not: null } } });
+  const relay = rows.find((r) => r.kind === 'EMAIL_RELAY');
+  const relayCfg = relay ? { url: String((relay.publicConfig as Record<string, string> | null)?.url ?? ''), secret: secretsOf(relay)?.secret } : null;
+  for (const r of rows) {
+    const pub = (r.publicConfig ?? {}) as Record<string, string>;
+    // Test (sandbox) mode means nothing is sent to real phones: messages are only logged.
+    if (r.kind === 'SMS' && r.isSandbox) { base.SMS = new DevAdapter('SMS'); continue; }
+    // Test (sandbox) mode for email: messages are logged, not sent.
+    if (r.kind === 'SMTP' && r.isSandbox) { base.EMAIL = new DevAdapter('EMAIL'); continue; }
+    if (r.kind === 'EMAIL_RELAY') continue;
+    const sec = secretsOf(r);
+    if (!sec) { base[r.kind === 'SMS' ? 'SMS' : 'EMAIL'] = new UnreadableSettingsAdapter(r.kind); continue; }
+    if (r.kind === 'SMS' && r.provider === 'notifylk' && pub.userId && sec.apiKey && pub.senderId) base.SMS = new NotifyLkAdapter(pub.userId, sec.apiKey, pub.senderId);
+    if (r.kind === 'SMTP' && pub.host && pub.from) {
+      const cfg = { host: pub.host, port: Number(pub.port ?? 587), secure: smtpSecure(pub.secure, Number(pub.port ?? 587)), user: pub.user, pass: sec.pass, from: pub.from, fromName: pub.fromName, replyTo: pub.replyTo };
+      // Saved settings are only ever sent through the Vercel email service; the API host never opens SMTP itself.
+      base.EMAIL = relayCfg?.url && relayCfg.secret ? new RelayEmailAdapter(relayCfg.url, relayCfg.secret, cfg) : unreadable.has('EMAIL_RELAY') ? new UnreadableSettingsAdapter('EMAIL_RELAY') : new RelayMissingAdapter();
     }
-  } catch (e) { console.error('integration settings could not be loaded; using environment adapters:', (e as Error).message); }
+  }
   return base;
 }
 

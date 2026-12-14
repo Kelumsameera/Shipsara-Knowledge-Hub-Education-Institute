@@ -6,7 +6,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import nextPlugin from '@next/eslint-plugin-next';
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/dist/**', '**/.next/**', '**/.next-*/**', '**/.vercel/**', '**/.turbo/**', '**/android/**', '**/ios/**', '**/.expo/**', '**/coverage/**', '**/next-env.d.ts', 'storage/**', '**/*.config.js', 'packages/database/generated/**'] },
+  { ignores: ['.dev-logs/**', '**/node_modules/**', '**/dist/**', '**/.next/**', '**/.next-*/**', '**/.vercel/**', '**/.turbo/**', '**/android/**', '**/ios/**', '**/.expo/**', '**/coverage/**', '**/next-env.d.ts', 'storage/**', '**/*.config.js', 'packages/database/generated/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

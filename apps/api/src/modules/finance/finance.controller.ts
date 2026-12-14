@@ -534,6 +534,37 @@ export class FinanceController {
     };
   }
 
+  /** Every package for the management screen: switched-off ones too, so they can be switched on again. */
+  @Get("finance/packages")
+  @RequirePermissions("packages.manage")
+  async managePackages() {
+    return {
+      data: await this.db.coursePackage.findMany({
+        include: {
+          items: {
+            select: {
+              course: { select: { id: true, titleEn: true, titleSi: true } },
+            },
+          },
+        },
+        orderBy: [{ isActive: "desc" }, { price: "asc" }, { code: "asc" }],
+      }),
+    };
+  }
+
+  /** Courses a package can include. Finance staff choose them without needing the course editor permissions. */
+  @Get("finance/package-courses")
+  @RequirePermissions("packages.manage")
+  async packageCourses() {
+    return {
+      data: await this.db.course.findMany({
+        where: { status: { not: "ARCHIVED" } },
+        select: { id: true, titleEn: true, titleSi: true, status: true },
+        orderBy: { titleEn: "asc" },
+      }),
+    };
+  }
+
   private static pkg = z.object({
     code: z
       .string()
@@ -767,16 +798,22 @@ export class FinanceController {
       ? { student: { branchId: { in: a.branchIds } } }
       : {};
     const bf = branchFilter(a);
-    const [today, byMethod, open, pending, refunds] = await Promise.all([
-      this.db.payment.aggregate({
-        where: { ...sb, status: "COMPLETED", createdAt: { gte: from, lt: to } },
+    const collected = {
+      ...sb,
+      status: "COMPLETED" as const,
+      createdAt: { gte: from, lt: to },
+    };
+    const [byMethod, returned, open, pending, refunds] = await Promise.all([
+      this.db.payment.groupBy({
+        by: ["method"],
+        where: collected,
         _sum: { amount: true },
         _count: true,
       }),
-      this.db.payment.groupBy({
-        by: ["method"],
-        where: { ...sb, status: "COMPLETED", createdAt: { gte: from, lt: to } },
-        _sum: { amount: true },
+      // A partly refunded payment stays COMPLETED, so what was given back is taken off here.
+      this.db.refund.findMany({
+        where: { status: "PROCESSED", payment: collected },
+        select: { amount: true, payment: { select: { method: true } } },
       }),
       this.db.invoice.aggregate({
         where: { ...bf, status: { in: ["ISSUED", "PARTIALLY_PAID"] } },
@@ -786,15 +823,23 @@ export class FinanceController {
       this.db.payment.count({
         where: { ...sb, status: "PENDING_VERIFICATION" },
       }),
-      this.db.refund.count({ where: { status: "REQUESTED" } }),
+      this.db.refund.count({
+        where: {
+          status: "REQUESTED",
+          ...(a.branchIds ? { payment: sb } : {}),
+        },
+      }),
     ]);
+    const net: Record<string, number> = Object.fromEntries(
+      byMethod.map((m) => [m.method, m._sum.amount ?? 0]),
+    );
+    for (const r of returned)
+      net[r.payment.method] = (net[r.payment.method] ?? 0) - r.amount;
     return {
       data: {
-        collectedToday: today._sum.amount ?? 0,
-        paymentsToday: today._count,
-        byMethod: Object.fromEntries(
-          byMethod.map((m) => [m.method, m._sum.amount ?? 0]),
-        ),
+        collectedToday: Object.values(net).reduce((s, n) => s + n, 0),
+        paymentsToday: byMethod.reduce((s, m) => s + m._count, 0),
+        byMethod: net,
         outstanding: (open._sum.total ?? 0) - (open._sum.paidAmount ?? 0),
         openInvoices: open._count,
         pendingVerification: pending,

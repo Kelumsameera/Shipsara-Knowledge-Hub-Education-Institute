@@ -2,7 +2,9 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import { ApiTags } from '@nestjs/swagger';
 import { z, ZodTypeAny } from 'zod';
 import { paginationSchema } from '@skh/validation';
-import { Auth, AuthContext, PrismaService, ZodPipe, patchOf, Errors, audit, narrowBranch } from '../../common/core';
+import { Prisma } from '@skh/database';
+import { Auth, AuthContext, PrismaService, Tx, ZodPipe, patchOf, Errors, audit, emit, narrowBranch } from '../../common/core';
+import { localToUtc } from './timetable.logic';
 
 const date = z.coerce.date();
 const lkPhoneOpt = z.string().max(20).optional().nullable();
@@ -41,6 +43,17 @@ const ENTITIES: Record<string, Entity> = {
     model: 'holiday', read: 'academics.read', manage: 'schedules.manage', branchField: 'branchId', orderBy: { date: 'asc' },
     create: z.object({ date, name: z.string().trim().min(2).max(100), branchId: z.string().uuid().optional().nullable() }),
   },
+};
+
+/**
+ * Records that use a row through an optional link. The database would silently clear that link (or drop the row)
+ * on delete instead of refusing, so they are counted first. Required links are still refused by the foreign key.
+ */
+const USED_BY: Record<string, [model: string, field: string][]> = {
+  grades: [['student', 'gradeId'], ['class', 'gradeId'], ['course', 'gradeId'], ['courseGrade', 'gradeId'], ['questionBank', 'gradeId']],
+  classrooms: [['schedule', 'classroomId'], ['classSession', 'classroomId']],
+  'academic-years': [['class', 'academicYearId']],
+  subjects: [['course', 'subjectId']],
 };
 
 function entity(name: string) {
@@ -91,13 +104,35 @@ export class ReferenceController {
     const data = new ZodPipe(e.create as ZodTypeAny).transform(body) as Record<string, any>;
     this.scopeBranch(a, e, data[e.branchField ?? '']);
     if ('startDate' in data && data.endDate <= data.startDate) throw Errors.badRequest('END_BEFORE_START');
-    const row = await this.db.$transaction(async (tx) => {
+    const cancel = name === 'holidays' && (body as { cancelSessions?: unknown } | null)?.cancelSessions === true;
+    const { row, meta } = await this.db.$transaction(async (tx) => {
       if (name === 'academic-years' && data.isCurrent) await tx.academicYear.updateMany({ data: { isCurrent: false } });
       const r = await (tx as unknown as Record<string, any>)[e.model].create({ data });
       await audit(tx, a, `${e.model}.created`, e.model, r.id ?? undefined, data);
-      return r;
+      return { row: r, meta: name === 'holidays' ? await this.holidaySessions(tx, a, r, cancel) : undefined };
+    }, { timeout: 30_000 });
+    return { data: row, ...(meta ? { meta } : {}) };
+  }
+
+  /**
+   * Weekly sessions already on the timetable for a new holiday. They are only counted, so staff can decide, unless
+   * the request asks to cancel them (`cancelSessions: true`); families are then told, with the holiday as the reason.
+   */
+  private async holidaySessions(tx: Tx, a: AuthContext, h: { id: string; date: Date; name: string; branchId: string | null }, cancel: boolean) {
+    const dayStart = localToUtc(h.date.toISOString().slice(0, 10), '00:00');
+    const from = new Date(Math.max(dayStart.getTime(), Date.now()));
+    const rows = await tx.classSession.findMany({
+      where: { scheduleId: { not: null }, status: { in: ['SCHEDULED', 'READY'] }, startsAt: { gte: from, lt: new Date(dayStart.getTime() + 86_400_000) }, ...(h.branchId ? { class: { branchId: h.branchId } } : {}) },
+      select: { id: true },
     });
-    return { data: row };
+    if (cancel) {
+      for (const s of rows) {
+        await tx.classSession.update({ where: { id: s.id }, data: { status: 'CANCELLED', cancelReason: h.name, attendanceOpen: false } });
+        await emit(tx, 'class.cancelled', { sessionId: s.id }, `class.cancelled:${s.id}`);
+        await audit(tx, a, 'session.cancelled', 'ClassSession', s.id, { reason: h.name, holidayId: h.id });
+      }
+    }
+    return { sessions: rows.length, cancelled: cancel ? rows.length : 0 };
   }
 
   @Patch(':entity/:id')
@@ -124,13 +159,20 @@ export class ReferenceController {
     if (!before) throw Errors.notFound();
     this.scopeBranch(a, e, before[e.branchField ?? '']);
     try {
-      await this.delegate(e).delete({ where: { id } });
+      await this.db.$transaction(async (tx) => {
+        const t = tx as unknown as Record<string, any>;
+        const uses = USED_BY[name] ?? [];
+        // The lock keeps a new link from being added between the count and the delete.
+        if (uses.length) await tx.$queryRaw`SELECT id FROM ${Prisma.raw(`"${e.model[0].toUpperCase()}${e.model.slice(1)}"`)} WHERE id = ${id} FOR UPDATE`;
+        for (const [model, field] of uses) if (await t[model].count({ where: { [field]: id } })) throw Errors.conflict('IN_USE');
+        await t[e.model].delete({ where: { id } });
+        await audit(tx, a, `${e.model}.deleted`, e.model, id, before);
+      });
     } catch (err) {
       // Foreign-key violation: the row is in use. Deactivate instead of deleting history.
       if ((err as { code?: string }).code === 'P2003') throw Errors.conflict('IN_USE');
       throw err;
     }
-    await audit(this.db, a, `${e.model}.deleted`, e.model, id, before);
   }
 }
 

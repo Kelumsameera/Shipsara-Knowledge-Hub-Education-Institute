@@ -54,6 +54,23 @@ async function tellFamilies(tx: Tx, classId: string, event: string, key: string,
     });
   }
 }
+type Audience = { id: string; audience: string; classId: string | null; branchId: string | null };
+/** Active accounts an announcement is for, optionally only those among `userIds`. The phone falls back to the student/guardian record. */
+async function announcementRecipients(tx: Tx, ann: Audience, userIds?: string[]) {
+  const branch = ann.branchId ? { branchId: ann.branchId } : {};
+  const among = userIds ? { userId: { in: userIds } } : {};
+  const users = new Map<string, { id: string; locale: string; phone: string | null }>();
+  const add = (u: { id: string; locale: string; phone: string | null; status: string } | null | undefined, phone?: string | null) => { if (u && u.status === 'ACTIVE') users.set(u.id, { ...u, phone: u.phone ?? phone ?? null }); };
+  const sel = { id: true, locale: true, phone: true, status: true } as const;
+  const studentWhere = ann.audience === 'CLASS' ? { enrollments: { some: { classId: ann.classId!, status: 'ACTIVE' as const } } } : { status: 'ACTIVE' as const, ...branch };
+  if (['STUDENTS', 'CLASS'].includes(ann.audience)) for (const s of await tx.student.findMany({ where: { ...studentWhere, ...among }, select: { phone: true, user: { select: sel } } })) add(s.user, s.phone);
+  if (['PARENTS', 'CLASS'].includes(ann.audience)) for (const g of await tx.studentGuardian.findMany({ where: { verifiedAt: { not: null }, student: studentWhere, ...(userIds ? { guardian: among } : {}) }, select: { guardian: { select: { phone: true, user: { select: sel } } } } })) add(g.guardian.user, g.guardian.phone);
+  if (ann.audience === 'TEACHERS') for (const t of await tx.teacher.findMany({ where: among, select: { user: { select: sel } } })) add(t.user);
+  if (ann.audience === 'STAFF') for (const u of await tx.user.findMany({ where: { ...(userIds ? { id: { in: userIds } } : {}), status: 'ACTIVE', roles: { some: { role: { key: { notIn: ['STUDENT', 'PARENT', 'TEACHER'] } }, ...(ann.branchId ? { OR: [{ branchId: ann.branchId }, { branchId: null }] } : {}) } } }, select: sel })) add(u);
+  return [...users.values()];
+}
+const ANNOUNCEMENT_CHUNK = 50;
+
 const studentName = (s: { preferredName: string | null; fullNameEn: string; fullNameSi: string | null }, l: Locale) =>
   s.preferredName ?? (l === 'si' ? s.fullNameSi ?? s.fullNameEn : s.fullNameEn);
 
@@ -192,20 +209,24 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
     }
   },
 
-  /** Fan an announcement out to its audience: in-app + push, plus SMS when marked as an emergency. */
+  /**
+   * Splits an announcement's audience into small jobs. One job for everybody would exceed the transaction time
+   * limit for a large audience, roll back and start again from zero until it is given up.
+   */
   'announcement.published': async (tx, p) => {
     const ann = await tx.announcement.findUnique({ where: { id: String(p.announcementId) } });
     if (!ann) return;
-    const branch = ann.branchId ? { branchId: ann.branchId } : {};
-    const users = new Map<string, { id: string; locale: string; phone: string | null }>();
-    const add = (u: { id: string; locale: string; phone: string | null; status: string } | null | undefined, phone?: string | null) => { if (u && u.status === 'ACTIVE') users.set(u.id, { ...u, phone: u.phone ?? phone ?? null }); };
-    const sel = { id: true, locale: true, phone: true, status: true } as const;
-    const studentWhere = ann.audience === 'CLASS' ? { enrollments: { some: { classId: ann.classId!, status: 'ACTIVE' as const } } } : { status: 'ACTIVE' as const, ...branch };
-    if (['STUDENTS', 'CLASS'].includes(ann.audience)) for (const s of await tx.student.findMany({ where: studentWhere, select: { phone: true, user: { select: sel } } })) add(s.user, s.phone);
-    if (['PARENTS', 'CLASS'].includes(ann.audience)) for (const g of await tx.studentGuardian.findMany({ where: { verifiedAt: { not: null }, student: studentWhere }, select: { guardian: { select: { phone: true, user: { select: sel } } } } })) add(g.guardian.user, g.guardian.phone);
-    if (ann.audience === 'TEACHERS') for (const t of await tx.teacher.findMany({ select: { user: { select: sel } } })) add(t.user);
-    if (ann.audience === 'STAFF') for (const u of await tx.user.findMany({ where: { status: 'ACTIVE', roles: { some: { role: { key: { notIn: ['STUDENT', 'PARENT', 'TEACHER'] } }, ...(ann.branchId ? { OR: [{ branchId: ann.branchId }, { branchId: null }] } : {}) } } }, select: sel })) add(u);
-    for (const u of users.values()) {
+    const ids = (await announcementRecipients(tx, ann)).map((u) => u.id);
+    const jobs: Prisma.OutboxEventCreateManyInput[] = [];
+    for (let i = 0; i < ids.length; i += ANNOUNCEMENT_CHUNK) jobs.push({ type: 'announcement.deliver', payload: { announcementId: ann.id, userIds: ids.slice(i, i + ANNOUNCEMENT_CHUNK) }, dedupeKey: `announcement:${ann.id}:${i / ANNOUNCEMENT_CHUNK}` });
+    if (jobs.length) await tx.outboxEvent.createMany({ data: jobs, skipDuplicates: true });
+  },
+
+  /** One part of an announcement's audience: in-app + push, plus SMS when marked as an emergency. */
+  'announcement.deliver': async (tx, p) => {
+    const ann = await tx.announcement.findUnique({ where: { id: String(p.announcementId) } });
+    if (!ann) return; // deleted before this part was sent
+    for (const u of await announcementRecipients(tx, ann, p.userIds as string[])) {
       const si = u.locale === 'si';
       await notify(tx, {
         userId: u.id, event: ann.isEmergency ? 'ANNOUNCEMENT_URGENT' : 'ANNOUNCEMENT', dedupeKey: `announcement:${ann.id}:${u.id}`, data: { announcementId: ann.id },
@@ -220,7 +241,8 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
     const student = await tx.student.findUniqueOrThrow({ where: { id: String(p.studentId) } });
     const recipients = (await guardiansOf(tx, String(p.studentId))).filter((g) => g.canViewResults && !g.restricted).map((g) => ({ id: g.guardian.user!.id, locale: g.guardian.user!.locale as Locale }));
     if (student.userId) { const su = await tx.user.findUnique({ where: { id: student.userId } }); if (su) recipients.push({ id: su.id, locale: su.locale as Locale }); }
-    for (const r of recipients) await notify(tx, { userId: r.id, event: 'ASSIGNMENT_MARKED', dedupeKey: `assignment.marked:${p.assignmentId}:${p.studentId}:${r.id}`, vars: { title: r.locale === 'si' ? String(p.titleSi) : String(p.title) }, channels: await pushTargets(tx, r.id) });
+    const revised = Number(p.version) > 1 ? `:${Number(p.version)}` : '';
+    for (const r of recipients) await notify(tx, { userId: r.id, event: 'ASSIGNMENT_MARKED', dedupeKey: `assignment.marked:${p.assignmentId}:${p.studentId}:${r.id}${revised}`, vars: { title: r.locale === 'si' ? String(p.titleSi) : String(p.title) }, channels: await pushTargets(tx, r.id) });
   },
 
   /** Invitation delivery for newly approved students and their guardians. */
@@ -277,6 +299,9 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
 
   'class.reminder': async (tx, p) => {
     const cls = await className(tx, { sessionId: p.sessionId });
+    const startsAt = cls.session!.startsAt;
+    // Cancelled, moved or already begun while this event waited (e.g. the host was asleep): nothing to remind about.
+    if (!['SCHEDULED', 'READY'].includes(cls.session!.status) || startsAt <= new Date()) return;
     const enrolled = await tx.enrollment.findMany({ where: { classId: cls.session!.classId, status: 'ACTIVE' }, include: { student: true } });
     for (const e of enrolled) {
       const ids = [e.student.userId, ...(await guardiansOf(tx, e.studentId)).map((g) => g.guardian.userId)].filter(Boolean) as string[];
@@ -286,6 +311,7 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
           userId: id, event: 'CLASS_REMINDER', dedupeKey: `reminder:${p.sessionId}:${id}`,
           vars: { className: l === 'si' ? cls.si : cls.en, time: timeFor(cls.session!.startsAt.toISOString(), l) },
           channels: await pushTargets(tx, id), // reminders: in-app + push only (no SMS cost)
+          data: { sessionId: p.sessionId, startsAt: startsAt.toISOString() }, notAfter: startsAt,
         });
       }
     }

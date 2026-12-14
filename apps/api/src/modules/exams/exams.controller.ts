@@ -80,6 +80,7 @@ export class ExamsController {
   async create(@Auth() a: AuthContext, @Body(new ZodPipe(examBody)) b: z.infer<typeof examBody>) {
     if (b.classId) await this.access.assertClass(a, b.classId, 'exams.manage');
     if (!b.classId && !b.courseId) throw Errors.badRequest('CLASS_OR_COURSE_REQUIRED');
+    if (b.courseId) await this.svc.assertCourse(a, b.courseId);
     if (b.startsAt && b.endsAt && b.endsAt <= b.startsAt) throw Errors.badRequest('END_BEFORE_START');
     if (b.isOnline && (!b.startsAt || !b.endsAt || !b.durationMin)) throw Errors.badRequest('ONLINE_NEEDS_WINDOW_AND_DURATION');
     const e = await this.db.examination.create({ data: { ...b, createdById: a.userId } });
@@ -92,6 +93,10 @@ export class ExamsController {
     const e = await this.svc.assertExamStaff(a, id, 'exams.manage');
     if (!['DRAFT', 'SCHEDULED'].includes(e.status)) throw Errors.conflict('EXAM_LOCKED');
     if (b.classId && b.classId !== e.classId) await this.access.assertClass(a, b.classId, 'exams.manage');
+    const classId = b.classId === undefined ? e.classId : b.classId, courseId = b.courseId === undefined ? e.courseId : b.courseId;
+    if (!classId && !courseId) throw Errors.badRequest('CLASS_OR_COURSE_REQUIRED');
+    // Without a class the course alone decides who may sit, so it is checked again when the class is taken away.
+    if (courseId && (courseId !== e.courseId || (!classId && e.classId))) await this.svc.assertCourse(a, courseId);
     const r = await this.db.examination.update({ where: { id }, data: b });
     await audit(this.db, a, 'exam.updated', 'Examination', id, b);
     return { data: r };
@@ -159,6 +164,7 @@ export class ExamsController {
     const sid = a.role === 'STUDENT' ? a.studentId : studentId;
     if (!sid) throw Errors.badRequest('STUDENT_REQUIRED');
     await this.access.assertStudent(a, sid, 'view');
+    const showResults = await this.mayReadResults(a, sid);
     const now = new Date();
     const ents = await this.db.accessEntitlement.findMany({ where: { studentId: sid, revokedAt: null, OR: [{ validUntil: null }, { validUntil: { gt: now } }] }, select: { courseId: true } });
     const exams = await this.db.examination.findMany({
@@ -166,7 +172,13 @@ export class ExamsController {
       select: { id: true, titleEn: true, titleSi: true, type: true, isOnline: true, status: true, startsAt: true, endsAt: true, durationMin: true, maxAttempts: true, totalMarks: true, class: { select: { nameEn: true, nameSi: true } }, attempts: { where: { studentId: sid }, select: { id: true, attemptNo: true, submittedAt: true, deadlineAt: true } }, results: { where: { studentId: sid, isPublished: true }, select: { marks: true, totalMarks: true, grade: true, teacherComment: true } } },
       orderBy: { startsAt: 'desc' }, take: 100,
     });
-    return { data: exams.map(({ results, attempts, ...e }) => ({ ...e, state: this.examState(e), attemptsUsed: attempts.length, openAttemptId: attempts.find((t) => !t.submittedAt && t.deadlineAt.getTime() + SAVE_GRACE_MS > Date.now())?.id ?? null, result: results[0] ?? null })) };
+    return { data: exams.map(({ results, attempts, ...e }) => ({ ...e, state: this.examState(e), attemptsUsed: attempts.length, openAttemptId: attempts.find((t) => !t.submittedAt && t.deadlineAt.getTime() + SAVE_GRACE_MS > Date.now())?.id ?? null, result: showResults ? results[0] ?? null : null })) };
+  }
+
+  /** A parent link may allow the exam dates but not the marks. */
+  private async mayReadResults(a: AuthContext, studentId: string) {
+    if (a.role !== 'PARENT') return true;
+    return this.access.assertStudent(a, studentId, 'results').then(() => true, () => false);
   }
 
   /** Start (or resume) an attempt. The deadline is fixed on the server and never extended by the client. */
@@ -190,7 +202,7 @@ export class ExamsController {
     const order = (e.randomize ? shuffle(e.questions) : [...e.questions].sort((x, y) => x.sortOrder - y.sortOrder)).map((q) => q.id);
     try {
       const t = await this.db.examAttempt.create({ data: { examinationId: id, studentId: sid, attemptNo: prior.length + 1, deadlineAt: new Date(deadline), extraMinutes: extra, questionOrder: order } });
-      if (e.status === 'SCHEDULED') await this.db.examination.update({ where: { id }, data: { status: 'OPEN' } });
+      await this.db.examination.updateMany({ where: { id, status: 'SCHEDULED' }, data: { status: 'OPEN' } });
       return { data: { attemptId: t.id, resumed: false } };
     } catch (err) { if ((err as { code?: string }).code === 'P2002') { const t = await this.db.examAttempt.findFirstOrThrow({ where: { examinationId: id, studentId: sid, submittedAt: null } }); return { data: { attemptId: t.id, resumed: true } }; } throw err; }
   }
@@ -264,12 +276,14 @@ export class ExamsController {
     if (!ans) throw Errors.notFound();
     const e = await this.svc.assertExamStaff(a, ans.attempt.examinationId, 'exams.mark');
     if (!ans.attempt.submittedAt) throw Errors.conflict('NOT_SUBMITTED');
-    if (['PUBLISHED'].includes(e.status)) throw Errors.conflict('RESULTS_PUBLISHED');
     if (b.awardedMarks > ans.examQuestion.marks) throw Errors.badRequest('MARKS_EXCEED_MAX');
-    const r = await this.db.examAnswer.update({ where: { id }, data: { awardedMarks: b.awardedMarks, feedback: b.feedback ?? null, markedById: a.userId } });
-    await this.svc.withdrawApproval(e);
-    await audit(this.db, a, 'exam.answer_marked', 'ExamAnswer', id, { awardedMarks: b.awardedMarks });
-    return { data: r };
+    return { data: await this.db.$transaction(async (tx) => {
+      if ((await this.svc.lock(tx, e.id)).status === 'PUBLISHED') throw Errors.conflict('RESULTS_PUBLISHED');
+      const r = await tx.examAnswer.update({ where: { id }, data: { awardedMarks: b.awardedMarks, feedback: b.feedback ?? null, markedById: a.userId } });
+      await this.svc.reopenMarking(e.id, tx);
+      await audit(tx, a, 'exam.answer_marked', 'ExamAnswer', id, { awardedMarks: b.awardedMarks });
+      return r;
+    }) };
   }
 
   /** Physical / offline exams: teachers enter marks per student. */
@@ -283,14 +297,16 @@ export class ExamsController {
     for (const r of b.rows) if (!(await this.svc.isEligible(r.studentId, e))) throw Errors.badRequest('STUDENT_NOT_IN_CLASS', [{ studentId: r.studentId }]);
     const scheme = e.gradingSchemeId ? await this.db.gradingScheme.findUnique({ where: { id: e.gradingSchemeId } }) : null;
     await this.db.$transaction(async (tx) => {
+      // Someone may have approved or published while the rows above were checked.
+      if ((await this.svc.lock(tx, id)).status === 'PUBLISHED') throw Errors.conflict('RESULTS_PUBLISHED');
       if (total !== e.totalMarks) await tx.examination.update({ where: { id }, data: { totalMarks: total } });
       for (const r of b.rows) {
         const grade = gradeFor(scheme?.bands as Band[] | undefined, r.marks, total);
         await tx.examResult.upsert({ where: { examinationId_studentId: { examinationId: id, studentId: r.studentId } }, create: { examinationId: id, studentId: r.studentId, marks: r.marks, totalMarks: total, grade, teacherComment: r.teacherComment ?? null, enteredById: a.userId }, update: { marks: r.marks, totalMarks: total, grade, teacherComment: r.teacherComment ?? null, enteredById: a.userId } });
       }
-      await this.svc.withdrawApproval(e, tx);
+      await this.svc.withdrawApproval(id, tx);
       await audit(tx, a, 'exam.results_entered', 'Examination', id, { rows: b.rows.length });
-    });
+    }, { timeout: 30_000 });
     return { data: { saved: b.rows.length } };
   }
 
@@ -313,11 +329,8 @@ export class ExamsController {
   /** Approval by someone with results.publish who did not author the exam (when another approver exists). */
   @Post('exams/:id/approve') @HttpCode(200) @RequirePermissions('results.publish')
   async approve(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
-    const e = await this.svc.assertExamStaff(a, id, 'results.publish');
-    if (e.status !== 'REVIEW') throw Errors.conflict('NOT_IN_REVIEW');
-    const r = await this.db.examination.update({ where: { id }, data: { approvedById: a.userId, approvedAt: new Date() } });
-    await audit(this.db, a, 'exam.results_approved', 'Examination', id);
-    return { data: r };
+    await this.svc.assertExamStaff(a, id, 'results.publish');
+    return { data: await this.svc.approve(a, id) };
   }
 
   @Post('exams/:id/publish') @HttpCode(200) @RequirePermissions('results.publish')

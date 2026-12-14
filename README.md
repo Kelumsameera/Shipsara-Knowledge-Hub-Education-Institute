@@ -158,3 +158,9 @@ Docker, Docker Compose, Nginx, and CI configuration are included. Live PayHere, 
 ## Branding and licensing
 
 This repository contains Sipsara Knowledge Hub application code and official branding assets. Confirm the applicable project and asset licensing terms before redistribution or commercial deployment.
+
+## December 2026 verification
+
+[Audit](docs/AUDIT_REPORT.md) · [Tests](docs/TEST_REPORT.md) · [Architecture](docs/SYSTEM_ARCHITECTURE.md) · [Release gates](docs/DEPLOYMENT_GUIDE.md)
+
+[Admin](docs/ADMIN_GUIDE.md) · [Teacher](docs/TEACHER_GUIDE.md) · [Student](docs/STUDENT_GUIDE.md) · [Parent](docs/PARENT_GUIDE.md)

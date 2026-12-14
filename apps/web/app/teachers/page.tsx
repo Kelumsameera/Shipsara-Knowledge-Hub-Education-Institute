@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { GraduationCap } from 'lucide-react';
 import { t } from '@skh/i18n';
-import { getLocale, publicGet } from '@/lib/server';
+import { getLocale, publicFetch } from '@/lib/server';
 import { SiteHeader, SiteFooter } from '@/components/SiteChrome';
+import { LoadProblem } from '@/components/LoadProblem';
 import { TeacherAvatar } from '@/components/TeacherAvatar';
 
 interface Teacher { id: string; fullName: string; fullNameSi: string | null; bio: string | null; bioSi: string | null; qualifications: string | null; subjects?: string | null; subjectsSi?: string | null; photoKey?: string | null; classTeachers: { class: { nameEn: string; nameSi: string | null } }[] }
@@ -16,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Only teachers the institute marked public, with only the profile text the institute entered. */
 export default async function TeachersPage() {
   const locale = await getLocale(); const si = locale === 'si';
-  const teachers = (await publicGet<Teacher[]>('/teachers')) ?? [];
+  const { data, failed } = await publicFetch<Teacher[]>('/teachers'); const teachers = data ?? [];
   return (
     <>
       <SiteHeader locale={locale} />
@@ -27,7 +28,7 @@ export default async function TeachersPage() {
           <p className="cms-lead">{t(locale, 'web.teachersLead')}</p>
         </div></div></section>
         <section className="section"><div className="wrap">
-          {teachers.length ? <div className="teacher-grid home-teachers">
+          {failed ? <LoadProblem locale={locale} /> : teachers.length ? <div className="teacher-grid home-teachers">
             {teachers.map((tr) => {
               const name = si ? tr.fullNameSi || tr.fullName : tr.fullName; const bio = si ? tr.bioSi || tr.bio : tr.bio;
               return (
@@ -35,7 +36,7 @@ export default async function TeachersPage() {
                   <div className="home-teacher-head">
                     <TeacherAvatar teacher={tr} name={name} />
                     <div>
-                      <h2>{name}</h2>
+                      <h2><Link href={`/teachers/${tr.id}`}>{name}</Link></h2>
                       {tr.qualifications && <p className="teacher-qual"><GraduationCap size={16} aria-hidden />{tr.qualifications}</p>}
                       {(si ? tr.subjectsSi || tr.subjects : tr.subjects) && <p className="teacher-subjects">{si ? tr.subjectsSi || tr.subjects : tr.subjects}</p>}
                     </div>

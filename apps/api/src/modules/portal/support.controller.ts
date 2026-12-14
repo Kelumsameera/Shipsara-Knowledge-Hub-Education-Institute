@@ -33,13 +33,22 @@ import {
   acceptUpload,
   discard,
   DOC_TYPES,
-  mimeOf,
   privateUpload,
 } from "../../common/files";
 
 const MAX_ATTACHMENT = Number(
   process.env.MAX_SUPPORT_ATTACHMENT_BYTES ?? 10 * 1024 * 1024,
 );
+
+/** Download names need an extension, otherwise Windows does not know how to open the file. */
+const EXTENSION: Record<string, string> = {
+  "application/pdf": ".pdf",
+  "image/png": ".png",
+  "image/jpeg": ".jpg",
+  "image/webp": ".webp",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+    ".docx",
+};
 
 const ticketInput = z.object({
   category: z.enum(["ACADEMIC", "PAYMENT", "TECHNICAL", "GENERAL"]),
@@ -321,12 +330,18 @@ export class SupportController {
     });
     if (!m?.attachmentKey) throw Errors.notFound();
     await this.visible(a, m.ticketId);
+    // The key has no extension; the type checked at upload is stored with the file.
+    const file = await this.db.storedFile.findUnique({
+      where: { key: m.attachmentKey },
+      select: { mimeType: true },
+    });
+    const mime = file?.mimeType ?? "application/octet-stream";
     await sendStored(
       this.db,
       res,
       m.attachmentKey,
-      "support-attachment",
-      mimeOf(m.attachmentKey),
+      `support-attachment${EXTENSION[mime] ?? ""}`,
+      mime,
     );
   }
 

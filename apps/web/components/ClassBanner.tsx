@@ -19,18 +19,18 @@ const timesOf = (c: BannerClass) => c.schedules.map((s) => `${s.dayOfWeek} ${s.s
 
 /** Finished artwork that already carries its own title. */
 const READY: { match: RegExp; src: string }[] = [
-  { match: /ms office/i, src: '/course-banners/ms-office-multimedia.png' },
-  { match: /little coder/i, src: '/course-banners/little-coder.png' },
+  { match: /ms office/i, src: '/course-banners/ms-office-multimedia.webp' },
+  { match: /little coder/i, src: '/course-banners/little-coder.webp' },
 ];
 /** Photo and icon per subject. `photo` is the CSS class that frames the picture; `logo` adds the logo where the photo has none. */
 const STYLE: Record<string, { icon: LucideIcon; src: string; photo: string; logo: boolean }> = {
-  ENG: { icon: Languages, src: '/course-banners/basic-spoken-english.png', photo: 'is-top', logo: false },
-  SCI: { icon: FlaskConical, src: '/brand/classroom-learning.png', photo: 'is-left', logo: true },
-  SIN: { icon: BookOpenText, src: '/brand/login-hero.png', photo: 'is-hero', logo: true },
-  PRIMARY: { icon: Shapes, src: '/brand/login-hero.png', photo: 'is-hero', logo: true },
-  ICT: { icon: Monitor, src: '/course-banners/school-ict-classroom.png', photo: 'is-right', logo: true },
+  ENG: { icon: Languages, src: '/course-banners/basic-spoken-english.webp', photo: 'is-top', logo: false },
+  SCI: { icon: FlaskConical, src: '/brand/classroom-learning.webp', photo: 'is-left', logo: true },
+  SIN: { icon: BookOpenText, src: '/brand/login-hero.webp', photo: 'is-hero', logo: true },
+  PRIMARY: { icon: Shapes, src: '/brand/login-hero.webp', photo: 'is-hero', logo: true },
+  ICT: { icon: Monitor, src: '/course-banners/school-ict-classroom.webp', photo: 'is-right', logo: true },
 };
-const OTHER = { icon: GraduationCap, src: '/brand/login-hero.png', photo: 'is-hero', logo: true };
+const OTHER = { icon: GraduationCap, src: '/brand/login-hero.webp', photo: 'is-hero', logo: true };
 const SIZES = '(max-width: 640px) 100vw, 380px';
 
 /** Decorative picture for a class card. The same words follow as real text in the card, so it is hidden from screen readers. */

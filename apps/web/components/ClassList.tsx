@@ -30,7 +30,7 @@ export function ClassCard({ c, locale, heading: Heading = 'h2' }: { c: PublicCla
         <span className="chip">{si ? c.subject.nameSi : c.subject.nameEn}</span>
         <span className="chip">{t(locale, modeKey(c.mode))}</span>
       </div>
-      <Heading className="class-card-title">{si ? c.nameSi || c.nameEn : c.nameEn}</Heading>
+      <Heading className="class-card-title"><Link href={`/classes/${c.id}`}>{si ? c.nameSi || c.nameEn : c.nameEn}</Link></Heading>
       <ul className="class-card-facts">
         <li><MapPin size={16} aria-hidden /><span>{si ? c.branch.nameSi || c.branch.name : c.branch.name}</span></li>
         {c.schedules.length > 0 && <li><CalendarDays size={16} aria-hidden /><span>{c.schedules.map((s, i) => <span key={i} className="class-card-time">{day(s.dayOfWeek, locale)} {time12(s.startTime, locale)}–{time12(s.endTime, locale)}</span>)}</span></li>}

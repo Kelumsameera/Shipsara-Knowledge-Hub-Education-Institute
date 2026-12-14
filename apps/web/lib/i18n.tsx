@@ -17,6 +17,7 @@ export function pick<T extends Record<string, any>>(o: T | null | undefined, bas
 export async function setLocale(locale: Locale) {
   document.cookie = `skh_locale=${locale}; path=/; max-age=31536000; samesite=lax`;
   // Persist on the account too when logged in (ignored if not).
-  await fetch('/api/v1/auth/locale', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ locale }) }).catch(() => {});
+  const saving = fetch('/api/v1/auth/locale', { method: 'POST', credentials: 'include', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ locale }) }).catch(() => {});
+  await Promise.race([saving, new Promise((r) => setTimeout(r, 800))]);
   location.reload();
 }

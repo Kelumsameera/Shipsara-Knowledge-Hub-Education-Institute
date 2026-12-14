@@ -28,6 +28,29 @@ import {
   type Upload,
 } from "../../common/files";
 
+type Clearable =
+  | "fullNameSi"
+  | "preferredName"
+  | "school"
+  | "gradeId"
+  | "address"
+  | "phone"
+  | "email"
+  | "emergencyName"
+  | "emergencyPhone";
+type PatchField =
+  | "branchId"
+  | "fullNameEn"
+  | "dateOfBirth"
+  | "medium"
+  | Clearable;
+/** Changed details of a student; null clears an optional one. */
+export type StudentPatch = {
+  [K in PatchField]?:
+    | StudentRegistrationInput[K]
+    | (K extends Clearable ? null : never);
+};
+
 const STUDENT_PHOTO_DIR = "student-photos";
 const storedPhotoFile = (photoKey: string): Upload => ({
   path: path.join(STORAGE_ROOT, photoKey.replace(/\.\w+$/, "")),
@@ -665,17 +688,10 @@ export class StudentsService {
   async update(
     auth: AuthContext,
     id: string,
-    data: Partial<StudentRegistrationInput>,
+    data: StudentPatch,
   ) {
     const s = await this.access.assertStudent(auth, id, "manage");
-    const {
-      guardian,
-      classIds,
-      consentDataProcessing,
-      consentRecording,
-      branchId,
-      ...fields
-    } = data;
+    const { branchId, ...fields } = data;
     const before = await this.db.student.findUniqueOrThrow({ where: { id } });
     const after = await this.db.student.update({ where: { id }, data: fields });
     const changed = Object.fromEntries(

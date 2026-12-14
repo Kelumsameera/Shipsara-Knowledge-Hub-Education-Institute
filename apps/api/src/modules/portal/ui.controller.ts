@@ -2,7 +2,7 @@ import { Body, Controller, Get, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@skh/database';
 import { z } from 'zod';
-import { Auth, AuthContext, PrismaService, RequirePermissions, ZodPipe, audit, branchFilter } from '../../common/core';
+import { Auth, AuthContext, Errors, PrismaService, RequirePermissions, ZodPipe, audit, branchFilter } from '../../common/core';
 import { colomboDay } from '../attendance/attendance.service';
 
 export const THEMES = ['light', 'dark', 'system', 'royal', 'midnight', 'emerald', 'graphite'] as const;
@@ -19,6 +19,9 @@ const prefSchema = z.object({
 }).strict();
 type Pref = z.infer<typeof prefSchema>;
 const BUILT_IN: Pref = { theme: 'light', accentColour: null, sidebarCollapsed: false, sidebarStyle: 'brand', density: 'comfortable', fontScale: 100, reducedMotion: false, radius: 'medium', tableDensity: 'comfortable' };
+
+/** Same limit as the system health page: the worker writes a heartbeat every 30 s. */
+const WORKER_STALE_MS = 2 * 60_000;
 
 /** Personal appearance preferences (any signed-in user) and institute defaults (settings.manage). */
 @ApiTags('ui')
@@ -90,10 +93,13 @@ export class UiController {
 
   /**
    * Dashboard series and widgets. Every number comes from the database in the caller's branch scope;
-   * finance figures are only included for users who may read finance.
+   * finance figures are only included for users who may read finance. Teachers have their own home page and
+   * may only see their own students, so this institute-wide view is closed to them. Message delivery is not
+   * tied to a branch, so it is left out for staff limited to some branches.
    */
   @Get('admin/dashboard') @RequirePermissions('students.read')
   async dashboard(@Auth() a: AuthContext, @Query('days') daysRaw?: string) {
+    if (a.role === 'TEACHER' || a.role === 'ASSISTANT_TEACHER') throw Errors.forbidden();
     const days = Math.min(Math.max(Number(daysRaw) || 14, 7), 90);
     const bf = branchFilter(a);
     const br = a.branchIds;
@@ -103,9 +109,10 @@ export class UiController {
     const { from, to } = colomboDay(new Date());
     const has = (p: string) => a.permissions.includes(p);
     const finance = has('finance.read');
+    const messages = has('notifications.send') && br === null;
 
     const examWhere = { status: { in: ['SCHEDULED', 'OPEN'] as ('SCHEDULED' | 'OPEN')[] }, startsAt: { gte: new Date(Date.now() - 86_400_000) }, OR: [{ classId: null }, { class: bf }] };
-    const [attendance, registrations, byGrade, bySubject, deliveries, todaySchedule, recentStudents, upcomingExams, activity, failedDeliveries, upcomingExamCount] = await Promise.all([
+    const [attendance, registrations, byGrade, bySubject, deliveries, todaySchedule, recentStudents, upcomingExams, activity, failedDeliveries, upcomingExamCount, last24h, system] = await Promise.all([
       this.db.$queryRaw<{ day: string; status: string; n: bigint }[]>`
         SELECT to_char(date_trunc('day', s."startsAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Colombo'), 'YYYY-MM-DD') AS day, a.status::text AS status, count(*) AS n
         FROM "AttendanceSummary" a JOIN "ClassSession" s ON s.id = a."sessionId" JOIN "Class" c ON c.id = s."classId"
@@ -119,21 +126,26 @@ export class UiController {
       this.db.$queryRaw<{ name: string; nameSi: string | null; n: bigint }[]>`
         SELECT sb."nameEn" AS name, sb."nameSi" AS "nameSi", count(*) AS n FROM "Enrollment" e JOIN "Class" c ON c.id = e."classId" JOIN "Subject" sb ON sb.id = c."subjectId"
         WHERE e.status = 'ACTIVE' AND ${brSql} GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 10`,
-      has('notifications.send') ? this.db.notificationDelivery.groupBy({ by: ['channel', 'status'], where: { createdAt: { gte: since } }, _count: true }) : [],
+      messages ? this.db.notificationDelivery.groupBy({ by: ['channel', 'status'], where: { createdAt: { gte: since } }, _count: true }) : [],
       this.db.classSession.findMany({ where: { startsAt: { gte: from, lt: to }, class: bf }, orderBy: { startsAt: 'asc' }, take: 12,
         select: { id: true, startsAt: true, endsAt: true, status: true, kind: true, attendanceOpen: true, class: { select: { nameEn: true, nameSi: true, mode: true } }, classroom: { select: { name: true } }, _count: { select: { attendanceSummaries: { where: { status: { in: ['CHECKED_IN', 'LATE', 'PRESENT', 'CHECKED_OUT'] } } } } } } }),
       this.db.student.findMany({ where: { ...bf, deletedAt: null }, orderBy: { registeredAt: 'desc' }, take: 6, select: { id: true, studentNo: true, fullNameEn: true, fullNameSi: true, status: true, registeredAt: true } }),
       this.db.examination.findMany({ where: examWhere, orderBy: { startsAt: 'asc' }, take: 5, select: { id: true, titleEn: true, titleSi: true, startsAt: true, status: true, class: { select: { nameEn: true, nameSi: true } } } }),
       has('audit.read') ? this.db.auditLog.findMany({ where: br === null ? {} : { OR: [{ branchId: null }, { branchId: { in: br } }] }, orderBy: { createdAt: 'desc' }, take: 8, select: { id: true, action: true, resource: true, createdAt: true, actor: { select: { displayName: true } } } }) : [],
-      has('notifications.send') ? this.db.notificationDelivery.findMany({ where: { status: 'FAILED', createdAt: { gte: since } }, orderBy: { createdAt: 'desc' }, take: 5, select: { id: true, channel: true, lastError: true, createdAt: true, notification: { select: { event: true } } } }) : [],
+      messages ? this.db.notificationDelivery.findMany({ where: { status: 'FAILED', createdAt: { gte: since } }, orderBy: { createdAt: 'desc' }, take: 5, select: { id: true, channel: true, lastError: true, createdAt: true, notification: { select: { event: true } } } }) : [],
       this.db.examination.count({ where: examWhere }),
+      messages ? this.db.notificationDelivery.groupBy({ by: ['status'], where: { createdAt: { gte: new Date(Date.now() - 86_400_000) } }, _count: true }) : null,
+      has('settings.manage') ? this.systemHealth(has('backups.manage')) : null,
     ]);
+    const sum24h = (...statuses: string[]) => ((last24h ?? []) as { status: string; _count: number }[]).filter((r) => statuses.includes(r.status)).reduce((n, r) => n + r._count, 0);
 
     let money: unknown = null;
     if (finance) {
+      // A partly refunded payment stays COMPLETED, so refunds already given are taken off the month it was paid in.
       const [income, outstanding, paidVsDue, subs, recentPayments] = await Promise.all([
         this.db.$queryRaw<{ month: string; amount: bigint }[]>`
-          SELECT to_char(date_trunc('month', p."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Colombo'), 'YYYY-MM') AS month, sum(p.amount) AS amount
+          SELECT to_char(date_trunc('month', p."createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Colombo'), 'YYYY-MM') AS month,
+            sum(p.amount - coalesce((SELECT sum(r.amount) FROM "Refund" r WHERE r."paymentId" = p.id AND r.status = 'PROCESSED'), 0)) AS amount
           FROM "Payment" p JOIN "Student" st ON st.id = p."studentId"
           WHERE p.status = 'COMPLETED' AND p."createdAt" >= now() - interval '6 months' AND ${br === null ? Prisma.sql`TRUE` : br.length ? Prisma.sql`st."branchId" IN (${Prisma.join(br)})` : Prisma.sql`FALSE`}
           GROUP BY 1 ORDER BY 1`,
@@ -142,7 +154,10 @@ export class UiController {
         this.db.subscription.groupBy({ by: ['status'], where: { student: bf }, _count: true }),
         this.db.payment.findMany({ where: { status: 'COMPLETED', student: bf }, orderBy: { createdAt: 'desc' }, take: 6, select: { id: true, amount: true, method: true, receiptNo: true, createdAt: true, student: { select: { fullNameEn: true, fullNameSi: true, studentNo: true } } } }),
       ]);
+      const thisMonth = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 7); // Asia/Colombo is UTC+05:30
       money = {
+        incomeThisMonth: Number(income.find((r) => r.month === thisMonth)?.amount ?? 0),
+        activeSubscriptions: subs.filter((s) => s.status === 'ACTIVE' || s.status === 'GRACE_PERIOD').reduce((n, s) => n + s._count, 0),
         incomeByMonth: income.map((r) => ({ month: r.month, amount: Number(r.amount) })),
         outstanding: { amount: (outstanding._sum.total ?? 0) - (outstanding._sum.paidAmount ?? 0), invoices: outstanding._count },
         last30: { billed: paidVsDue._sum.total ?? 0, paid: paidVsDue._sum.paidAmount ?? 0 },
@@ -164,8 +179,41 @@ export class UiController {
         enrolmentBySubject: bySubject.map((r) => ({ name: r.name, nameSi: r.nameSi, count: Number(r.n) })),
         deliveries: (deliveries as { channel: string; status: string; _count: number }[]).map((d) => ({ channel: d.channel, status: d.status, count: d._count })),
         todaySchedule, recentStudents, upcomingExams, upcomingExamCount, activity, failedDeliveries,
+        // Development and skipped messages never left the system, so they are not counted as sent.
+        deliveries24h: last24h && { sent: sum24h('SENT', 'DELIVERED'), failed: sum24h('FAILED'), queued: sum24h('QUEUED', 'PROCESSING'), notSent: sum24h('DEV_LOGGED', 'SKIPPED') },
+        system,
         finance: money,
       },
+    };
+  }
+
+  /**
+   * Short system state for the dashboard, with the same permission as the system health page. Reaching this
+   * code proves the database answers. Backups are read from the audit log, which survives a redeploy.
+   */
+  private async systemHealth(backups: boolean) {
+    const t0 = Date.now();
+    await this.db.$queryRaw`SELECT 1`;
+    const latencyMs = Date.now() - t0;
+    const worker = await this.db.systemSetting.findUnique({ where: { key: 'worker.status' } });
+    const beat = (worker?.value as { heartbeatAt?: string } | null)?.heartbeatAt ?? null;
+    let backup: { at: Date | null; storedRemote: boolean; lastFailedAt: Date | null } | null = null;
+    if (backups) {
+      const last = (action: string) => this.db.auditLog.findFirst({ where: { action }, orderBy: { createdAt: 'desc' }, select: { resourceId: true, createdAt: true } });
+      const [done, failed, deleted] = await Promise.all([
+        this.db.auditLog.findMany({ where: { action: 'backup.completed' }, orderBy: { createdAt: 'desc' }, take: 50, select: { resourceId: true, createdAt: true } }),
+        last('backup.failed'),
+        this.db.auditLog.findMany({ where: { action: 'backup.deleted' }, orderBy: { createdAt: 'desc' }, take: 200, select: { resourceId: true } }),
+      ]);
+      const gone = new Set(deleted.map((d) => d.resourceId));
+      const newest = done.find((d) => !gone.has(d.resourceId));
+      const remote = newest && await this.db.auditLog.findFirst({ where: { action: 'backup.stored_remote', resourceId: newest.resourceId }, select: { id: true } });
+      backup = { at: newest?.createdAt ?? null, storedRemote: !!remote, lastFailedAt: failed && (!newest || failed.createdAt > newest.createdAt) ? failed.createdAt : null };
+    }
+    return {
+      database: { status: 'UP', latencyMs },
+      worker: { status: !beat ? 'NEVER_STARTED' : Date.now() - new Date(beat).getTime() > WORKER_STALE_MS ? 'STALE' : 'RUNNING', heartbeatAt: beat },
+      backup,
     };
   }
 }

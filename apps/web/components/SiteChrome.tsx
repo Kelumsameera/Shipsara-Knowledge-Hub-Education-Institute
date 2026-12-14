@@ -8,6 +8,7 @@ import type { Locale } from '@skh/i18n';
 import { LangSwitch } from './LangSwitch';
 import { SiteAccount } from './SiteAccount';
 import { SiteNav } from './SiteNav';
+import { SiteMotion } from './SiteMotion';
 import { publicGet } from '@/lib/server';
 
 const links = [
@@ -41,6 +42,7 @@ export function SiteHeader({ locale }: { locale: Locale; home?: boolean }) {
     <header className="site-head sipsara-site-head">
       <div className="site-head-accent" aria-hidden />
       <GoldWave at="head" />
+      <SiteMotion />
       <div className="wrap sipsara-site-bar">
         <Link href="/" className="brand" aria-label={t(locale, 'app.name')}>
           <Image src="/brand/logo.png" alt="" width={102} height={68} priority />
@@ -97,7 +99,7 @@ export function ContactList({ c, locale }: { c: Contact; locale: Locale }) {
 
 /** Contact details appear only when supplied by the institute or entered in Settings → General. Nothing is invented. */
 export async function SiteFooter({ locale }: { locale: Locale }) {
-  const [st, courses] = await Promise.all([publicGet<Record<string, any>>('/settings', 60), publicGet<Array<{slug:string;titleEn:string;titleSi:string|null}>>('/courses', 60)]);
+  const [st, courses, events, gallery] = await Promise.all([publicGet<Record<string, any>>('/settings', 60), publicGet<Array<{slug:string;titleEn:string;titleSi:string|null}>>('/courses', 60), publicGet<unknown[]>('/events'), publicGet<unknown[]>('/gallery')]);
   const c = contactFrom(st); const b = st?.['institute.branding'] ?? {};
   const si = locale === 'si';
   const primaryPages: [string, string][] = [
@@ -105,6 +107,8 @@ export async function SiteFooter({ locale }: { locale: Locale }) {
     ['/courses', 'web.courses'],
     ['/classes', 'nav.classes'],
     ['/teachers', 'web.teachersTitle'],
+    ...(events?.length ? [['/events', 'web.eventsTitle'] as [string, string]] : []),
+    ...(gallery?.length ? [['/gallery', 'web.galleryTitle'] as [string, string]] : []),
     ['/p/about', 'nav.about'],
     ['/contact', 'nav.contact'],
     ['/register', 'nav.register'],

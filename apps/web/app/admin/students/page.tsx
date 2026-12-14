@@ -267,7 +267,7 @@ function AddStudentDialog({ onClose, onDone }: { onClose: () => void; onDone: ()
   const [cat, setCat] = useState<any>(null);
   const [f, setF] = useState({ fullNameEn: "", fullNameSi: "", dateOfBirth: "", branchId: "", gradeId: "", gName: "", gPhone: "", relation: "MOTHER", consent: false, approve: can(me, "students.approve") });
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
-  useEffect(() => { api("/public/catalog").then((r) => { setCat(r.data); if (r.data.branches.length === 1) setF((x) => ({ ...x, branchId: r.data.branches[0].id })); }).catch(() => {}); }, []);
+  useEffect(() => { api("/public/catalog").then((r) => { setCat(r.data); if (r.data.branches.length === 1) setF((x) => ({ ...x, branchId: r.data.branches[0].id })); }).catch((e) => setErr(errorMessage(e, t))); }, [t]);
   const set = (k: string) => (e: any) => setF((x) => ({ ...x, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
   async function save() {
     setBusy(true); setErr("");
@@ -330,7 +330,11 @@ function RemoveStudentDialog({ student, onClose, onDone }: { student: any; onClo
   );
 }
 
-/** Edit a student's details and open their parents for editing. Only changed fields are sent. */
+const STUDENT_FIELDS = ["fullNameEn", "fullNameSi", "preferredName", "dateOfBirth", "school", "gradeId", "medium", "address", "phone", "email", "emergencyName", "emergencyPhone"];
+/** These may not be empty; every other field can be cleared. */
+const REQUIRED_FIELDS = ["fullNameEn", "dateOfBirth", "medium"];
+
+/** Edit a student's details and open their parents for editing. Only changed fields are sent; a cleared one is sent as null. */
 function EditStudentDialog({ id, onClose, onDone }: { id: string; onClose: () => void; onDone: () => void }) {
   // Class changes are saved at once, so closing without Save must still refresh the list.
   const [classesChanged, setClassesChanged] = useState(false);
@@ -342,11 +346,11 @@ function EditStudentDialog({ id, onClose, onDone }: { id: string; onClose: () =>
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
   const [guardian, setGuardian] = useState<string | null>(null);
   const [k, setK] = useState(0);
-  const FIELDS = ["fullNameEn", "fullNameSi", "preferredName", "dateOfBirth", "school", "gradeId", "medium", "address", "phone", "email", "emergencyName", "emergencyPhone"];
   useEffect(() => {
     api<any>(`/students/${id}`).then((r) => {
       const d = r.data; setS(d);
-      setF(Object.fromEntries(FIELDS.map((x) => [x, x === "dateOfBirth" ? (d.dateOfBirth ?? "").slice(0, 10) : x === "gradeId" ? d.grade?.id ?? "" : d[x] ?? ""])));
+      // Filled once: loading again after a parent was edited must not drop what was typed here.
+      setF((old) => Object.keys(old).length ? old : Object.fromEntries(STUDENT_FIELDS.map((x) => [x, x === "dateOfBirth" ? (d.dateOfBirth ?? "").slice(0, 10) : x === "gradeId" ? d.grade?.id ?? "" : d[x] ?? ""])));
     }).catch((e) => setErr(errorMessage(e, t)));
     api<any>("/public/catalog").then((r) => setGrades(r.data.grades ?? [])).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -356,8 +360,12 @@ function EditStudentDialog({ id, onClose, onDone }: { id: string; onClose: () =>
     setBusy(true); setErr("");
     try {
       const orig = (x: string) => (x === "dateOfBirth" ? (s.dateOfBirth ?? "").slice(0, 10) : x === "gradeId" ? s.grade?.id ?? "" : s[x] ?? "");
-      const body: Record<string, string> = {};
-      for (const x of FIELDS) if ((f[x] ?? "") !== orig(x) && (f[x] ?? "").trim() !== "") body[x] = f[x].trim();
+      const body: Record<string, string | null> = {};
+      for (const x of STUDENT_FIELDS) {
+        const value = (f[x] ?? "").trim();
+        if (value === orig(x) || (!value && REQUIRED_FIELDS.includes(x))) continue;
+        body[x] = value || null;
+      }
       if (Object.keys(body).length) { await api(`/students/${id}`, { method: "PATCH", body }); toast(true, t("dt.saved")); }
       onDone();
     } catch (e) { setErr(errorMessage(e, t)); }
@@ -369,7 +377,7 @@ function EditStudentDialog({ id, onClose, onDone }: { id: string; onClose: () =>
       <button type="button" className="btn btn-primary" disabled={busy || classesBusy || !s || (f.fullNameEn ?? "").trim().length < 2 || !f.dateOfBirth} onClick={() => void save()}>{t("actions.save")}</button>
     </>}>
       {err && <div className="alert alert-bad" role="alert">{err}</div>}
-      {!s ? <p className="muted" aria-busy="true">{t("web.loading")}</p> : (<>
+      {!s ? !err && <p className="muted" aria-busy="true">{t("web.loading")}</p> : (<>
         <p className="muted" style={{ marginTop: 0 }}>{s.studentNo ? `${t("dashboard.studentId")}: ${s.studentNo} · ` : ""}{t("se.idNote")}</p>
         <StudentClasses student={s} canManage={can(me, "enrollments.manage")} onBusy={(b) => { setClassesBusy(b); setClassesChanged(true); }} />
         <h3 style={{ fontSize: "1rem", margin: "1rem 0 .25rem" }}>{t("sc.details")}</h3>
@@ -378,7 +386,7 @@ function EditStudentDialog({ id, onClose, onDone }: { id: string; onClose: () =>
           <label>{t("st.fullNameSi")}<input value={f.fullNameSi} onChange={set("fullNameSi")} maxLength={150} /></label>
           <label>{t("se.preferredName")}<input value={f.preferredName} onChange={set("preferredName")} maxLength={60} /></label>
           <label>{t("st.dob")} *<input type="date" value={f.dateOfBirth} onChange={set("dateOfBirth")} max={new Date().toISOString().slice(0, 10)} required /></label>
-          <label>{t("st.grade")}<select value={f.gradeId} onChange={set("gradeId")}><option value="">{t("st.choose")}</option>{grades.map((g: any) => <option key={g.id} value={g.id}>{l === "si" ? g.nameSi || g.nameEn : g.nameEn}</option>)}</select></label>
+          <label>{t("st.grade")}<select value={f.gradeId} onChange={set("gradeId")}><option value="">{t("st.choose")}</option>{s.grade && !grades.some((g: any) => g.id === s.grade.id) && <option value={s.grade.id}>{l === "si" ? s.grade.nameSi || s.grade.nameEn : s.grade.nameEn}</option>}{grades.map((g: any) => <option key={g.id} value={g.id}>{l === "si" ? g.nameSi || g.nameEn : g.nameEn}</option>)}</select></label>
           <label>{t("se.medium")}<select value={f.medium} onChange={set("medium")}>{["SINHALA", "ENGLISH", "TAMIL"].map((m) => <option key={m} value={m}>{t(`se.m.${m}`)}</option>)}</select></label>
           <label>{t("se.school")}<input value={f.school} onChange={set("school")} maxLength={150} /></label>
           <label>{t("ui.p.phone")}<input type="tel" inputMode="tel" placeholder="07X XXX XXXX" value={f.phone} onChange={set("phone")} /></label>

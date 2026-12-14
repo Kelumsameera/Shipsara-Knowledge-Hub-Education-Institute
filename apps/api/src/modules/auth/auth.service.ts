@@ -40,33 +40,48 @@ export class AuthService {
     if (user.lockedUntil && user.lockedUntil > new Date()) throw Errors.unauthorized('auth.locked');
     const ok = await argon2.verify(user.passwordHash, password);
     if (!ok) {
-      await this.countFailure(user, meta.ip);
+      if (!(await this.countFailure(user.id, meta.ip))) throw Errors.unauthorized('auth.locked');
       throw Errors.unauthorized('auth.invalid');
     }
+    // Parallel guesses may have locked the account meanwhile; then not even a right password gets a different answer.
+    const unlocked = { id: user.id, OR: [{ lockedUntil: null }, { lockedUntil: { lte: new Date() } }] };
+    if (!(await this.db.user.count({ where: unlocked }))) throw Errors.unauthorized('auth.locked');
     if (user.status === 'SUSPENDED' || user.status === 'DISABLED') throw Errors.forbidden('auth.suspended');
 
     if (user.mfaEnabled) {
       if (!mfaCode) throw Errors.unauthorized('MFA_REQUIRED');
       if (!verifyTotp(decrypt(user.mfaSecret!), mfaCode)) {
         // A 6-digit code is guessable without a limit, so wrong codes lock the account like wrong passwords.
-        await this.countFailure(user, meta.ip);
+        if (!(await this.countFailure(user.id, meta.ip))) throw Errors.unauthorized('auth.locked');
         throw Errors.unauthorized('MFA_INVALID');
       }
     }
 
-    await this.db.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() } });
+    const accepted = await this.db.user.updateMany({ where: unlocked, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() } });
+    if (!accepted.count) throw Errors.unauthorized('auth.locked');
     const tokens = await this.createSession(user.id, meta);
     await audit(this.db, { userId: user.id, ip: meta.ip }, 'auth.login', 'User', user.id);
     return tokens;
   }
 
-  private async countFailure(user: { id: string; failedLogins: number }, ip?: string) {
-    const failed = user.failedLogins + 1;
-    await this.db.user.update({
-      where: { id: user.id },
-      data: { failedLogins: failed >= MAX_FAILED ? 0 : failed, lockedUntil: failed >= MAX_FAILED ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null },
+  /**
+   * Counts a wrong password or code. The row is locked so guesses sent at the same moment are counted one by one
+   * and none of them lifts a lock. Returns false when the account is already locked.
+   */
+  private async countFailure(id: string, ip?: string) {
+    const counted = await this.db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT id FROM "User" WHERE id = ${id} FOR UPDATE`;
+      const u = await tx.user.findUniqueOrThrow({ where: { id }, select: { failedLogins: true, lockedUntil: true } });
+      if (u.lockedUntil && u.lockedUntil > new Date()) return false;
+      const failed = u.failedLogins + 1;
+      await tx.user.update({
+        where: { id },
+        data: failed >= MAX_FAILED ? { failedLogins: 0, lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60_000) } : { failedLogins: failed },
+      });
+      return true;
     });
-    await audit(this.db, { userId: user.id, ip }, 'auth.login_failed', 'User', user.id);
+    await audit(this.db, { userId: id, ip }, 'auth.login_failed', 'User', id);
+    return counted;
   }
 
   async createSession(userId: string, meta: { ip?: string; userAgent?: string; deviceId?: string }, roleKey?: string) {
@@ -107,19 +122,14 @@ export class AuthService {
   }
 
   /**
-   * Rotates the refresh token. A token of a revoked session that comes back revokes every session of the user.
-   * A token already rotated inside a live session is refused, but that alone revokes nothing: two browser tabs
-   * refreshing together do it legitimately.
+   * Rotates the refresh token. A token of a revoked session, or one already rotated, is refused and revokes
+   * nothing else: a device that was signed out retries by itself, and must not sign out the others with it.
    */
   async refresh(refreshToken: string, roleKey?: string) {
     const hash = sha256(refreshToken);
     const s = await this.db.session.findUnique({ where: { refreshTokenHash: hash }, include: { user: true } });
-    if (!s) {
+    if (!s || s.revokedAt) {
       throw Errors.unauthorized('SESSION_INVALID');
-    }
-    if (s.revokedAt) {
-      await this.db.session.updateMany({ where: { userId: s.userId, revokedAt: null }, data: { revokedAt: new Date() } });
-      throw Errors.unauthorized('SESSION_REUSED');
     }
     if (s.expiresAt < new Date() || s.user.status !== 'ACTIVE') throw Errors.unauthorized('SESSION_EXPIRED');
     const next = randomToken(48);

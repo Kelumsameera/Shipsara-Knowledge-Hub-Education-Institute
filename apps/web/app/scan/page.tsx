@@ -5,11 +5,13 @@ import { api, ApiError, errorMessage, fetchPrivateBlob } from '@/lib/api';
 import Link from 'next/link';
 import { PortalShell, useMe, can } from '@/components/Portal';
 import { useLoad, State, AttendanceChip } from '@/components/Views';
-import { fmtTime } from '@/lib/format';
+import { fmtDate, fmtTime } from '@/lib/format';
 import { readQueue, writeQueue, QueuedScan } from '@/lib/offlineQueue';
+import { REFUSED, SYNC_BATCH, serialQueue, settle, type RejectedScan } from './scanSync';
 
 declare global { interface Window { BarcodeDetector?: any; webkitAudioContext?: typeof AudioContext } }
 
+const changeQueue = serialQueue(readQueue, writeQueue);
 type Scan = { kind: 'ok' | 'warn' | 'bad'; text: string; d?: any; photo?: string | null };
 
 /** Short WebAudio tones: one high beep = recorded, two mid = duplicate/review, one low = rejected. */
@@ -46,7 +48,7 @@ function Scanner() {
   const [facing, setFacing] = useState<'environment' | 'user'>('environment');
   const fileRef = useRef<HTMLInputElement>(null);
   const setResult = useCallback((r: Scan | null) => { setResultRaw((old) => { if (old?.photo) URL.revokeObjectURL(old.photo); return r; }); if (r) beep(r.kind); }, []);
-  const [queued, setQueued] = useState(0); const [camera, setCamera] = useState(false);
+  const [queued, setQueued] = useState(0); const [held, setHeld] = useState(false); const [rejected, setRejected] = useState<RejectedScan[]>([]); const syncing = useRef(false); const [camera, setCamera] = useState(false);
   const [rosterRevision, setRosterRevision] = useState(0);
   const [rosterResult, setRosterResult] = useState<{ key: string; rows: any[]; error: unknown } | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null); const busy = useRef(false); const lastCode = useRef({ code: '', at: 0 });
@@ -70,13 +72,23 @@ function Scanner() {
   useEffect(() => { readQueue().then((q) => setQueued(q.length)); }, []);
 
   const sync = useCallback(async () => {
-    const q = await readQueue(); if (!q.length || !navigator.onLine) return;
+    if (syncing.current || !navigator.onLine) return;
+    syncing.current = true;
     try {
-      const r = await api<any[]>('/attendance/sync', { method: 'POST', body: { events: q } });
-      // Keep only events that failed for network-like reasons; drop accepted/duplicate/rejected ones.
-      const keep = q.filter((e) => { const x = r.data.find((y) => y.idempotencyKey === e.idempotencyKey); return !x; });
-      await writeQueue(keep); setQueued(keep.length); if (!keep.length) setResult({ kind: 'ok', text: t('web.synced') }); loadRoster();
-    } catch { /* still offline */ }
+      const all = await readQueue(); if (!all.length) return;
+      let left = all.length, refused = 0;
+      for (let i = 0; i < all.length; i += SYNC_BATCH) {
+        const batch = all.slice(i, i + SYNC_BATCH);
+        const r = await api<any[]>('/attendance/sync', { method: 'POST', body: { events: batch } });
+        // Accepted scans and final refusals leave the queue; anything else (server error) is sent again later.
+        const done = settle(batch, r.data); const gone = new Set([...done.sent, ...done.rejected.map((x) => x.event.idempotencyKey)]);
+        if (done.rejected.length) { refused += done.rejected.length; setRejected((old) => [...old, ...done.rejected]); beep('bad'); }
+        left = (await changeQueue((q) => q.filter((e) => !gone.has(e.idempotencyKey)))).length; setQueued(left);
+      }
+      setHeld(left > 0); if (!left && !refused) setResult({ kind: 'ok', text: t('web.synced') });
+      loadRoster();
+    } catch (e) { setHeld(e instanceof ApiError); /* a network failure means we are still offline */ }
+    finally { syncing.current = false; }
   }, [t, loadRoster, setResult]);
   useEffect(() => { window.addEventListener('online', sync); const i = setInterval(sync, 30_000); sync(); return () => { window.removeEventListener('online', sync); clearInterval(i); }; }, [sync]);
 
@@ -97,9 +109,11 @@ function Scanner() {
     } catch (e) {
       if (!(e instanceof ApiError)) {
         // Network failure: queue encrypted on this device; never claim the parent was notified.
-        const q = [...(await readQueue()), ev]; await writeQueue(q); setQueued(q.length);
-        setResult({ kind: 'warn', text: t('web.offlineQueued', { n: q.length }) });
-      } else setResult({ kind: 'bad', text: errorMessage(e, t) });
+        try {
+          const q = await changeQueue((old) => [...old, ev]); setQueued(q.length); setHeld(false);
+          setResult({ kind: 'warn', text: t('web.offlineQueued', { n: q.length }) });
+        } catch { setResult({ kind: 'bad', text: t('web.scanNotSaved') }); }
+      } else setResult({ kind: 'bad', text: Object.hasOwn(REFUSED, e.code) ? t(REFUSED[e.code]) : errorMessage(e, t) });
     }
     setInput(''); busy.current = false;
   }, [sid, dir, t, l, loadRoster, setResult]);
@@ -158,17 +172,23 @@ function Scanner() {
   }
 
   async function toggleOpen(open: boolean) {
-    try { await api(`/attendance/sessions/${sid}/${open ? 'open' : 'close'}`, { method: 'POST' }); reload(); loadRoster(); }
+    try { await api(`/attendance/sessions/${sid}/${open ? 'open' : 'close'}`, { method: 'POST' }); if (!open) setCamera(false); reload(); loadRoster(); }
     catch (e) { setResult({ kind: 'bad', text: errorMessage(e, t) }); }
   }
 
   return (
-    <State loading={loading} error={error} empty={!sessions?.length} emptyText={<div className="panel" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '.6rem' }}>
+    <>
+    {rejected.length > 0 && <div className="alert alert-bad" role="alert" style={{ marginBottom: '1rem' }}>
+      <strong>{t('web.scansRejected', { n: rejected.length })}</strong>
+      <ul>{rejected.map(({ event: e, reason }) => <li key={e.idempotencyKey}>{e.studentNo ?? t('web.scanQrCard')} · {e.direction === 'IN' ? t('actions.checkIn') : t('actions.checkOut')} · {fmtDate(e.deviceTime, l)} {fmtTime(e.deviceTime, l)}: {t(reason)}</li>)}</ul>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRejected([])}>{t('web.scansRejectedOk')}</button>
+    </div>}
+    {queued > 0 && <div className="alert alert-warn" role="status" style={{ marginBottom: '1rem' }}>{t(held ? 'web.scansHeld' : 'web.offlineQueued', { n: queued })}</div>}
+    <State loading={loading && !sessions} error={sessions ? null : error} empty={!sessions?.length} emptyText={<div className="panel" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '.6rem' }}>
       <strong>{t('web.noSessions')}</strong><span className="muted">{t('web.noSessionsHint')}</span>
       {can(me, 'classes.manage') && <Link className="btn btn-primary" href="/admin/timetable">{t('web.openTimetable')}</Link>}
     </div>}>
       <div className="stack">
-        {queued > 0 && <div className="alert alert-warn" role="status">{t('web.offlineQueued', { n: queued })}</div>}
         <div className="panel">
           <label htmlFor="sess">{t('web.chooseSession')}</label>
           <select id="sess" value={sid} onChange={(e) => { setSid(e.target.value); setResult(null); loadRoster(); }}>
@@ -185,7 +205,7 @@ function Scanner() {
         </div>
         {session?.attendanceOpen && (
           <div className="panel stack">
-            <div role="radiogroup" aria-label="Direction" className="row">
+            <div role="radiogroup" aria-label={t('web.scanDirection')} className="row">
               <button role="radio" aria-checked={dir === 'IN'} className={`btn ${dir === 'IN' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setDir('IN')}>⬇ {t('actions.checkIn')}</button>
               <button role="radio" aria-checked={dir === 'OUT'} className={`btn ${dir === 'OUT' ? 'btn-gold' : 'btn-ghost'}`} onClick={() => setDir('OUT')}>⬆ {t('actions.checkOut')}</button>
             </div>
@@ -227,6 +247,7 @@ function Scanner() {
         )}
       </div>
     </State>
+    </>
   );
 }
 function ScanCard({ r }: { r: Scan }) {

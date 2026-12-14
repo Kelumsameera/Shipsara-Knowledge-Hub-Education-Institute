@@ -56,7 +56,8 @@ export function AuthShell({ title, subtitle, children, wide }: { title: string; 
         </div>
       </div>
       <style>{`
-        .auth-shell{min-height:100vh;display:flex;justify-content:center;align-items:center;padding:1.5rem 4vw 1.5rem 46vw;background:url('/brand/login-hero.png') left center/cover no-repeat fixed,#efe6fb}
+        .auth-shell{--fg:#202033;--text:#202033;--text-2:#64627A;--muted-fg:#64627A;--card:#fff;--primary:#512DA8;--purple:#512DA8;--purple-deep:#310D70;--lavender:#F5F0FF;--lavender-2:#EAE2FB;--secondary:#F5F0FF;--primary-soft:#EAE2FB;--line:#E2DAF2;--border:#E2DAF2;--ok:#1E7B4F;--ok-bg:#E5F5EC;--warn:#8A5A00;--warn-bg:#FFF4D6;--bad:#B3261E;--bad-bg:#FCE8E6;color:var(--fg);color-scheme:light}
+        .auth-shell{min-height:100vh;display:flex;justify-content:center;align-items:center;padding:1.5rem 4vw 1.5rem 46vw;background:url('/brand/login-hero.webp') left center/cover no-repeat fixed,#efe6fb}
         .auth-side{width:100%;display:flex;flex-direction:column;align-items:center}
         .auth-top{align-self:flex-end}
         .auth-logo{display:block;margin-bottom:-.25rem}.auth-logo img{width:clamp(200px,24vw,330px);height:auto;filter:drop-shadow(0 6px 14px rgba(76,29,149,.18))}
@@ -81,7 +82,7 @@ export function AuthShell({ title, subtitle, children, wide }: { title: string; 
         @media (max-width:520px){.reg-steps{flex-wrap:wrap;overflow:visible}.reg-steps .chip{flex:1 1 calc(50% - .4rem);min-width:0;justify-content:center;text-align:center;white-space:normal;line-height:1.25;padding:.3rem .5rem}}
         .auth-shell.auth-wide{padding-left:40vw}
         @media (max-width:860px){.reg-grid{grid-template-columns:1fr}
-          .auth-shell,.auth-shell.auth-wide{display:block;padding:calc(56vw - 30px) .75rem 1.25rem;background:url('/brand/login-hero.png') center top/100% auto no-repeat scroll,linear-gradient(#efe6fb,#f7f2ff)}
+          .auth-shell,.auth-shell.auth-wide{display:block;padding:calc(56vw - 30px) .75rem 1.25rem;background:url('/brand/login-hero-small.webp') center top/100% auto no-repeat scroll,linear-gradient(#efe6fb,#f7f2ff)}
           .auth-top{position:absolute;top:.6rem;right:.75rem}
           .auth-top button,.auth-top a{background:rgba(255,255,255,.9)}
           .auth-logo{margin:-38px auto 0;width:max-content}

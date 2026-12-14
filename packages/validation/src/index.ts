@@ -137,3 +137,6 @@ export { z };
 
 export * from "./classSearch";
 export * from "./courseProgress";
+
+/** The same email rule the API uses, for forms that check before sending. */
+export const isEmail = (v: string) => z.string().email().safeParse(v).success;

@@ -71,7 +71,7 @@ function StartSubscription({
         method: "POST",
         body: { packageId },
       });
-      toast(true, t("ce.issued"));
+      toast(true, t("fin.subStarted"));
       onDone();
     } catch (e) {
       setErr(errorMessage(e, t));
@@ -82,7 +82,7 @@ function StartSubscription({
     <Dialog
       open
       onClose={onClose}
-      title={t("ui.n.subscriptions")}
+      title={t("fin.subStart")}
       footer={
         <>
           <button type="button" className="btn btn-ghost" onClick={onClose}>
@@ -93,7 +93,7 @@ function StartSubscription({
             className="btn btn-primary"
             disabled={busy || !packages.length}
           >
-            {t("actions.save")}
+            {t("fin.subStart")}
           </button>
         </>
       }
@@ -163,14 +163,14 @@ function CancelSubscription({
     <Dialog
       open
       onClose={onClose}
-      title={t("actions.cancel")}
+      title={t("fin.subCancel")}
       footer={
         <>
           <button type="button" className="btn btn-ghost" onClick={onClose}>
-            {t("actions.cancel")}
+            {t("fin.subKeep")}
           </button>
           <button type="submit" form="cancel-sub" className="btn btn-danger" disabled={busy}>
-            {t("actions.cancel")}
+            {t("fin.subCancel")}
           </button>
         </>
       }
@@ -294,8 +294,8 @@ function Subscriptions() {
                 <button
                   type="button"
                   className="icon-btn"
-                  title={t("actions.cancel")}
-                  aria-label={t("actions.cancel")}
+                  title={t("fin.subCancel")}
+                  aria-label={`${t("fin.subCancel")} — ${r.student.fullNameEn}`}
                   onClick={() => setCancel(r)}
                 >
                   <XCircle size={15} />
@@ -310,7 +310,7 @@ function Subscriptions() {
               className="btn btn-primary btn-sm"
               onClick={() => setOpen(true)}
             >
-              + {t("actions.save")}
+              + {t("fin.subStart")}
             </button>
           ) : null
         }

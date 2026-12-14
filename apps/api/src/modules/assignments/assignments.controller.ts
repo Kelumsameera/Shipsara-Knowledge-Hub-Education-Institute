@@ -102,13 +102,20 @@ export class AssignmentsController {
   async publish(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
     const x = await this.staff(a, id);
     const r = await this.db.$transaction(async (tx) => {
-      const subs = await tx.submission.findMany({ where: { assignmentId: id, status: { in: ['MARKED', 'RETURNED'] } }, select: { studentId: true } });
+      const subs = await tx.submission.findMany({ where: { assignmentId: id, status: { in: ['MARKED', 'RETURNED'] } }, select: { studentId: true, version: true } });
       await tx.assignment.update({ where: { id }, data: { resultsPublished: true } });
-      for (const s of subs) await emit(tx, 'assignment.marked', { assignmentId: id, studentId: s.studentId, title: x.titleEn, titleSi: x.titleSi ?? x.titleEn }, `assignment.marked:${id}:${s.studentId}`);
-      return subs.length;
+      // Publishing again tells only students not told yet. A revised submission has its own key; version 1 keeps the plain one.
+      const { count } = await tx.outboxEvent.createMany({
+        data: subs.map((s) => ({
+          type: 'assignment.marked', payload: { assignmentId: id, studentId: s.studentId, version: s.version, title: x.titleEn, titleSi: x.titleSi ?? x.titleEn },
+          dedupeKey: `assignment.marked:${id}:${s.studentId}${s.version > 1 ? `:${s.version}` : ''}`,
+        })),
+        skipDuplicates: true,
+      });
+      return { published: subs.length, notified: count };
     });
-    await audit(this.db, a, 'assignment.results_published', 'Assignment', id, { students: r });
-    return { data: { published: r } };
+    await audit(this.db, a, 'assignment.results_published', 'Assignment', id, { students: r.published, notified: r.notified });
+    return { data: r };
   }
 
   // ── Student / parent ────────────────────────────────────
@@ -117,13 +124,15 @@ export class AssignmentsController {
     const sid = a.role === 'STUDENT' ? a.studentId : studentId;
     if (!sid) throw Errors.badRequest('STUDENT_REQUIRED');
     await this.access.assertStudent(a, sid, 'view');
+    // A parent link may allow the work but not the marks.
+    const results = a.role !== 'PARENT' || (await this.access.assertStudent(a, sid, 'results').then(() => true, () => false));
     const rows = await this.db.assignment.findMany({
       where: { class: { enrollments: { some: { studentId: sid, status: { in: ['ACTIVE', 'COMPLETED'] } } } }, OR: [{ studentIds: { isEmpty: true } }, { studentIds: { has: sid } }] },
       include: { class: { select: { nameEn: true, nameSi: true } }, submissions: { where: { studentId: sid } } }, orderBy: { dueAt: 'asc' }, take: 200,
     });
     return { data: rows.map(({ submissions, attachmentKey, studentIds, ...x }) => {
       const s = submissions[0];
-      return { ...x, hasAttachment: !!attachmentKey, submission: s ? { id: s.id, status: s.status, submittedAt: s.submittedAt, fileName: s.fileName, version: s.version, text: s.text, marks: x.resultsPublished ? s.marks : null, feedback: x.resultsPublished || s.status === 'RETURNED' ? s.feedback : null } : null, overdue: !s?.submittedAt && x.dueAt < new Date() };
+      return { ...x, hasAttachment: !!attachmentKey, submission: s ? { id: s.id, status: s.status, submittedAt: s.submittedAt, fileName: s.fileName, version: s.version, text: s.text, marks: results && x.resultsPublished ? s.marks : null, feedback: results && (x.resultsPublished || s.status === 'RETURNED') ? s.feedback : null } : null, overdue: !s?.submittedAt && x.dueAt < new Date() };
     }) };
   }
 
@@ -185,7 +194,7 @@ export class AssignmentsController {
   async file(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
     const s = await this.db.submission.findUnique({ where: { id }, include: { assignment: { select: { classId: true } } } });
     if (!s?.fileKey) throw Errors.notFound();
-    if (a.role === 'STUDENT' || a.role === 'PARENT') await this.access.assertStudent(a, s.studentId, 'view');
+    if (a.role === 'STUDENT' || a.role === 'PARENT') await this.access.assertStudent(a, s.studentId, a.role === 'PARENT' ? 'results' : 'view');
     else await this.access.assertClass(a, s.assignment.classId, 'assignments.manage');
     await sendStored(this.db, res, s.fileKey, s.fileName ?? 'submission', mimeOf(s.fileName ?? ''));
   }

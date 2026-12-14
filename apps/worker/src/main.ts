@@ -9,7 +9,7 @@
 import { PrismaClient, Prisma } from '@skh/database';
 import { buildAdapters, loadAdapters } from './adapters';
 import { runEvent, deliverOne, backoffMs } from './dispatch';
-import { occurrences, colomboDate } from '@skh/config';
+import { occurrences, missingOccurrences, existingRange, colomboDate } from '@skh/config';
 import { hostname } from 'node:os';
 
 const db = new PrismaClient();
@@ -88,9 +88,9 @@ async function scheduleReminders() {
   }
 }
 
-/** Keep 21 days of sessions generated for every active class (idempotent via unique scheduleId+startsAt). */
+/** Keep 21 days of sessions generated for every active class (idempotent: one per slot and week, unique scheduleId+startsAt). */
 let lastGeneration = 0;
-async function generateSessions() {
+export async function generateSessions() {
   if (Date.now() - lastGeneration < 3600_000) return;
   const from = colomboDate(new Date()), to = colomboDate(new Date(Date.now() + 21 * 86_400_000));
   const classes = await db.class.findMany({ where: { isActive: true }, include: { schedules: { where: { pausedAt: null } } } });
@@ -98,8 +98,10 @@ async function generateSessions() {
   for (const c of classes) {
     const hol = await db.holiday.findMany({ where: { date: { gte: new Date(from), lte: new Date(to) }, OR: [{ branchId: null }, { branchId: c.branchId }] } });
     const holidays = new Set(hol.map((h) => h.date.toISOString().slice(0, 10)));
+    const have = await db.classSession.findMany({ where: { scheduleId: { in: c.schedules.map((s) => s.id) }, startsAt: existingRange(from, to) }, select: { scheduleId: true, startsAt: true } });
     for (const s of c.schedules) {
-      const r = await db.classSession.createMany({ data: occurrences(s, from, to, holidays).map((o) => ({ classId: c.id, scheduleId: s.id, classroomId: s.classroomId, startsAt: o.startsAt, endsAt: o.endsAt })), skipDuplicates: true });
+      const missing = missingOccurrences(occurrences(s, from, to, holidays), have.filter((x) => x.scheduleId === s.id).map((x) => x.startsAt));
+      const r = await db.classSession.createMany({ data: missing.map((o) => ({ classId: c.id, scheduleId: s.id, classroomId: s.classroomId, startsAt: o.startsAt, endsAt: o.endsAt })), skipDuplicates: true });
       created += r.count;
     }
   }
@@ -111,15 +113,29 @@ async function generateSessions() {
  * Subscription-expiry and overdue-fee reminders. Runs at most every 30 minutes; dedupe keys make repeats harmless
  * (one expiry notice per subscription, one overdue reminder per invoice per ISO week).
  */
+const REMINDER_BATCH = 500;
+/** Every matching row in id order, a batch at a time, so a long list is never cut off. */
+async function inBatches(find: (afterId: string, take: number) => Promise<{ id: string }[]>, run: (rows: { id: string }[]) => Promise<unknown>) {
+  for (let after = ''; ;) {
+    const rows = await find(after, REMINDER_BATCH);
+    if (rows.length) await run(rows);
+    if (rows.length < REMINDER_BATCH) return;
+    after = rows[rows.length - 1].id;
+  }
+}
 let lastReminderRun = 0;
 export async function scheduleFinanceReminders(now = new Date()) {
   if (now.getTime() - lastReminderRun < 30 * 60_000) return;
-  const soon = await db.subscription.findMany({ where: { status: 'ACTIVE', endsAt: { gt: now, lte: new Date(now.getTime() + 3 * 86_400_000) } }, select: { id: true }, take: 500 });
-  if (soon.length) await db.outboxEvent.createMany({ data: soon.map((x) => ({ type: 'subscription.expiring', payload: { subscriptionId: x.id }, dedupeKey: `subscription.expiring:${x.id}` })), skipDuplicates: true });
+  await inBatches(
+    (after, take) => db.subscription.findMany({ where: { id: { gt: after }, status: 'ACTIVE', endsAt: { gt: now, lte: new Date(now.getTime() + 3 * 86_400_000) } }, select: { id: true }, orderBy: { id: 'asc' }, take }),
+    (rows) => db.outboxEvent.createMany({ data: rows.map((x) => ({ type: 'subscription.expiring', payload: { subscriptionId: x.id }, dedupeKey: `subscription.expiring:${x.id}` })), skipDuplicates: true }),
+  );
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const overdue = await db.invoice.findMany({ where: { status: { in: ['ISSUED', 'PARTIALLY_PAID'] }, dueDate: { lt: today } }, select: { id: true }, take: 500 });
   const week = `${now.getUTCFullYear()}-W${Math.ceil(((today.getTime() - Date.UTC(now.getUTCFullYear(), 0, 1)) / 86_400_000 + 1) / 7)}`;
-  if (overdue.length) await db.outboxEvent.createMany({ data: overdue.map((x) => ({ type: 'invoice.overdue', payload: { invoiceId: x.id, week }, dedupeKey: `invoice.overdue:${x.id}:${week}` })), skipDuplicates: true });
+  await inBatches(
+    (after, take) => db.invoice.findMany({ where: { id: { gt: after }, status: { in: ['ISSUED', 'PARTIALLY_PAID'] }, dueDate: { lt: today } }, select: { id: true }, orderBy: { id: 'asc' }, take }),
+    (rows) => db.outboxEvent.createMany({ data: rows.map((x) => ({ type: 'invoice.overdue', payload: { invoiceId: x.id, week }, dedupeKey: `invoice.overdue:${x.id}:${week}` })), skipDuplicates: true }),
+  );
   lastReminderRun = now.getTime();
 }
 

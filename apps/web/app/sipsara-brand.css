@@ -968,3 +968,42 @@
 .site-foot::before { content: none; }
 @media (min-width: 901px) { .sipsara-hero-copy { padding-top: 3.6rem; } }
 @media print { .gold-wave { display: none; } }
+
+/* ── Motion on the public website (SiteMotion.tsx does the scroll part) ──
+   Everything plays once and stops; "reduce motion" switches all of it off (globals.css). */
+[data-reveal]:not(.gold-wave) { opacity: 0; transform: translateY(26px); }
+.gold-wave-foot[data-reveal] { transform: scaleY(.35); transform-origin: bottom; }
+.site-foot-brand, .site-foot-nav { animation: none; }
+@keyframes hero-rise { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+@keyframes hero-zoom { from { scale: 1.07; } to { scale: 1; } }
+@keyframes hero-line { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes wave-drop { from { transform: translateY(-60%); } to { transform: none; } }
+.sipsara-hero-copy > * { animation: hero-rise .7s cubic-bezier(.2,.7,.2,1) backwards; }
+.sipsara-hero-copy > :nth-child(2) { animation-delay: .08s; }
+.sipsara-hero-copy > :nth-child(3) { animation-delay: .2s; }
+.sipsara-hero-copy > :nth-child(4) { animation-delay: .28s; }
+.sipsara-hero-copy > :nth-child(5) { animation-delay: .36s; }
+.sipsara-hero-copy h1::after { animation: hero-line .7s .75s ease-out backwards; }
+.sipsara-hero-stage::after { animation: hero-line 1.1s .4s ease-out backwards; }
+.sipsara-hero-photo-crop img { animation: hero-zoom 6s cubic-bezier(.2,.7,.2,1) backwards; }
+.sipsara-features > li { animation: hero-rise .6s cubic-bezier(.2,.7,.2,1) backwards; }
+.sipsara-features > :nth-child(1) { animation-delay: .4s; }
+.sipsara-features > :nth-child(2) { animation-delay: .48s; }
+.sipsara-features > :nth-child(3) { animation-delay: .56s; }
+.sipsara-features > :nth-child(4) { animation-delay: .64s; }
+.sipsara-features > :nth-child(5) { animation-delay: .72s; }
+.gold-wave-head path:first-of-type { animation: wave-drop .9s .1s cubic-bezier(.2,.7,.2,1) backwards; }
+
+.sipsara-site-head ~ main :is(.class-card, .grid > .panel) { transition: translate .25s ease, box-shadow .25s ease; }
+.sipsara-site-head ~ main :is(.class-banner > img, .class-banner-photo img) { transition: scale .5s ease; }
+.sipsara-site-head ~ main .btn { transition: translate .18s ease, scale .18s ease, box-shadow .18s ease, background-color .18s ease, filter .18s ease; }
+.sipsara-site-head ~ main .btn svg, .sipsara-features svg { transition: translate .2s ease; }
+.sipsara-site-head ~ main .btn:active { scale: .97; }
+@media (hover: hover) {
+  .sipsara-site-head ~ main :is(.class-card, .grid > .panel):hover { translate: 0 -6px; box-shadow: 0 18px 38px rgba(49, 13, 112, .16); }
+  .sipsara-site-head ~ main .class-card:hover :is(.class-banner > img, .class-banner-photo img) { scale: 1.05; }
+  .sipsara-site-head ~ main .btn:hover { translate: 0 -2px; }
+  .sipsara-hero-actions .btn-gold:hover svg { translate: 4px 0; }
+  .sipsara-features a:hover svg { translate: 0 -4px; }
+}
+@media print { [data-reveal] { opacity: 1 !important; transform: none !important; } }

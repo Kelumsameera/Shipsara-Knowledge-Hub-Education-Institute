@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { HelpButton } from "@/components/Help";
 import { useSearchParams } from "next/navigation";
-import { normalizeLkPhone } from "@skh/validation";
+import { isEmail, normalizeLkPhone } from "@skh/validation";
 import { useLocale, useT } from "@/lib/i18n";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { Field, AuthShell } from "@/components/Forms";
@@ -60,10 +60,12 @@ function Register() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [listFailed, setListFailed] = useState(false);
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
-    // Restore a draft saved before a connection drop (never includes consent).
-    const saved = sessionStorage.getItem(KEY);
+    // Restore a draft saved before a connection drop (never includes consent). A retry keeps what is on screen.
+    const saved = tries ? null : sessionStorage.getItem(KEY);
     if (saved)
       setF({
         ...EMPTY,
@@ -71,6 +73,8 @@ function Register() {
         consent: false,
         recordingConsent: false,
       });
+    setErr("");
+    setListFailed(false);
     api("/public/catalog")
       .then((r) => {
         setCat(r.data);
@@ -91,7 +95,7 @@ function Register() {
           classIds: [...new Set([...x.classIds, ...(preselect ? [preselect] : [])])].filter((id) => open.has(id)),
         }));
       })
-      .catch(() => {});
+      .catch(() => setListFailed(true));
     api("/public/courses")
       .then((r) => {
         setCourses(r.data);
@@ -100,8 +104,8 @@ function Register() {
           if (match) setF((x) => ({ ...x, courseIds: x.courseIds.includes(match.id) ? x.courseIds : [...x.courseIds, match.id] }));
         }
       })
-      .catch(() => {});
-  }, [preselect, coursePreselect, t]);
+      .catch(() => setListFailed(true));
+  }, [preselect, coursePreselect, t, tries]);
   useEffect(() => {
     const { consent, recordingConsent, ...rest } = f;
     sessionStorage.setItem(KEY, JSON.stringify(rest));
@@ -123,6 +127,7 @@ function Register() {
     if (s === 1) {
       if (f.gName.trim().length < 2) e.gName = t("validation.required");
       if (!normalizeLkPhone(f.gPhone)) e.gPhone = t("validation.phone");
+      if (f.gEmail.trim() && !isEmail(f.gEmail.trim())) e.gEmail = t("validation.email");
     }
     if (s === 3 && !f.consent) e.consent = t("validation.consentRequired");
     setErrors(e);
@@ -151,7 +156,7 @@ function Register() {
           guardian: {
             fullName: f.gName,
             phone: f.gPhone,
-            email: f.gEmail || undefined,
+            email: f.gEmail.trim() || undefined,
             relation: f.gRelation,
           },
         },
@@ -192,7 +197,7 @@ function Register() {
         <>
           <ol
             className="row reg-steps"
-            aria-label="Steps"
+            aria-label={t("web.howTitle")}
             style={{ listStyle: "none", padding: 0, marginBottom: "1rem" }}
           >
             {steps.map((s, i) => (
@@ -215,6 +220,14 @@ function Register() {
           {err && (
             <div className="alert alert-bad" role="alert">
               {err}
+            </div>
+          )}
+          {(listFailed || (step === 0 && !cat && err)) && (
+            <div className="alert alert-warn load-problem" role="alert">
+              <span>{t("web.loadProblem")}</span>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTries(tries + 1)}>
+                {t("actions.retry")}
+              </button>
             </div>
           )}
 
@@ -317,6 +330,7 @@ function Register() {
                 icon="mail"
                 value={f.gEmail}
                 onChange={set("gEmail")}
+                error={errors.gEmail}
                 autoComplete="email"
               />
               <div className="field">
@@ -366,7 +380,7 @@ function Register() {
                   ))}
                 </div>
               )}
-              {visible.length === 0 && (
+              {visible.length === 0 && !listFailed && (
                 <p className="muted">{t("web.noClasses")}</p>
               )}
               {visible.map((c) => (
@@ -415,7 +429,18 @@ function Register() {
                 <dd style={{ margin: "0 0 .75rem" }}>
                   {f.gName} · {f.gPhone}
                 </dd>
-                <dt className="muted">{t("web.regClasses")}</dt>
+                {f.courseIds.length > 0 && (
+                  <>
+                    <dt className="muted">{t("web.courses")}</dt>
+                    <dd style={{ margin: "0 0 .75rem" }}>
+                      {courses
+                        .filter((c) => f.courseIds.includes(c.id))
+                        .map((c) => (si ? c.titleSi || c.titleEn : c.titleEn))
+                        .join(", ")}
+                    </dd>
+                  </>
+                )}
+                <dt className="muted">{t("web.classesTitle")}</dt>
                 <dd style={{ margin: 0 }}>
                   {classes
                     .filter((c) => f.classIds.includes(c.id))

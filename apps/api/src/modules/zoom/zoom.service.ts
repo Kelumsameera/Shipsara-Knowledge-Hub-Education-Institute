@@ -11,10 +11,12 @@ import {
   encrypt,
   decrypt,
   safeEqual,
-  emit,
+  audit,
+  type Tx,
 } from "../../common/core";
 import { getIntegration } from "../../common/integrations";
 import { classHasRecordingConsent } from "../../common/recording-consent";
+import { withLease } from "../health/lease";
 
 interface ZoomSecrets {
   accountId: string;
@@ -40,6 +42,10 @@ export interface CreatedMeeting {
   passcode: string | null;
   isDev: boolean;
 }
+
+/** Session states in which the class no longer takes place at its time. */
+export const INACTIVE = ["CANCELLED", "RESCHEDULED"] as const;
+class DuplicateEvent extends Error {}
 
 const ZOOM_TIMEOUT_MS = 15_000;
 const ZOOM_RETRIES = 2;
@@ -184,7 +190,7 @@ export class ZoomService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if (process.env.ZOOM_SYNC_DISABLED === "true") return;
-    // Reconcile every 10 minutes; a Postgres advisory lock keeps multiple API instances from doing it twice.
+    // Reconcile every 10 minutes; a lease keeps multiple API instances from doing it twice.
     this.timer = setInterval(
       () => this.reconcile().catch((e) => this.log.error(e.message)),
       10 * 60_000,
@@ -240,172 +246,173 @@ export class ZoomService implements OnModuleInit, OnModuleDestroy {
 
   /** Create meetings for upcoming online/hybrid sessions; drop meetings of cancelled sessions; follow time changes. */
   async reconcile(horizonDays = 7) {
-    const [{ locked }] = await this.db.$queryRaw<
-      { locked: boolean }[]
-    >`SELECT pg_try_advisory_lock(726001) AS locked`;
-    if (!locked) return { skipped: true };
-    try {
-      const { i, api } = await this.api();
-      const now = new Date(),
-        until = new Date(Date.now() + horizonDays * 86_400_000);
-      const sessions = await this.db.classSession.findMany({
-        where: {
-          startsAt: { gte: new Date(now.getTime() - 3600_000), lte: until },
-          status: { in: ["SCHEDULED", "READY"] },
-          zoomMeeting: null,
-          class: { mode: { in: ["ONLINE", "HYBRID"] }, isActive: true },
-        },
-        include: {
-          class: {
-            select: {
-              nameEn: true,
-              teachers: {
-                orderBy: { isPrimary: "desc" },
-                select: { teacher: { select: { zoomUserEmail: true } } },
-              },
+    const run = await withLease(this.db, "zoom.reconcile.lease", () =>
+      this.reconcileNow(horizonDays),
+    );
+    if (run) return run.result;
+    this.log.warn("reconcile skipped: another run is still in progress");
+    return { skipped: true };
+  }
+
+  private async reconcileNow(horizonDays: number) {
+    const { i, api } = await this.api();
+    const now = new Date(),
+      until = new Date(Date.now() + horizonDays * 86_400_000);
+    const sessions = await this.db.classSession.findMany({
+      where: {
+        startsAt: { gte: new Date(now.getTime() - 3600_000), lte: until },
+        status: { in: ["SCHEDULED", "READY"] },
+        zoomMeeting: null,
+        class: { mode: { in: ["ONLINE", "HYBRID"] }, isActive: true },
+      },
+      include: {
+        class: {
+          select: {
+            nameEn: true,
+            teachers: {
+              orderBy: { isPrimary: "desc" },
+              select: { teacher: { select: { zoomUserEmail: true } } },
             },
           },
         },
-        take: 200,
-      });
-      let created = 0,
-        failed = 0;
-      for (const s of sessions) {
-        const spec: MeetingSpec = {
-          topic: `${s.class.nameEn} — Sipsara Knowledge Hub`,
-          startsAt: s.startsAt,
-          durationMin: Math.round(
-            (s.endsAt.getTime() - s.startsAt.getTime()) / 60_000,
-          ),
-          host:
-            s.class.teachers[0]?.teacher.zoomUserEmail ||
-            i.config.defaultHost ||
-            "me",
-        };
-        try {
-          const m = api ? await api.create(spec) : this.devMeeting(s.id);
-          await this.db.zoomMeeting.create({
-            data: {
-              sessionId: s.id,
-              externalId: m.externalId,
-              joinUrl: m.joinUrl,
-              startUrlEnc: encrypt(m.startUrl),
-              passcode: m.passcode,
-              isDev: m.isDev,
-              scheduledFor: s.startsAt,
-              durationMin: spec.durationMin,
-              hostUser: spec.host,
-              lastSyncedAt: new Date(),
-            },
-          });
-          created++;
-        } catch (e) {
-          failed++;
-          this.log.warn(
-            `create failed for session ${s.id}: ${(e as Error).message}`,
-          );
-        }
-      }
-      // Cancelled/rescheduled sessions: remove the Zoom meeting so nobody joins an abandoned room.
-      const dead = await this.db.zoomMeeting.findMany({
-        where: {
-          status: { notIn: ["CANCELLED", "ENDED"] },
-          isManualLink: false,
-          session: { status: { in: ["CANCELLED", "RESCHEDULED"] } },
-        },
-      });
-      for (const m of dead) {
-        try {
-          if (api && !m.isDev && m.externalId) await api.remove(m.externalId);
-          await this.db.zoomMeeting.update({
-            where: { id: m.id },
-            data: { status: "CANCELLED", lastSyncedAt: new Date() },
-          });
-        } catch (e) {
-          this.log.warn(`delete failed ${m.id}: ${(e as Error).message}`);
-        }
-      }
-      // Classes switched off: their coming weekly sessions already have a meeting here, so both go together.
-      // The weekly times remain, and the generator adds the sessions again when the class is switched on.
-      const off = await this.db.zoomMeeting.findMany({
-        where: {
-          status: "SCHEDULED",
-          isManualLink: false,
-          session: {
-            status: "SCHEDULED",
-            startsAt: { gt: now },
-            scheduleId: { not: null },
-            attendanceOpen: false,
-            attendanceEvents: { none: {} },
-            class: { isActive: false },
-          },
-        },
-      });
-      for (const m of off) {
-        try {
-          if (api && !m.isDev && m.externalId) await api.remove(m.externalId);
-          await this.db.classSession.deleteMany({
-            where: { id: m.sessionId, status: "SCHEDULED" },
-          });
-        } catch (e) {
-          this.log.warn(`delete failed ${m.id}: ${(e as Error).message}`);
-        }
-      }
-      // Time changes on the same session (e.g. substitute arrangements edited in place).
-      const moved = await this.db.zoomMeeting.findMany({
-        where: {
-          status: "SCHEDULED",
-          isManualLink: false,
-          session: {
-            status: { in: ["SCHEDULED", "READY"] },
-            startsAt: { gte: now },
-          },
-        },
-        include: {
-          session: { include: { class: { select: { nameEn: true } } } },
-        },
-      });
-      let updated = 0;
-      for (const m of moved.filter(
-        (x) => x.scheduledFor?.getTime() !== x.session.startsAt.getTime(),
-      )) {
-        const durationMin = Math.round(
-          (m.session.endsAt.getTime() - m.session.startsAt.getTime()) / 60_000,
-        );
-        try {
-          if (api && !m.isDev && m.externalId)
-            await api.update(m.externalId, {
-              startsAt: m.session.startsAt,
-              durationMin,
-              topic: `${m.session.class.nameEn} — Sipsara Knowledge Hub`,
-            });
-          await this.db.zoomMeeting.update({
-            where: { id: m.id },
-            data: {
-              scheduledFor: m.session.startsAt,
-              durationMin,
-              lastSyncedAt: new Date(),
-            },
-          });
-          updated++;
-        } catch (e) {
-          this.log.warn(`update failed ${m.id}: ${(e as Error).message}`);
-        }
-      }
-      if (created || dead.length || off.length || updated || failed)
-        this.log.log(
-          `reconcile: created ${created}, cancelled ${dead.length}, switched off ${off.length}, updated ${updated}, failed ${failed}`,
-        );
-      return {
-        created,
-        cancelled: dead.length,
-        updated,
-        failed,
-        mode: api ? "LIVE" : "DEV",
+      },
+      take: 200,
+    });
+    let created = 0,
+      failed = 0;
+    for (const s of sessions) {
+      const spec: MeetingSpec = {
+        topic: `${s.class.nameEn} — Sipsara Knowledge Hub`,
+        startsAt: s.startsAt,
+        durationMin: Math.round(
+          (s.endsAt.getTime() - s.startsAt.getTime()) / 60_000,
+        ),
+        host:
+          s.class.teachers[0]?.teacher.zoomUserEmail ||
+          i.config.defaultHost ||
+          "me",
       };
-    } finally {
-      await this.db.$queryRaw`SELECT pg_advisory_unlock(726001)`;
+      try {
+        const m = api ? await api.create(spec) : this.devMeeting(s.id);
+        await this.db.zoomMeeting.create({
+          data: {
+            sessionId: s.id,
+            externalId: m.externalId,
+            joinUrl: m.joinUrl,
+            startUrlEnc: encrypt(m.startUrl),
+            passcode: m.passcode,
+            isDev: m.isDev,
+            scheduledFor: s.startsAt,
+            durationMin: spec.durationMin,
+            hostUser: spec.host,
+            lastSyncedAt: new Date(),
+          },
+        });
+        created++;
+      } catch (e) {
+        failed++;
+        this.log.warn(
+          `create failed for session ${s.id}: ${(e as Error).message}`,
+        );
+      }
     }
+    // Cancelled/rescheduled sessions: remove the Zoom meeting so nobody joins an abandoned room.
+    const dead = await this.db.zoomMeeting.findMany({
+      where: {
+        status: { notIn: ["CANCELLED", "ENDED"] },
+        isManualLink: false,
+        session: { status: { in: ["CANCELLED", "RESCHEDULED"] } },
+      },
+    });
+    for (const m of dead) {
+      try {
+        if (api && !m.isDev && m.externalId) await api.remove(m.externalId);
+        await this.db.zoomMeeting.update({
+          where: { id: m.id },
+          data: { status: "CANCELLED", lastSyncedAt: new Date() },
+        });
+      } catch (e) {
+        this.log.warn(`delete failed ${m.id}: ${(e as Error).message}`);
+      }
+    }
+    // Classes switched off: their coming weekly sessions already have a meeting here, so both go together.
+    // The weekly times remain, and the generator adds the sessions again when the class is switched on.
+    const off = await this.db.zoomMeeting.findMany({
+      where: {
+        status: "SCHEDULED",
+        isManualLink: false,
+        session: {
+          status: "SCHEDULED",
+          startsAt: { gt: now },
+          scheduleId: { not: null },
+          attendanceOpen: false,
+          attendanceEvents: { none: {} },
+          class: { isActive: false },
+        },
+      },
+    });
+    for (const m of off) {
+      try {
+        if (api && !m.isDev && m.externalId) await api.remove(m.externalId);
+        await this.db.classSession.deleteMany({
+          where: { id: m.sessionId, status: "SCHEDULED" },
+        });
+      } catch (e) {
+        this.log.warn(`delete failed ${m.id}: ${(e as Error).message}`);
+      }
+    }
+    // Time changes on the same session (e.g. substitute arrangements edited in place).
+    const moved = await this.db.zoomMeeting.findMany({
+      where: {
+        status: "SCHEDULED",
+        isManualLink: false,
+        session: {
+          status: { in: ["SCHEDULED", "READY"] },
+          startsAt: { gte: now },
+        },
+      },
+      include: {
+        session: { include: { class: { select: { nameEn: true } } } },
+      },
+    });
+    let updated = 0;
+    for (const m of moved.filter(
+      (x) => x.scheduledFor?.getTime() !== x.session.startsAt.getTime(),
+    )) {
+      const durationMin = Math.round(
+        (m.session.endsAt.getTime() - m.session.startsAt.getTime()) / 60_000,
+      );
+      try {
+        if (api && !m.isDev && m.externalId)
+          await api.update(m.externalId, {
+            startsAt: m.session.startsAt,
+            durationMin,
+            topic: `${m.session.class.nameEn} — Sipsara Knowledge Hub`,
+          });
+        await this.db.zoomMeeting.update({
+          where: { id: m.id },
+          data: {
+            scheduledFor: m.session.startsAt,
+            durationMin,
+            lastSyncedAt: new Date(),
+          },
+        });
+        updated++;
+      } catch (e) {
+        this.log.warn(`update failed ${m.id}: ${(e as Error).message}`);
+      }
+    }
+    if (created || dead.length || off.length || updated || failed)
+      this.log.log(
+        `reconcile: created ${created}, cancelled ${dead.length}, switched off ${off.length}, updated ${updated}, failed ${failed}`,
+      );
+    return {
+      created,
+      cancelled: dead.length,
+      updated,
+      failed,
+      mode: api ? "LIVE" : "DEV",
+    };
   }
 
   private devMeeting(sessionId: string): CreatedMeeting {
@@ -483,61 +490,108 @@ export class ZoomService implements OnModuleInit, OnModuleDestroy {
       where: { provider_externalId: { provider: "ZOOM", externalId } },
     });
     if (seen) return { duplicate: true };
-    await this.db.webhookEvent.create({
-      data: {
-        provider: "ZOOM",
-        externalId,
-        payload: {
-          event: body.event,
-          meetingId: String(body.payload?.object?.id ?? ""),
-        },
-      },
-    });
+    // Read before the transaction: it needs its own query and never changes within one event.
+    const recordingConfirmed =
+      body.event === "recording.completed" &&
+      String((await this.integration()).config.recordingConsentConfirmed) ===
+        "true";
+    try {
+      // The "seen" row and the changes commit together, so when anything fails Zoom's retry is processed again.
+      return await this.db.$transaction(async (tx) => {
+        await tx.webhookEvent
+          .create({
+            data: {
+              provider: "ZOOM",
+              externalId,
+              payload: {
+                event: body.event,
+                meetingId: String(body.payload?.object?.id ?? ""),
+              },
+              processedAt: new Date(),
+            },
+          })
+          .catch((e) => {
+            throw (e as { code?: string }).code === "P2002"
+              ? new DuplicateEvent()
+              : e;
+          });
+        return this.applyEvent(tx, body, recordingConfirmed);
+      });
+    } catch (e) {
+      if (e instanceof DuplicateEvent) return { duplicate: true };
+      throw e;
+    }
+  }
+
+  private async applyEvent(
+    tx: Tx,
+    body: { event: string; payload: any; event_ts?: number },
+    recordingConfirmed: boolean,
+  ) {
     const obj = body.payload?.object ?? {};
     const m = obj.id
-      ? await this.db.zoomMeeting.findUnique({
+      ? await tx.zoomMeeting.findUnique({
           where: { externalId: String(obj.id) },
           include: { session: true },
         })
       : null;
     if (!m) return { ignored: true };
+    // A cancelled or moved class stays so, and its meeting row is left for reconcile to remove the room.
+    const activeMeeting = {
+      id: m.id,
+      session: { status: { notIn: [...INACTIVE] } },
+    };
     switch (body.event) {
       case "meeting.started":
-        await this.db.$transaction([
-          this.db.zoomMeeting.update({
-            where: { id: m.id },
-            data: { status: "LIVE" },
-          }),
-          this.db.classSession.update({
-            where: { id: m.sessionId },
-            data: { status: "LIVE" },
-          }),
-        ]);
+        await tx.zoomMeeting.updateMany({
+          where: activeMeeting,
+          data: { status: "LIVE" },
+        });
+        await tx.classSession.updateMany({
+          where: { id: m.sessionId, status: { in: ["SCHEDULED", "READY"] } },
+          data: { status: "LIVE" },
+        });
         break;
-      case "meeting.ended":
-        await this.db.$transaction([
-          this.db.zoomMeeting.update({
-            where: { id: m.id },
-            data: { status: "ENDED" },
-          }),
-          this.db.classSession.update({
-            where: { id: m.sessionId },
-            data: { status: "COMPLETED" },
-          }),
-        ]);
+      case "meeting.ended": {
+        const endedAt = new Date(Number(body.event_ts) || Date.now());
+        if (endedAt < m.session.startsAt) {
+          // A test run before the class: it still has to take place.
+          await tx.zoomMeeting.updateMany({
+            where: activeMeeting,
+            data: { status: "SCHEDULED" },
+          });
+          await tx.classSession.updateMany({
+            where: { id: m.sessionId, status: "LIVE" },
+            data: { status: "SCHEDULED" },
+          });
+          break;
+        }
+        await tx.zoomMeeting.updateMany({
+          where: activeMeeting,
+          data: { status: "ENDED" },
+        });
+        await tx.classSession.updateMany({
+          where: {
+            id: m.sessionId,
+            status: { in: ["SCHEDULED", "READY", "LIVE"] },
+          },
+          data: { status: "COMPLETED" },
+        });
         break;
+      }
       case "meeting.participant_joined":
       case "meeting.participant_left": {
         const p = obj.participant ?? {};
-        const key = `${p.participant_uuid ?? p.user_id ?? p.user_name}:${p.join_time ?? ""}`;
-        const user = p.email
-          ? await this.db.user.findFirst({
-              where: { email: String(p.email).toLowerCase() },
-              select: { student: { select: { id: true } } },
-            })
-          : null;
+        const who = `${p.participant_uuid ?? p.user_id ?? p.user_name}:`;
+        const key = `${who}${p.join_time ?? ""}`;
         if (body.event === "meeting.participant_joined") {
-          await this.db.onlineAttendance.upsert({
+          const user = p.email
+            ? await tx.user.findFirst({
+                where: { email: String(p.email).toLowerCase() },
+                select: { student: { select: { id: true } } },
+              })
+            : null;
+          await tx.onlineAttendance.upsert({
             where: { externalKey: key },
             create: {
               meetingId: m.id,
@@ -549,12 +603,24 @@ export class ZoomService implements OnModuleInit, OnModuleDestroy {
             update: {},
           });
         } else {
-          const row = await this.db.onlineAttendance.findUnique({
-            where: { externalKey: key },
-          });
+          // Leave events carry only leave_time, so the participant's latest open row is the one that ends.
+          const row =
+            (p.join_time
+              ? await tx.onlineAttendance.findUnique({
+                  where: { externalKey: key },
+                })
+              : null) ??
+            (await tx.onlineAttendance.findFirst({
+              where: {
+                meetingId: m.id,
+                leftAt: null,
+                externalKey: { startsWith: who },
+              },
+              orderBy: { joinedAt: "desc" },
+            }));
           if (row) {
             const left = new Date(p.leave_time ?? Date.now());
-            await this.db.onlineAttendance.update({
+            await tx.onlineAttendance.update({
               where: { id: row.id },
               data: {
                 leftAt: left,
@@ -568,8 +634,25 @@ export class ZoomService implements OnModuleInit, OnModuleDestroy {
         }
         break;
       }
-      case "recording.completed":
-        await this.db.zoomMeeting.update({
+      case "recording.completed": {
+        // The host can record by hand even when automatic recording is off, so consent is checked here too.
+        const reason = !recordingConfirmed
+          ? "NOT_CONFIRMED"
+          : !(await classHasRecordingConsent(tx, m.session.classId))
+            ? "CONSENT_MISSING"
+            : null;
+        if (reason) {
+          await audit(
+            tx,
+            null,
+            "meeting.recording_withheld",
+            "ClassSession",
+            m.sessionId,
+            { reason },
+          );
+          break;
+        }
+        await tx.zoomMeeting.update({
           where: { id: m.id },
           data: {
             recordingUrl: obj.share_url ?? null,
@@ -577,15 +660,19 @@ export class ZoomService implements OnModuleInit, OnModuleDestroy {
               obj.recording_play_passcode ?? obj.password ?? null,
           },
         });
-        await this.db.$transaction(async (tx) =>
-          emit(
-            tx,
-            "class.recording_ready",
-            { sessionId: m.sessionId },
-            `recording:${m.id}`,
-          ),
-        );
+        // Zoom sends one event per recording part; families are told once and the newest link is kept.
+        await tx.outboxEvent.createMany({
+          data: [
+            {
+              type: "class.recording_ready",
+              payload: { sessionId: m.sessionId },
+              dedupeKey: `recording:${m.id}`,
+            },
+          ],
+          skipDuplicates: true,
+        });
         break;
+      }
     }
     return { ok: true };
   }

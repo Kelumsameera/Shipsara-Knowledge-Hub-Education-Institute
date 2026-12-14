@@ -18,17 +18,20 @@ if (!target || !['postgres:', 'postgresql:'].includes(target.protocol) ||
   throw new Error('TEST_DATABASE_URL must specify a local PostgreSQL server and the /skh_test database namespace.');
 }
 
-const suiteDir = path.join(root, 'tests/e2e');
-const available = readdirSync(suiteDir).filter((name) => name.endsWith('.mjs') && !name.startsWith('_'));
-const suites = process.argv.length > 2 ? process.argv.slice(2).map((name) => name + '.mjs') : available;
-if (suites.some((suite) => !available.includes(suite))) throw new Error('Unknown E2E suite.');
+// `--web` also builds the website and runs the browser suites in tests/web against it.
+const web = process.argv.includes('--web');
+const named = process.argv.slice(2).filter((name) => !name.startsWith('--'));
+const suiteDir = path.join(root, web ? 'tests/web' : 'tests/e2e');
+const available = readdirSync(suiteDir).filter((name) => name.endsWith('.mjs') && !name.startsWith('_') && name !== 'hold.mjs');
+const suites = named.length ? named.map((name) => name + '.mjs') : available;
+if (suites.some((suite) => !available.includes(suite) && !(web && suite === 'hold.mjs'))) throw new Error('Unknown E2E suite.');
 
 const marker = randomBytes(16).toString('hex');
 const database = 'skh_test_' + marker;
 target.pathname = '/postgres';
 const maintenance = new PrismaClient({ datasourceUrl: target.href });
 target.pathname = '/' + database;
-const port = await new Promise((resolve, reject) => {
+const freePort = () => new Promise((resolve, reject) => {
   const listener = net.createServer();
   listener.once('error', reject);
   listener.listen(0, '127.0.0.1', () => {
@@ -36,6 +39,7 @@ const port = await new Promise((resolve, reject) => {
     listener.close(() => resolve(port));
   });
 });
+const port = await freePort();
 
 const scratch = mkdtempSync(path.join(os.tmpdir(), 'skh-e2e-'));
 const env = {
@@ -67,6 +71,17 @@ const env = {
   } : {}),
 };
 
+if (web) Object.assign(env, {
+  // The website signs the visitor address with this; the API checks it. Both sides need the same value.
+  EMAIL_RELAY_SECRET: randomBytes(32).toString('hex'),
+  WEB: `http://127.0.0.1:${await freePort()}`,
+  WEB_SHOTS: process.env.WEB_SHOTS ?? path.join(scratch, 'screenshots'),
+  API_INTERNAL_URL: `http://127.0.0.1:${port}`,
+  NEXT_DIST_DIR: '.next-check',
+  NEXT_TELEMETRY_DISABLED: '1',
+  ...(process.env.CHROME_PATH ? { CHROME_PATH: process.env.CHROME_PATH } : {}),
+});
+
 const children = [];
 let interrupted = false;
 function stopChildren() {
@@ -81,11 +96,11 @@ function interrupt() {
 process.on('SIGINT', interrupt);
 process.on('SIGTERM', interrupt);
 
-function start(cwd, args, log) {
+function start(cwd, args, log, extra = {}, label) {
   if (interrupted) throw new Error('E2E run interrupted.');
   const fd = log ? openSync(log, 'w', 0o600) : undefined;
   const child = spawn(process.execPath, args, {
-    cwd, env, stdio: fd === undefined ? 'inherit' : ['ignore', fd, fd],
+    cwd, env: { ...env, ...extra }, stdio: fd === undefined ? 'inherit' : ['ignore', fd, fd],
   });
   if (fd !== undefined) closeSync(fd);
   const done = new Promise((resolve) => {
@@ -96,8 +111,8 @@ function start(cwd, args, log) {
   return done;
 }
 
-async function run(cwd, args) {
-  if (await start(cwd, args)) throw new Error(`${args[0]} failed`);
+async function run(cwd, args, log, extra) {
+  if (await start(cwd, args, log, extra)) throw new Error(`${args[0]} failed`);
 }
 
 let created = false;
@@ -126,9 +141,24 @@ try {
     if (attempt >= 59) throw new Error('Isolated API failed to start.');
     await delay(500);
   }
+  if (web) {
+    const webDir = path.join(root, 'apps/web'); const next = 'node_modules/next/dist/bin/next'; const production = { NODE_ENV: 'production', PUBLIC_WEB_URL: env.WEB };
+    console.log('Building the website…');
+    for (const name of ['config', 'validation', 'i18n', 'types']) await run(path.join(root, 'packages', name), [path.join(root, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.json']);
+    await run(webDir, [next, 'build'], path.join(scratch, 'web-build.log'), production);
+    start(webDir, [next, 'start', '-H', '127.0.0.1', '-p', new URL(env.WEB).port], path.join(scratch, 'web.log'), production);
+    for (let attempt = 0; ; attempt++) {
+      if (interrupted) throw new Error('E2E run interrupted.');
+      if ((await fetch(env.WEB + '/robots.txt', { signal: AbortSignal.timeout(2_000) }).catch(() => null))?.ok) break;
+      if (attempt >= 59) throw new Error('The website failed to start.');
+      await delay(500);
+    }
+    console.log(`Website ${env.WEB}, API ${env.API}, screenshots ${env.WEB_SHOTS}`);
+  }
   const failed = [];
-  for (const suite of suites) {
-    if (await start(root, [path.join(suiteDir, suite)])) failed.push(suite);
+  for (const [index, suite] of suites.entries()) {
+    const suiteIp = `127.0.0.${index + 1}`;
+    if (await start(root, [path.join(suiteDir, suite)], undefined, { API: `http://${suiteIp}:${port}/api/v1` })) failed.push(suite);
   }
   if (failed.length) throw new Error(`Failed E2E suites: ${failed.join(', ')}`);
 } catch (error) {

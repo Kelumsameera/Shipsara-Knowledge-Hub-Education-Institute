@@ -33,9 +33,33 @@ export class ExamsService {
     return e;
   }
 
+  /** A teacher may only set an exam on their own course (same rule as editing it); other staff are not limited to one. */
+  async assertCourse(a: AuthContext, courseId: string) {
+    if (a.role !== 'TEACHER' && a.role !== 'ASSISTANT_TEACHER') return;
+    const c = await this.db.course.findUnique({ where: { id: courseId }, select: { teacherId: true } });
+    if (!c || !a.teacherId || c.teacherId !== a.teacherId) throw Errors.forbidden('NOT_ASSIGNED');
+  }
+
+  /** The exam as it is now, locked until the transaction ends, so marks, approval and publication never overlap. */
+  async lock(tx: Tx, examId: string) {
+    await tx.$queryRaw`SELECT id FROM "Examination" WHERE id = ${examId} FOR UPDATE`;
+    return tx.examination.findUniqueOrThrow({ where: { id: examId }, include: { class: { select: { nameEn: true, nameSi: true } } } });
+  }
+
   /** Approval covers the marks as they were. Any later change needs a fresh approval before publishing. */
-  async withdrawApproval(e: { id: string; approvedAt: Date | null }, tx: Tx = this.db) {
-    if (e.approvedAt) await tx.examination.update({ where: { id: e.id }, data: { approvedAt: null, approvedById: null } });
+  async withdrawApproval(examId: string, tx: Tx) {
+    await tx.examination.updateMany({ where: { id: examId, approvedAt: { not: null } }, data: { approvedAt: null, approvedById: null } });
+  }
+
+  /** Online results were built from the answers as they were. Once those change, results must be computed (and approved) again. */
+  async reopenMarking(examId: string, tx: Tx) {
+    await tx.examination.updateMany({ where: { id: examId, status: 'REVIEW' }, data: { status: 'MARKING', approvedAt: null, approvedById: null } });
+  }
+
+  /** Online results are final only when the exam has closed and nobody (extra time included) is still writing. */
+  private async assertFinished(tx: Tx, e: { id: string; isOnline: boolean; endsAt: Date | null }) {
+    if (!e.isOnline) return;
+    if ((e.endsAt && e.endsAt > new Date()) || (await tx.examAttempt.count({ where: { examinationId: e.id, submittedAt: null } }))) throw Errors.conflict('EXAM_STILL_OPEN');
   }
 
   async recomputeTotal(tx: Tx, examId: string) {
@@ -74,6 +98,7 @@ export class ExamsService {
         if (ans) await tx.examAnswer.update({ where: { id: ans.id }, data: { awardedMarks: m } });
         else await tx.examAnswer.create({ data: { attemptId, examQuestionId: q.id, answer: null, awardedMarks: 0 } });
       }
+      await this.reopenMarking(attempt.examinationId, tx);
       return tx.examAttempt.update({ where: { id: attemptId }, data: { submittedAt: at, autoScore: auto } });
     });
   }
@@ -83,46 +108,64 @@ export class ExamsService {
     const e = await this.assertExamStaff(a, examId, 'exams.mark');
     if (!e.isOnline) return this.toReview(a, examId); // physical exam marks are entered directly as results
     await this.finalizeExpired(examId);
-    const attempts = await this.db.examAttempt.findMany({ where: { examinationId: examId, submittedAt: { not: null } }, include: { answers: true } });
-    const qCount = await this.db.examQuestion.count({ where: { examinationId: examId } });
-    const unmarked = attempts.filter((t) => t.answers.length < qCount || t.answers.some((x) => x.awardedMarks === null)).length;
-    if (unmarked) throw Errors.conflict('UNMARKED_ANSWERS', [{ attempts: unmarked }]);
-    const scheme = e.gradingSchemeId ? await this.db.gradingScheme.findUnique({ where: { id: e.gradingSchemeId } }) : null;
-    const best = new Map<string, number>();
-    for (const t of attempts) { const s = t.answers.reduce((n, x) => n + (x.awardedMarks ?? 0), 0); best.set(t.studentId, Math.max(best.get(t.studentId) ?? 0, s)); }
-    await this.db.$transaction(async (tx) => {
+    return this.db.$transaction(async (tx) => {
+      const now = await this.lock(tx, examId);
+      if (now.status === 'PUBLISHED') throw Errors.conflict('RESULTS_PUBLISHED');
+      await this.assertFinished(tx, now);
+      const attempts = await tx.examAttempt.findMany({ where: { examinationId: examId, submittedAt: { not: null } }, include: { answers: true } });
+      const qCount = await tx.examQuestion.count({ where: { examinationId: examId } });
+      const unmarked = attempts.filter((t) => t.answers.length < qCount || t.answers.some((x) => x.awardedMarks === null)).length;
+      if (unmarked) throw Errors.conflict('UNMARKED_ANSWERS', [{ attempts: unmarked }]);
+      const scheme = e.gradingSchemeId ? await tx.gradingScheme.findUnique({ where: { id: e.gradingSchemeId } }) : null;
+      const best = new Map<string, number>();
+      for (const t of attempts) { const s = t.answers.reduce((n, x) => n + (x.awardedMarks ?? 0), 0); best.set(t.studentId, Math.max(best.get(t.studentId) ?? 0, s)); }
       for (const [studentId, marks] of best) {
         const grade = gradeFor(scheme?.bands as Band[] | undefined, marks, e.totalMarks);
         await tx.examResult.upsert({ where: { examinationId_studentId: { examinationId: examId, studentId } }, create: { examinationId: examId, studentId, marks, totalMarks: e.totalMarks, grade, enteredById: a.userId }, update: { marks, totalMarks: e.totalMarks, grade, enteredById: a.userId } });
       }
       await tx.examination.update({ where: { id: examId }, data: { status: 'REVIEW', approvedAt: null, approvedById: null } });
       await audit(tx, a, 'exam.results_computed', 'Examination', examId, { students: best.size });
-    });
-    return { students: best.size };
+      return { students: best.size };
+    }, { timeout: 30_000 });
   }
 
   private async toReview(a: AuthContext, examId: string) {
-    const n = await this.db.examResult.count({ where: { examinationId: examId } });
-    if (!n) throw Errors.conflict('NO_RESULTS');
-    await this.db.examination.update({ where: { id: examId }, data: { status: 'REVIEW' } });
-    await audit(this.db, a, 'exam.sent_for_review', 'Examination', examId, { students: n });
-    return { students: n };
+    return this.db.$transaction(async (tx) => {
+      const now = await this.lock(tx, examId);
+      if (now.status === 'PUBLISHED') throw Errors.conflict('RESULTS_PUBLISHED');
+      const n = await tx.examResult.count({ where: { examinationId: examId } });
+      if (!n) throw Errors.conflict('NO_RESULTS');
+      await tx.examination.update({ where: { id: examId }, data: { status: 'REVIEW' } });
+      await audit(tx, a, 'exam.sent_for_review', 'Examination', examId, { students: n });
+      return { students: n };
+    });
+  }
+
+  async approve(a: AuthContext, examId: string) {
+    return this.db.$transaction(async (tx) => {
+      const e = await this.lock(tx, examId);
+      if (e.status !== 'REVIEW') throw Errors.conflict('NOT_IN_REVIEW');
+      const r = await tx.examination.update({ where: { id: examId }, data: { approvedById: a.userId, approvedAt: new Date() } });
+      await audit(tx, a, 'exam.results_approved', 'Examination', examId);
+      return r;
+    });
   }
 
   async publish(a: AuthContext, examId: string) {
-    const e = await this.db.examination.findUnique({ where: { id: examId }, include: { class: { select: { nameEn: true, nameSi: true } } } });
-    if (!e) throw Errors.notFound();
-    if (e.status !== 'REVIEW') throw Errors.conflict('NOT_IN_REVIEW');
-    if (!e.approvedAt) throw Errors.conflict('NOT_APPROVED');
-    if (e.resultsAt && e.resultsAt > new Date()) throw Errors.conflict('BEFORE_RESULT_DATE');
-    const now = new Date();
+    await this.finalizeExpired(examId);
     return this.db.$transaction(async (tx) => {
+      const e = await this.lock(tx, examId);
+      if (e.status !== 'REVIEW') throw Errors.conflict('NOT_IN_REVIEW');
+      if (!e.approvedAt) throw Errors.conflict('NOT_APPROVED');
+      await this.assertFinished(tx, e);
+      const now = new Date();
+      if (e.resultsAt && e.resultsAt > now) throw Errors.conflict('BEFORE_RESULT_DATE');
       const results = await tx.examResult.findMany({ where: { examinationId: examId }, select: { studentId: true } });
       await tx.examResult.updateMany({ where: { examinationId: examId }, data: { isPublished: true, publishedAt: now } });
       await tx.examination.update({ where: { id: examId }, data: { status: 'PUBLISHED', publishedAt: now, publishedById: a.userId } });
       for (const r of results) await emit(tx, 'results.published', { examinationId: examId, studentId: r.studentId, examName: e.titleEn, examNameSi: e.titleSi ?? e.titleEn }, `results:${examId}:${r.studentId}`);
       await audit(tx, a, 'exam.results_published', 'Examination', examId, { students: results.length });
       return { published: results.length };
-    });
+    }, { timeout: 30_000 });
   }
 }

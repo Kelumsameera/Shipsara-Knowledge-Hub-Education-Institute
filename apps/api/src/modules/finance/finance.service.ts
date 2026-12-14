@@ -300,7 +300,7 @@ export class FinanceService {
         >`SELECT id, total, "paidAmount" FROM "Invoice" WHERE id = ${invoiceId} AND "studentId" = ${pay.studentId} AND status IN ('ISSUED','PARTIALLY_PAID') FOR UPDATE`
       : await tx.$queryRaw<
           { id: string; total: number; paidAmount: number }[]
-        >`SELECT id, total, "paidAmount" FROM "Invoice" WHERE "studentId" = ${pay.studentId} AND status IN ('ISSUED','PARTIALLY_PAID') ORDER BY "dueDate" ASC NULLS LAST, "issuedAt" ASC FOR UPDATE`;
+        >`SELECT id, total, "paidAmount" FROM "Invoice" WHERE "studentId" = ${pay.studentId} AND status IN ('ISSUED','PARTIALLY_PAID') ORDER BY "dueDate" ASC NULLS LAST, "issuedAt" ASC, id ASC FOR UPDATE`;
     let left = pay.amount;
     for (const inv of open) {
       if (left <= 0) break;
@@ -666,18 +666,28 @@ export class FinanceService {
           where: { id },
           data: { status: "REJECTED", approvedById: a.userId },
         });
-      // Lock the invoices first: a payment recorded at the same moment must not be overwritten.
-      await tx.$executeRaw`SELECT id FROM "Invoice" WHERE id IN (SELECT "invoiceId" FROM "PaymentAllocation" WHERE "paymentId" = ${r.paymentId}) ORDER BY id FOR UPDATE`;
+      // Lock the payment, so two refunds of it are handled one after the other, then its invoices in the same
+      // order as completePayment: a payment recorded at the same moment must be neither overwritten nor deadlocked.
+      await tx.$executeRaw`SELECT id FROM "Payment" WHERE id = ${r.paymentId} FOR UPDATE`;
+      await tx.$executeRaw`SELECT id FROM "Invoice" WHERE id IN (SELECT "invoiceId" FROM "PaymentAllocation" WHERE "paymentId" = ${r.paymentId}) ORDER BY "dueDate" ASC NULLS LAST, "issuedAt" ASC, id ASC FOR UPDATE`;
+      const pay = await tx.payment.findUniqueOrThrow({
+        where: { id: r.paymentId },
+        include: { refunds: { where: { status: "PROCESSED" } } },
+      });
+      const refunded = pay.refunds.reduce((s, x) => s + x.amount, r.amount);
       // Reverse allocations, newest first, up to the refund amount.
       const allocs = await tx.paymentAllocation.findMany({
         where: { paymentId: r.paymentId },
         orderBy: { invoice: { issuedAt: "desc" } },
         include: { invoice: true },
       });
-      let left = r.amount;
+      // Money kept as credit is refunded first; invoices give back only what the rest of the payment cannot cover.
+      const allocated = allocs.reduce((s, al) => s + al.amount, 0);
+      let left = Math.max(0, allocated - (pay.amount - refunded));
       for (const al of allocs) {
         if (left <= 0) break;
         const take = Math.min(left, al.amount);
+        if (take <= 0) continue;
         left -= take;
         const paid = al.invoice.paidAmount - take;
         await tx.paymentAllocation.update({
@@ -697,10 +707,11 @@ export class FinanceService {
           },
         });
         if (paid < al.invoice.total) {
+          // A cancelled subscription keeps its access until the end date, so it must be closed here as well.
           const subs = await tx.subscription.findMany({
             where: {
               invoiceId: al.invoiceId,
-              status: { in: ["ACTIVE", "GRACE_PERIOD"] },
+              status: { in: ["ACTIVE", "GRACE_PERIOD", "CANCELLED"] },
             },
             select: { id: true },
           });
@@ -716,14 +727,7 @@ export class FinanceService {
           }
         }
       }
-      const pay = await tx.payment.findUniqueOrThrow({
-        where: { id: r.paymentId },
-        include: { refunds: { where: { status: "PROCESSED" } } },
-      });
-      if (
-        pay.refunds.reduce((s, x) => s + x.amount, 0) + r.amount >=
-        pay.amount
-      )
+      if (refunded >= pay.amount)
         await tx.payment.update({
           where: { id: pay.id },
           data: { status: "REVERSED" },

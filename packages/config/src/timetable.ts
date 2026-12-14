@@ -37,6 +37,27 @@ export function weeklyRulesClash(
 
 export interface Occurrence { date: string; startsAt: Date; endsAt: Date }
 
+/** Monday of the Colombo calendar week containing a date (YYYY-MM-DD). */
+export function weekOf(date: string): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) - ((colomboWeekday(date) + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Occurrences of one weekly slot that still need a session. The slot meets once a week, so a week that already has a
+ * session of it is left alone, whatever that session's time or status: one that was cancelled, moved or kept at the
+ * old time after the slot changed must not come back as a second class. `existing` = start times of the slot's sessions
+ * (see existingRange for which ones to load).
+ */
+export function missingOccurrences(occ: Occurrence[], existing: Date[]): Occurrence[] {
+  const taken = new Set(existing.map((d) => weekOf(colomboDate(d))));
+  return occ.filter((o) => !taken.has(weekOf(o.date)));
+}
+
+/** The whole weeks touched by a date range, as [start, end) instants. */
+export function existingRange(fromDate: string, toDate: string): { gte: Date; lt: Date } {
+  return { gte: localToUtc(weekOf(fromDate), '00:00'), lt: new Date(localToUtc(weekOf(toDate), '00:00').getTime() + 7 * 86_400_000) };
+}
+
 /** Generate sessions for a weekly rule between two Colombo dates (inclusive), skipping holidays. */
 export function occurrences(
   rule: { dayOfWeek: number; startTime: string; endTime: string; validFrom: Date; validUntil: Date | null },
