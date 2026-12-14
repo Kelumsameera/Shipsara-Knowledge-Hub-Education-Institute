@@ -50,14 +50,13 @@ export class StudentsService {
     });
     if (!branch) throw Errors.badRequest("BRANCH_INVALID");
 
-    // Applicants may only ask for open classes of the branch they apply to.
+    // Applicants may only ask for open classes. Another branch's class is fine: enrolment, not branch, decides attendance.
     const classIds = [...new Set(input.classIds)];
     if (classIds.length) {
       const ok = await this.db.class.count({
         where: {
           id: { in: classIds },
           isActive: true,
-          branchId: input.branchId,
           ...(actor ? {} : { isPublic: true }),
         },
       });
