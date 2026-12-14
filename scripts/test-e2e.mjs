@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -57,6 +57,8 @@ const env = {
   JWT_SECRET: randomBytes(32).toString('hex'),
   APP_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
   QR_SIGNING_SECRET: randomBytes(32).toString('hex'),
+  // The website (and each suite) signs the visitor address with this; the API checks it.
+  EMAIL_RELAY_SECRET: randomBytes(32).toString('hex'),
   PAYHERE_MERCHANT_ID: 'TEST-LOCAL-0000',
   PAYHERE_MERCHANT_SECRET: 'local-test-secret-not-real',
   PAYHERE_SANDBOX: 'true',
@@ -72,8 +74,6 @@ const env = {
 };
 
 if (web) Object.assign(env, {
-  // The website signs the visitor address with this; the API checks it. Both sides need the same value.
-  EMAIL_RELAY_SECRET: randomBytes(32).toString('hex'),
   WEB: `http://127.0.0.1:${await freePort()}`,
   WEB_SHOTS: process.env.WEB_SHOTS ?? path.join(scratch, 'screenshots'),
   API_INTERNAL_URL: `http://127.0.0.1:${port}`,
@@ -158,7 +158,7 @@ try {
   const failed = [];
   for (const [index, suite] of suites.entries()) {
     const suiteIp = `127.0.0.${index + 1}`;
-    if (await start(root, [path.join(suiteDir, suite)], undefined, { API: `http://${suiteIp}:${port}/api/v1` })) failed.push(suite);
+    if (await start(root, [...(web ? [] : ['--import', pathToFileURL(path.join(suiteDir, '_client.mjs')).href]), path.join(suiteDir, suite)], undefined, { API: `http://${suiteIp}:${port}/api/v1` })) failed.push(suite);
   }
   if (failed.length) throw new Error(`Failed E2E suites: ${failed.join(', ')}`);
 } catch (error) {
