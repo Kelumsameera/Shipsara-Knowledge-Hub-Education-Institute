@@ -136,22 +136,28 @@ export class BackupController {
     child.stderr.on('data', (d) => { stderr = (stderr + d).slice(-2000); });
     child.stdout.pipe(cipher);
     cipher.on('data', (d: Buffer) => write(d));
-    const fail = (err: string) => { try { out.destroy(); unlinkSync(tmp); } catch { /* gone */ } writeMeta({ ...meta, status: 'FAILED', error: err.slice(0, 300), finishedAt: new Date().toISOString() }); void audit(this.db, a, 'backup.failed', 'Backup', id); };
+    let failed = false;
+    // Called from several events and never throws: an error here would stop the whole API.
+    const fail = (err: string) => { if (failed) return; failed = true; try { out.destroy(); unlinkSync(tmp); } catch { /* gone */ } try { writeMeta({ ...meta, status: 'FAILED', error: err.slice(0, 300), finishedAt: new Date().toISOString() }); } catch { /* disk full */ } audit(this.db, a, 'backup.failed', 'Backup', id).catch(() => undefined); };
+    out.on('error', (e) => { child.kill(); fail(e.message); });
     child.on('error', (e) => fail(String(e.message)));
     // Wait for BOTH the process exit and the cipher flush, in whichever order they happen.
     const exited = new Promise<number | null>((r) => child.on('close', r));
     const flushed = new Promise<void>((r) => cipher.on('end', r));
     void Promise.all([exited, flushed]).then(([code]) => {
       if (code !== 0) return fail(stderr.replace(/password\S*/gi, '[REDACTED]') || `exit ${code}`);
+      if (failed) return;
       const tag = cipher.getAuthTag(); hash.update(tag);
       out.end(tag, () => {
+        try {
         renameSync(tmp, filePath(id));
         const done: Meta = { ...meta, status: 'DONE', size: statSync(filePath(id)).size, sha256: hash.digest('hex'), finishedAt: new Date().toISOString() };
         writeMeta(done);
-        void audit(this.db, a, 'backup.completed', 'Backup', id);
-        void this.ship(done, a);
+        audit(this.db, a, 'backup.completed', 'Backup', id).catch(() => undefined);
+        this.ship(done, a).catch((e) => console.error(`backup copy failed: ${(e as Error).message}`));
+        } catch (e) { fail((e as Error).message); }
       });
-    });
+    }).catch((e) => fail((e as Error).message));
     return { data: meta };
   }
 
@@ -179,7 +185,10 @@ export class BackupController {
     const store = (await resolveStorage(this.db)).store;
     if (store) {
       const done = (await this.remoteMetas()).filter((m) => m.status === 'DONE').sort((x, y) => y.createdAt.localeCompare(x.createdAt));
-      for (const old of done.slice(RETAIN())) { await store.remove(remoteKey(old.id, 'skhbak')).catch(() => undefined); await store.remove(remoteKey(old.id, 'json')).catch(() => undefined); }
+      for (const old of done.slice(RETAIN())) {
+        // The description goes last: while it exists the next run tries the archive again.
+        try { await store.remove(remoteKey(old.id, 'skhbak')); await store.remove(remoteKey(old.id, 'json')); } catch { /* next run */ }
+      }
     }
     // Server disk is temporary: keep only the newest few local archives that are safely stored remotely.
     const local = this.localMetas().filter((m) => m.status === 'DONE' && m.remote).sort((x, y) => y.createdAt.localeCompare(x.createdAt));
@@ -223,11 +232,14 @@ export class BackupController {
   async remove(@Auth() a: AuthContext, @Param('id') id: string) {
     if (!ID.test(id)) throw Errors.notFound();
     const m = readMeta(id); const store = (await resolveStorage(this.db)).store;
-    const remoteExists = !!store && !!(await store.head(remoteKey(id, 'json')).catch(() => null));
+    const remoteExists = !!store && !!(await store.head(remoteKey(id, 'json')));
     if (!m && !remoteExists) throw Errors.notFound();
     if (m?.status === 'RUNNING') throw Errors.conflict('BACKUP_RUNNING');
+    if (remoteExists) {
+      try { await store!.remove(remoteKey(id, 'skhbak')); await store!.remove(remoteKey(id, 'json')); }
+      catch { await audit(this.db, a, 'backup.delete_failed', 'Backup', id); throw Errors.conflict('REMOTE_DELETE_FAILED'); }
+    }
     for (const ext of ['.skhbak', '.json', '.part']) try { unlinkSync(path.join(DIR, id + ext)); } catch { /* gone */ }
-    if (remoteExists) { await store!.remove(remoteKey(id, 'skhbak')).catch(() => undefined); await store!.remove(remoteKey(id, 'json')).catch(() => undefined); }
     await audit(this.db, a, 'backup.deleted', 'Backup', id);
   }
 }

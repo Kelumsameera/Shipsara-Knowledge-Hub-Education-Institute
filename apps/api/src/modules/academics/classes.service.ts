@@ -184,15 +184,19 @@ export class ClassesService {
     const cls = await this.access.assertClass(auth, cur.classId, 'schedules.manage');
     const conflicts = await this.scheduleConflicts(cur.classId, s, scheduleId);
     if (conflicts.some((c) => c.type !== 'STUDENT') || (conflicts.length && !force)) throw Errors.badRequest('SCHEDULE_CONFLICT', conflicts);
-    let removed = 0;
+    let removed = 0, keptWithMeeting = 0;
     const row = await this.db.$transaction(async (tx) => {
       const u = await tx.schedule.update({ where: { id: scheduleId }, data: s });
-      if (future === 'update') removed = (await tx.classSession.deleteMany({ where: this.untouchedFuture(scheduleId) })).count;
-      await audit(tx, auth, 'schedule.updated', 'Schedule', scheduleId, { before: cur, after: s, future, removed }, cls.branchId);
+      if (future === 'update') {
+        removed = (await tx.classSession.deleteMany({ where: this.untouchedFuture(scheduleId) })).count;
+        // A session with an online meeting keeps its old time: families may already hold the link. Staff are told to move it.
+        keptWithMeeting = await tx.classSession.count({ where: { scheduleId, startsAt: { gt: new Date() }, status: 'SCHEDULED', zoomMeeting: { isNot: null } } });
+      }
+      await audit(tx, auth, 'schedule.updated', 'Schedule', scheduleId, { before: cur, after: s, future, removed, keptWithMeeting }, cls.branchId);
       return u;
     });
     const generated = future === 'update' ? await this.generateSessions(cur.classId, ...SessionHorizon.next(21), scheduleId) : null;
-    return { schedule: row, warnings: conflicts, removed, generated };
+    return { schedule: row, warnings: conflicts, removed, keptWithMeeting, generated };
   }
 
   /** Future sessions of a slot that nobody has touched: not started, still SCHEDULED, no attendance, no Zoom meeting. */

@@ -51,6 +51,8 @@ function CourseDetails({ id, data, onSaved }: { id: string; data: any; onSaved: 
   const [form, setForm] = useState<any>({});
   const [teachers, setTeachers] = useState<any[]>([]);
   const [grades, setGrades] = useState<any[]>([]);
+  const [teacherIds, setTeacherIds] = useState<string[]>([]);
+  const [gradeIds, setGradeIds] = useState<string[]>([]);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     setForm({
@@ -72,7 +74,10 @@ function CourseDetails({ id, data, onSaved }: { id: string; data: any; onSaved: 
       seoTitleEn: data.seoTitleEn ?? '', seoTitleSi: data.seoTitleSi ?? '',
       seoDescriptionEn: data.seoDescriptionEn ?? '', seoDescriptionSi: data.seoDescriptionSi ?? '',
     });
-  }, [data]);
+    setTeacherIds((data.courseTeachers ?? []).map((x: any) => x.teacher.id));
+    setGradeIds((data.courseGrades ?? []).map((x: any) => x.grade.id));
+    // Only when another course is opened: a reload after adding a lesson must not throw away what is being typed.
+  }, [data.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     api<any>('/teachers').then((r) => setTeachers(r.data ?? [])).catch(() => setTeachers([]));
     api<any>('/public/catalog').then((r) => setGrades(r.data?.grades ?? [])).catch(() => setGrades([]));
@@ -94,6 +99,9 @@ function CourseDetails({ id, data, onSaved }: { id: string; data: any; onSaved: 
           isPublished: form.status === 'PUBLISHED',
         },
       });
+      const changed = (now: string[], rows: any[]) => [...now].sort().join() !== rows.map((r) => r.id).sort().join();
+      if (changed(teacherIds, (data.courseTeachers ?? []).map((r: any) => r.teacher))) await api(`/courses/${id}/teachers`, { method: 'PUT', body: { teacherIds } });
+      if (changed(gradeIds, (data.courseGrades ?? []).map((r: any) => r.grade))) await api(`/courses/${id}/grades`, { method: 'PUT', body: { gradeIds } });
       onSaved();
     } catch (e) { setErr(errorMessage(e, t)); }
   };
@@ -103,12 +111,7 @@ function CourseDetails({ id, data, onSaved }: { id: string; data: any; onSaved: 
     try { await api(`/courses/${id}/images/${kind}`, { method: 'POST', body: fd }); onSaved(); }
     catch (e) { setErr(errorMessage(e, t)); }
   };
-  const selectedTeacherIds = (data.courseTeachers ?? []).map((x: any) => x.teacher.id);
-  const selectedGradeIds = (data.courseGrades ?? []).map((x: any) => x.grade.id);
-  const saveAssociations = async (kind: 'teachers' | 'grades', ids: string[]) => {
-    try { await api(`/courses/${id}/${kind}`, { method: 'PUT', body: kind === 'teachers' ? { teacherIds: ids } : { gradeIds: ids } }); onSaved(); }
-    catch (e) { setErr(errorMessage(e, t)); }
-  };
+  const toggle = (ids: string[], id: string) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
   return (
     <form className="panel stack" onSubmit={save}>
       <h3 style={{ margin: 0 }}>Course details</h3>
@@ -163,18 +166,14 @@ function CourseDetails({ id, data, onSaved }: { id: string; data: any; onSaved: 
         <div style={{ flex: '1 1 280px' }}><label>SEO විස්තරය (සිංහල)</label><textarea rows={3} value={form.seoDescriptionSi ?? ''} onChange={(e) => set('seoDescriptionSi', e.target.value)} /></div>
       </div>
       <div className="row">
-        <div style={{ flex: '1 1 280px' }}>
-          <label>Assigned teachers</label>
-          <select multiple value={selectedTeacherIds} onChange={(e) => saveAssociations('teachers', Array.from(e.target.selectedOptions).map((x) => x.value))}>
-            {teachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.fullName}</option>)}
-          </select>
-        </div>
-        <div style={{ flex: '1 1 280px' }}>
-          <label>Supported grades</label>
-          <select multiple value={selectedGradeIds} onChange={(e) => saveAssociations('grades', Array.from(e.target.selectedOptions).map((x) => x.value))}>
-            {grades.map((grade) => <option key={grade.id} value={grade.id}>{grade.nameEn}</option>)}
-          </select>
-        </div>
+        <fieldset style={{ flex: '1 1 280px' }}>
+          <legend>Assigned teachers</legend>
+          {teachers.map((x) => <label key={x.id} className="row"><input type="checkbox" checked={teacherIds.includes(x.id)} onChange={() => setTeacherIds(toggle(teacherIds, x.id))} /> {x.fullName}</label>)}
+        </fieldset>
+        <fieldset style={{ flex: '1 1 280px' }}>
+          <legend>Supported grades</legend>
+          {grades.map((x) => <label key={x.id} className="row"><input type="checkbox" checked={gradeIds.includes(x.id)} onChange={() => setGradeIds(toggle(gradeIds, x.id))} /> {x.nameEn}</label>)}
+        </fieldset>
       </div>
       {err && <div className="alert alert-bad" role="alert">{err}</div>}
       <button className="btn btn-primary" type="submit">Save course details</button>
@@ -189,7 +188,7 @@ function Editor({ id }: { id: string }) {
   const patch = async (b: Record<string, unknown>) => { setErr(null); try { await api(`/courses/${id}`, { method: 'PATCH', body: b }); reload(); } catch (e) { setErr(errorMessage(e, t)); } };
   const addSection = async (e: React.FormEvent) => { e.preventDefault(); try { await api(`/courses/${id}/sections`, { method: 'POST', body: { titleEn: sec, sortOrder: (data?.sections.length ?? 0) + 1 } }); setSec(''); reload(); } catch (e2) { setErr(errorMessage(e2, t)); } };
   return (
-    <State loading={loading} error={error}>
+    <State loading={loading && !data} error={error}>
       {data && (
         <section className="panel stack" aria-label={data.titleEn}>
           <h2 style={{ margin: 0 }}>{pick(data, 'title', l)} <small className="muted">/{data.slug}</small></h2>

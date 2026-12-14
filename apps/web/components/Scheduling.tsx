@@ -57,7 +57,7 @@ function SlotRows({ slots, setSlots, rooms }: { slots: Slot[]; setSlots: (s: Slo
 /** Create a class, optionally with weekly times. Reports per-time failures instead of hiding them. */
 export function NewClassDialog({ onClose, onDone }: { onClose: () => void; onDone: (classId?: string) => void }) {
   const t = useT(); const l = useLocale(); const toast = useToast();
-  const { data: branches } = useLoad<any[]>('/academics/branches');
+  const branches = useMe().branches ?? [];
   const { data: subjects } = useLoad<any[]>('/academics/subjects');
   const { data: grades } = useLoad<any[]>('/academics/grades');
   const { data: years } = useLoad<any[]>('/academics/academic-years');
@@ -144,7 +144,7 @@ function SlotForm({ cls, slot, rooms, onDone, onCancel }: { cls: any; slot?: any
     const body: any = { dayOfWeek: Number(v('dayOfWeek')), startTime: v('startTime'), endTime: v('endTime'), classroomId: v('classroomId') || null, validFrom: v('validFrom') || today(), validUntil: v('validUntil') || null };
     setBusy(true); setErr(null);
     try {
-      if (slot) { await api(`/schedules/${slot.id}`, { method: 'PATCH', body: { ...body, future: v('future') || 'update' } }); toast(true, t('sch.slotSaved')); }
+      if (slot) { const r = await api(`/schedules/${slot.id}`, { method: 'PATCH', body: { ...body, future: v('future') || 'update' } }); const n = r.data.keptWithMeeting; toast(!n, n ? t('sch.slotSavedKept', { n }) : t('sch.slotSaved')); }
       else { const r = await api(`/classes/${cls.id}/schedules`, { method: 'POST', body: { ...body, generate: fd.get('generate') === 'on' } }); toast(true, t('sch.slotAdded', { n: r.data.generated?.created ?? 0 })); }
       onDone();
     } catch (ex) { setErr(scheduleError(ex, t)); setBusy(false); }

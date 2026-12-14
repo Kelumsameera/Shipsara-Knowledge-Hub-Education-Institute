@@ -35,12 +35,17 @@ export function ExamList({ studentId, canTake }: { studentId?: string; canTake: 
   );
 }
 
+type Saved = 'ok' | 'closed' | 'failed';
+
 /** Online exam with server-timed deadline, autosave every change (debounced) and local backup for network drops. */
 export function TakeExam({ attemptId }: { attemptId: string }) {
   const t = useT(); const l = useLocale(); const router = useRouter(); const { ask, node } = useConfirm();
   const [a, setA] = useState<any>(null); const [err, setErr] = useState<unknown>(null);
   const [ans, setAns] = useState<Record<string, string>>({}); const [left, setLeft] = useState<number | null>(null);
   const [status, setStatus] = useState<'saved' | 'saving' | 'offline' | 'idle'>('idle');
+  // Saving and submitting read the answers from here: the timer keeps an old render, so state would be out of date.
+  const ansRef = useRef<Record<string, string>>({}); const saving = useRef<Promise<Saved> | null>(null); const submitting = useRef(false); const lastFail = useRef(0);
+  const [late, setLate] = useState(false);
   const dirty = useRef<Set<string>>(new Set()); const skew = useRef(0); const key = `skh_exam_${attemptId}`;
 
   useEffect(() => {
@@ -50,37 +55,67 @@ export function TakeExam({ attemptId }: { attemptId: string }) {
       let local: Record<string, string> = {}; try { local = JSON.parse(localStorage.getItem(key) ?? '{}'); } catch {}
       // Unsent local answers (network drop) win over the server copy.
       for (const k of Object.keys(local)) if (local[k] !== server[k]) dirty.current.add(k);
-      setAns({ ...server, ...local });
+      ansRef.current = { ...server, ...local }; setAns(ansRef.current);
     }).catch(setErr);
   }, [attemptId, key]);
 
-  async function flush() {
-    if (!dirty.current.size || a?.submittedAt) return;
-    const ids = [...dirty.current]; setStatus('saving');
+  async function save(): Promise<Saved> {
+    if (!dirty.current.size) return 'ok';
+    const sent = [...dirty.current].map((id) => ({ examQuestionId: id, answer: ansRef.current[id] ?? null })); setStatus('saving');
     try {
-      await api(`/attempts/${attemptId}/answers`, { method: 'PUT', body: { answers: ids.map((id) => ({ examQuestionId: id, answer: ans[id] ?? null })) } });
-      ids.forEach((id) => dirty.current.delete(id)); setStatus('saved');
-      if (!dirty.current.size) localStorage.removeItem(key);
-    } catch (e) { setStatus(e instanceof ApiError ? 'idle' : 'offline'); if (e instanceof ApiError && ['TIME_UP', 'ALREADY_SUBMITTED'].includes(e.code)) router.refresh(); }
+      await api(`/attempts/${attemptId}/answers`, { method: 'PUT', body: { answers: sent } });
+      // An answer changed while this save was on its way is still unsaved.
+      for (const s of sent) if ((ansRef.current[s.examQuestionId] ?? null) === s.answer) dirty.current.delete(s.examQuestionId);
+      lastFail.current = 0; setStatus('saved'); backup(); return 'ok';
+    } catch (e) {
+      const closed = e instanceof ApiError && ['TIME_UP', 'ALREADY_SUBMITTED'].includes(e.code);
+      lastFail.current = Date.now(); setStatus(closed ? 'idle' : 'offline'); return closed ? 'closed' : 'failed';
+    }
   }
-  useEffect(() => { const h = setTimeout(flush, 800); return () => clearTimeout(h); });
+  /** One save at a time, so an older answer can never arrive after a newer one. */
+  async function flush(): Promise<Saved> {
+    if (a?.submittedAt) return 'closed';
+    while (saving.current) await saving.current;
+    const run = save(); saving.current = run;
+    try { return await run; } finally { saving.current = null; }
+  }
+  function backup() {
+    try {
+      if (!dirty.current.size) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(Object.fromEntries([...dirty.current].map((k) => [k, ansRef.current[k] ?? '']))));
+    } catch { /* storage blocked or full: the answers are still in memory and are sent as usual */ }
+  }
+  // Automatic saves and submits wait 5 seconds after a failure.
+  const resting = () => Date.now() - lastFail.current < 5000;
+  useEffect(() => { const h = setTimeout(() => { if (!submitting.current && !resting()) void flush(); }, 800); return () => clearTimeout(h); });
   useEffect(() => {
     if (!a || a.submittedAt) return;
-    const tick = () => { const ms = new Date(a.deadlineAt).getTime() - (Date.now() + skew.current); setLeft(Math.max(0, Math.floor(ms / 1000))); if (ms <= 0) void submit(true); };
+    const tick = () => { const ms = new Date(a.deadlineAt).getTime() - (Date.now() + skew.current); setLeft(Math.max(0, Math.floor(ms / 1000))); if (ms <= 0 && !resting()) void submit(true); };
     tick(); const h = setInterval(tick, 1000); return () => clearInterval(h);
   }, [a]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const on = () => flush(); window.addEventListener('online', on); return () => window.removeEventListener('online', on); });
+  useEffect(() => { const on = () => { lastFail.current = 0; void flush(); }; window.addEventListener('online', on); return () => window.removeEventListener('online', on); });
 
-  function set(id: string, v: string) { dirty.current.add(id); const n = { ...ans, [id]: v }; setAns(n); localStorage.setItem(key, JSON.stringify(Object.fromEntries([...dirty.current].map((k) => [k, n[k] ?? ''])))); }
+  function set(id: string, v: string) { dirty.current.add(id); ansRef.current = { ...ansRef.current, [id]: v }; setAns(ansRef.current); backup(); }
+  /** Leaves the page only when the server has the exam. Otherwise the answers stay here and it is tried again. */
   async function submit(auto = false) {
-    if (!auto && !(await ask(t('ex.confirmSubmit', { n: a.questions.filter((q: any) => !ans[q.examQuestionId]).length }), false))) return;
-    await flush();
-    try { await api(`/attempts/${attemptId}/submit`, { method: 'POST' }); } catch {}
-    localStorage.removeItem(key); router.replace('/student/exams?submitted=1');
+    if (submitting.current) return;
+    if (!auto && !(await ask(t('ex.confirmSubmit', { n: a.questions.filter((q: any) => !ansRef.current[q.examQuestionId]).length }), false))) return;
+    if (submitting.current) return;
+    submitting.current = true;
+    try {
+      const saved = await flush();
+      if (saved === 'failed') return;
+      // After the deadline the last answers are refused, but the exam itself can still be handed in.
+      const lost = saved === 'closed' && dirty.current.size > 0;
+      await api(`/attempts/${attemptId}/submit`, { method: 'POST' });
+      if (lost) { setLate(true); try { localStorage.removeItem(key); } catch {} setA({ ...a, submittedAt: new Date().toISOString() }); return; }
+      dirty.current.clear(); backup(); router.replace('/student/exams?submitted=1');
+    } catch { lastFail.current = Date.now(); setStatus('offline'); }
+    finally { submitting.current = false; }
   }
   if (err) return <div className="alert alert-bad" role="alert">{errorMessage(err, t)}</div>;
   if (!a) return <p className="muted" aria-busy="true">{t('web.loading')}</p>;
-  if (a.submittedAt) return <div className="card"><p>{t('ex.submittedWait')}</p><Link className="btn btn-primary btn-sm" href="/student/exams">{t('actions.back')}</Link></div>;
+  if (a.submittedAt) return <div className="card">{late && <p className="alert alert-warn" role="alert">{t('ex.lateAnswers')}</p>}<p>{t('ex.submittedWait')}</p><Link className="btn btn-primary btn-sm" href="/student/exams">{t('actions.back')}</Link></div>;
   const mm = left == null ? '--' : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
   const answered = a.questions.filter((q: any) => ans[q.examQuestionId]).length;
   return (<>

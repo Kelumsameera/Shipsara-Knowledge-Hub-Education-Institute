@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
-import { api, ApiError } from './api';
+import { api } from './api';
 
 export type QueuedScan = {
   sessionId: string;
@@ -22,7 +22,7 @@ async function readQueue(): Promise<QueuedScan[]> {
   } catch { return []; }
 }
 async function writeQueue(items: QueuedScan[]) {
-  const next = items.slice(-200); const oldRaw = await AsyncStorage.getItem(INDEX); const old: string[] = oldRaw ? JSON.parse(oldRaw) : [];
+  const next = items; const oldRaw = await AsyncStorage.getItem(INDEX); const old: string[] = oldRaw ? JSON.parse(oldRaw) : [];
   const ids = next.map((x) => x.idempotencyKey);
   await Promise.all(next.map((x) => SecureStore.setItemAsync(eventKey(x.idempotencyKey), JSON.stringify(x))));
   await Promise.all(old.filter((id) => !ids.includes(id)).map((id) => SecureStore.deleteItemAsync(eventKey(id))));
@@ -31,26 +31,39 @@ async function writeQueue(items: QueuedScan[]) {
 
 export async function enqueueScan(event: QueuedScan) {
   const queue = await readQueue();
-  if (!queue.some((x) => x.idempotencyKey === event.idempotencyKey)) await writeQueue([...queue, event]);
+  // The same card in the same direction is already waiting: one scan is enough.
+  const person = (x: QueuedScan) => x.qr ?? x.studentNo;
+  if (queue.some((x) => x.sessionId === event.sessionId && x.direction === event.direction && person(x) === person(event))) return queue.length;
+  await writeQueue([...queue, event]);
   return queue.length + 1;
 }
 
 export async function pendingScans() { return (await readQueue()).length; }
 
-/** Uploads queued scans independently; successful/permanent results are removed, network failures remain queued. */
+/** Refusals that stay true however often the scan is sent again. Anything else stays in the queue. */
+const REFUSED = new Set([
+  'VALIDATION', 'STUDENT_NOT_FOUND', 'STUDENT_NOT_ACTIVE', 'SESSION_CANCELLED', 'NOT_FOUND', 'NOT_CHECKED_IN',
+  'QR_SIGNATURE', 'QR_FORMAT', 'QR_EXPIRED', 'IDEMPOTENCY_KEY_REUSED', 'errors.notEnrolled',
+]);
+const BATCH = 200; // the most /attendance/sync accepts in one request
+
+/** Uploads queued scans. Accepted and finally refused ones leave the queue; `failed` counts the refused ones. */
 export async function flushScans() {
+  let sent = 0; let failed = 0;
   const queue = await readQueue();
-  if (!queue.length) return { sent: 0, failed: 0, pending: 0 };
-  try {
-    const r = await api<{ data: { idempotencyKey?: string; ok: boolean; error?: string }[] }>('/attendance/sync', { method: 'POST', body: JSON.stringify({ events: queue }) });
-    const result = new Map((r.data ?? []).map((x) => [x.idempotencyKey, x]));
-    const remaining = queue.filter((x) => !result.has(x.idempotencyKey));
-    await writeQueue(remaining);
-    return { sent: queue.length - remaining.length, failed: (r.data ?? []).filter((x) => !x.ok).length, pending: remaining.length };
-  } catch (e) {
-    if (e instanceof ApiError && e.status >= 400) {
-      return { sent: 0, failed: queue.length, pending: queue.length };
-    }
-    return { sent: 0, failed: 0, pending: queue.length };
+  for (let i = 0; i < queue.length; i += BATCH) {
+    const part = queue.slice(i, i + BATCH);
+    try {
+      const r = await api<{ data: { idempotencyKey?: string; ok: boolean; error?: string }[] }>('/attendance/sync', { method: 'POST', body: JSON.stringify({ events: part }) });
+      const done = new Set<string>();
+      for (const x of r.data ?? []) {
+        if (!x.idempotencyKey || !(x.ok || REFUSED.has(x.error ?? ''))) continue;
+        done.add(x.idempotencyKey);
+        if (x.ok) sent++; else failed++;
+      }
+      // Read again: a scan may have been added while this was sending.
+      await writeQueue((await readQueue()).filter((x) => !done.has(x.idempotencyKey)));
+    } catch { break; }
   }
+  return { sent, failed, pending: (await readQueue()).length };
 }

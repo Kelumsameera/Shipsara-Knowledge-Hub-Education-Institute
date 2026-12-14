@@ -23,7 +23,7 @@ import assetLoginHero from "./assets/login-hero.jpg";
 import assetLogo from "./assets/logo.png";
 import { api, API_URL, ApiError } from "./src/api";
 import { clearTokens, getTokens, saveTokens } from "./src/storage";
-import { registerPushDevice } from "./src/push";
+import { registerPushDevice, unregisterPushDevice } from "./src/push";
 import { enqueueScan, flushScans, pendingScans } from "./src/offline";
 import type { QueuedScan } from "./src/offline";
 
@@ -356,6 +356,10 @@ function Home({
     </SafeAreaView>
   );
 }
+/** Amounts arrive in cents. */
+const rupees = (cents: number | null | undefined) =>
+  `Rs. ${((cents ?? 0) / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
+
 function MobileScanner({ isSi }: { isSi: boolean }) {
   const [permission, requestPermission] = useCameraPermissions();
   const [sessions, setSessions] = useState<any[]>([]);
@@ -366,6 +370,7 @@ function MobileScanner({ isSi }: { isSi: boolean }) {
   const [queued, setQueued] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const busy = useState({ current: false })[0];
+  const lastCode = useState({ key: "", time: 0 })[0];
   useEffect(() => {
     api<{ data: any[] }>("/attendance/sessions/active")
       .then((r) => {
@@ -382,7 +387,11 @@ function MobileScanner({ isSi }: { isSi: boolean }) {
       const result = await flushScans();
       if (live) {
         setQueued(result.pending);
-        if (result.sent) setLast(`Synced ${result.sent} queued scan(s)`);
+        if (result.sent || result.failed)
+          setLast(
+            `Synced ${result.sent} queued scan(s)` +
+              (result.failed ? `, ${result.failed} refused` : ""),
+          );
       }
       if (live) setSyncing(false);
     }
@@ -425,6 +434,16 @@ function MobileScanner({ isSi }: { isSi: boolean }) {
       busy.current = false;
       setManual("");
     }
+  }
+  /** The camera reports a card many times a second while it is in view: one scan is enough. */
+  function onCamera(data: string) {
+    const key = `${sessionId}|${direction}|${data}`;
+    const again = lastCode.key === key && Date.now() - lastCode.time < 5000;
+    if (again) lastCode.time = Date.now();
+    if (again || busy.current) return;
+    lastCode.key = key;
+    lastCode.time = Date.now();
+    void scan(data);
   }
   if (!permission?.granted)
     return (
@@ -473,7 +492,7 @@ function MobileScanner({ isSi }: { isSi: boolean }) {
         style={styles.qrBox}
         facing="back"
         barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-        onBarcodeScanned={({ data }) => scan(data)}
+        onBarcodeScanned={({ data }) => onCamera(data)}
       />
       <TextInput
         autoCapitalize="characters"
@@ -679,7 +698,7 @@ function MobileDetail({
                   : section === "exams"
                     ? `${r.state} · ${r.totalMarks ?? ""} marks`
                     : section === "payments"
-                      ? `${r.status} · Rs. ${r.total ?? 0}`
+                      ? `${r.status} · ${rupees(r.total)}`
                       : r.body}
               </Text>
             </View>
@@ -1020,6 +1039,9 @@ export default function App() {
     <Home
       context={context}
       onLogout={async () => {
+        // Stop this phone's notifications and end the session; signing out works without a connection too.
+        await unregisterPushDevice().catch(() => {});
+        await api("/auth/logout", { method: "POST" }).catch(() => {});
         await clearTokens();
         setContext(null);
       }}

@@ -16,3 +16,10 @@ export async function registerPushDevice() {
   if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'default', importance: Notifications.AndroidImportance.DEFAULT });
   return true;
 }
+
+/** Signing out: a child's messages must not keep arriving on this phone. */
+export async function unregisterPushDevice() {
+  if (!Device.isDevice || (await Notifications.getPermissionsAsync()).status !== 'granted') return;
+  const token = (await Notifications.getExpoPushTokenAsync()).data;
+  await api('/notifications/device/unregister', { method: 'POST', body: JSON.stringify({ pushToken: token }) });
+}
