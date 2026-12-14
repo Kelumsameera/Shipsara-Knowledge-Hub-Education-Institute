@@ -3,8 +3,7 @@ import { Controller, Get } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { PrismaService, Public, Errors, RequirePermissions } from '../../common/core';
 
-/** A heartbeat older than this means the worker is not running (it writes one every 30 s). */
-const WORKER_STALE_MS = 2 * 60_000;
+import { workerStatus as classifyWorker } from './worker-status';
 
 @ApiTags('health')
 @Controller('health')
@@ -27,8 +26,7 @@ export class HealthController {
       this.db.outboxEvent.findFirst({ where: { processedAt: null }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }),
     ]);
     const hb = (row?.value ?? null) as Record<string, unknown> | null;
-    const at = hb?.heartbeatAt ? new Date(String(hb.heartbeatAt)).getTime() : 0;
-    const status = !hb ? 'NEVER_STARTED' : Date.now() - at > WORKER_STALE_MS ? 'STALE' : 'RUNNING';
+    const status = classifyWorker(hb);
     return { data: { status, worker: hb, queue: { pending, failing, processed24h, oldestPendingAt: oldest?.createdAt ?? null } } };
   }
 
@@ -61,8 +59,7 @@ export class HealthController {
     ]);
 
     const hb = (worker?.value ?? null) as Record<string, any> | null;
-    const hbAt = hb?.heartbeatAt ? new Date(String(hb.heartbeatAt)).getTime() : 0;
-    const workerStatus = !hb ? 'NEVER_STARTED' : now - hbAt > WORKER_STALE_MS ? 'STALE' : 'RUNNING';
+    const workerStatus = classifyWorker(hb, now);
     const integ = (kind: string) => { const c = integrations.find((x) => x.kind === kind); return c ? { configured: !!c.secretsEnc, enabled: c.isEnabled, sandbox: c.isSandbox, provider: c.provider, updatedAt: c.updatedAt } : { configured: false, enabled: false, sandbox: true, provider: null, updatedAt: null }; };
     const counts = (ch: string) => Object.fromEntries(byChannel.filter((r) => r.channel === ch).map((r) => [r.status, r._count._all]));
     const lastOk = (ch: string) => lastSent.find((r) => r.channel === ch)?._max.sentAt ?? null;
