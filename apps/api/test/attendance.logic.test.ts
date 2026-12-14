@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { decide, finalize, parseQr, signDigitalQr, verifyDigitalQr, MIN_STAY_MS } from '../src/modules/attendance/attendance.logic';
+import { decide, deriveAttendanceSource, durationMinutes, evaluateManualTimes, finalize, parseQr, signDigitalQr, verifyDigitalQr, MIN_STAY_MS } from '../src/modules/attendance/attendance.logic';
 
 const S = { startsAt: new Date('2026-03-10T10:00:00Z'), endsAt: new Date('2026-03-10T12:00:00Z') };
 const at = (min: number) => new Date(S.startsAt.getTime() + min * 60_000);
@@ -51,4 +51,39 @@ describe('QR', () => {
   it('revokes digital codes on reissue', () => expect(verify(code, 990, key, 'replacement')).toBe('QR_SIGNATURE'));
   it('accepts printed card', () => expect(parseQr(key, `C1.${id}`)).toEqual({ kind: 'card', qrSecret: id }));
   it('rejects junk', () => expect(parseQr(key, 'hello')).toMatchObject({ kind: 'invalid' }));
+});
+
+describe('manual attendance helpers', () => {
+  it('calculates attendance duration in minutes and rejects negative intervals', () => {
+    expect(durationMinutes(at(5), at(95))).toBe(90);
+    expect(durationMinutes(at(10), null)).toBeNull();
+    expect(durationMinutes(at(30), at(10))).toBeNull();
+  });
+
+  it('derives QR, MANUAL, MIXED, and null sources accurately', () => {
+    expect(deriveAttendanceSource([])).toEqual({ source: null, hasQrRecord: false, hasManualRecord: false });
+    expect(deriveAttendanceSource([{ type: 'CHECK_IN', source: 'QR_DIGITAL' }])).toEqual({ source: 'QR', hasQrRecord: true, hasManualRecord: false });
+    expect(deriveAttendanceSource([{ type: 'MANUAL_CHECK_IN', source: 'MANUAL_ID' }])).toEqual({ source: 'MANUAL', hasQrRecord: false, hasManualRecord: true });
+    expect(
+      deriveAttendanceSource([
+        { type: 'CHECK_IN', source: 'QR_DIGITAL' },
+        { type: 'MANUAL_CHECK_OUT', source: 'MANUAL_ID' },
+      ]),
+    ).toEqual({ source: 'MIXED', hasQrRecord: true, hasManualRecord: true });
+  });
+
+  it('evaluates manual arrival/departure timestamps using QR attendance rules', () => {
+    expect(evaluateManualTimes(at(5), at(115), S, 10)).toEqual({ status: 'PRESENT', durationMinutes: 110 });
+    expect(evaluateManualTimes(at(15), at(115), S, 10)).toEqual({ status: 'LATE', durationMinutes: 100 });
+    expect(evaluateManualTimes(at(5), at(60), S, 10)).toEqual({ status: 'EARLY_DEPARTURE', durationMinutes: 55 });
+    expect(evaluateManualTimes(at(15), null, S, 10)).toEqual({ status: 'LATE', durationMinutes: null });
+  });
+
+  it('preserves manual PRESENT, LATE, ABSENT, EXCUSED on finalize even without checkInAt', () => {
+    expect(finalize({ status: 'PRESENT', checkInAt: null, checkOutAt: null }, S, 10)).toBe('PRESENT');
+    expect(finalize({ status: 'LATE', checkInAt: null, checkOutAt: null }, S, 10)).toBe('LATE');
+    expect(finalize({ status: 'EXCUSED', checkInAt: null, checkOutAt: null }, S, 10)).toBe('EXCUSED');
+    expect(finalize({ status: 'ABSENT', checkInAt: null, checkOutAt: null }, S, 10)).toBe('ABSENT');
+    expect(finalize(null, S, 10)).toBe('ABSENT');
+  });
 });

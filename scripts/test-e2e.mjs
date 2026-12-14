@@ -96,7 +96,7 @@ function interrupt() {
 process.on('SIGINT', interrupt);
 process.on('SIGTERM', interrupt);
 
-function start(cwd, args, log, extra = {}, label) {
+function start(cwd, args, log, extra = {}, _label) {
   if (interrupted) throw new Error('E2E run interrupted.');
   const fd = log ? openSync(log, 'w', 0o600) : undefined;
   const child = spawn(process.execPath, args, {

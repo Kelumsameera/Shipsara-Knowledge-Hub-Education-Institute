@@ -50,6 +50,7 @@ function SessionDialog({ s, onClose, onDone }: { s: any; onClose: () => void; on
     <Dialog open onClose={onClose} title={title}
       footer={mode === 'view'
         ? <><Link className="btn btn-ghost" href={`/admin/classes?q=${encodeURIComponent(s.class.code)}`}>{t('tt.openClass')}</Link>
+            {(can(me, 'attendance.scan') || can(me, 'attendance.correct')) && <Link className="btn btn-primary" href={`/admin/attendance/manual?sessionId=${s.id}&classId=${s.class.id}&date=${ymd(start)}`}>{t('ui.n.manualAttendance')}</Link>}
             {can(me, 'attendance.scan') && ['SCHEDULED', 'READY', 'LIVE'].includes(s.status) && ymd(start) === ymd(new Date()) && <Link className="btn btn-ghost" href="/scan"><ScanLine size={15} aria-hidden />{t('sch.openScanner')}</Link>}
             {canAttend && <button type="button" className="btn btn-ghost" disabled={busy} onClick={toggleAttendance}>{s.attendanceOpen ? <DoorClosed size={15} aria-hidden /> : <DoorOpen size={15} aria-hidden />}{t(s.attendanceOpen ? 'tt.closeAttendance' : 'tt.openAttendance')}</button>}
             {canHost && <button type="button" className="btn btn-primary" disabled={busy} onClick={startOnline}><Video size={15} aria-hidden />{t('tt.startOnline')}</button>}

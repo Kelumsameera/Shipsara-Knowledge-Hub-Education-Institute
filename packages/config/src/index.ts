@@ -73,7 +73,7 @@ export const ROLE_PERMISSIONS: Record<SystemRole, Permission[]> = {
     'exams.read', 'exams.manage', 'results.publish', 'courses.read', 'reports.read', 'announcements.manage',
   ],
   TEACHER: [
-    'classes.read', 'students.read', 'sessions.manage', 'attendance.read', 'attendance.scan',
+    'classes.read', 'students.read', 'sessions.manage', 'attendance.read', 'attendance.scan', 'attendance.correct',
     'courses.read', 'courses.manage', 'exams.read', 'exams.manage', 'exams.mark',
     'assignments.manage', 'resources.manage', 'announcements.manage', 'zoom.manage',
   ],

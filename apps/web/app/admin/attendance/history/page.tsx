@@ -50,8 +50,10 @@ function History() {
         { key: 'class', header: t('nav.classes'), cell: (r) => `${r.session.class.code} · ${name(r.session.class)}`, csv: (r) => r.session.class.code },
         { key: 'student', header: t('fin.student'), cell: (r) => <span>{name(r.student)} <span className="muted">{r.student.studentNo}</span></span>, csv: (r) => `${r.student.fullNameEn} (${r.student.studentNo})` },
         { key: 'status', header: t('dt.status'), cell: (r) => <span className={`chip ${TONE[r.status] ?? ''}`}>{t(`attendanceStatus.${r.status}`)}</span>, csv: (r) => r.status },
+        { key: 'source', header: t('ath.source'), cell: (r) => r.source ? <span className="chip">{r.source === 'MIXED' ? t('ath.sourceMixed') : r.source === 'QR' ? t('ath.sourceQr') : t('ath.sourceManual')}</span> : '—', csv: (r) => r.source ?? '' },
         { key: 'in', header: t('ath.checkIn'), cell: (r) => fmt(r.checkInAt, true), csv: (r) => r.checkInAt ?? '' },
         { key: 'out', header: t('ath.checkOut'), cell: (r) => fmt(r.checkOutAt, true), csv: (r) => r.checkOutAt ?? '', hidden: true },
+        { key: 'duration', header: t('ath.duration'), cell: (r) => typeof r.durationMinutes === 'number' ? t('ath.durationMins', { m: r.durationMinutes }) : '—', csv: (r) => r.durationMinutes ?? '' },
         ...(canFix ? [{ key: '_a', header: t('dt.actions'), align: 'end' as const, csv: () => '', cell: (r: any) => <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEdit(r)} aria-label={`${t('ath.correct')} ${r.student.fullNameEn}`}><PencilLine size={14} aria-hidden />{t('ath.correct')}</button> }] : []),
       ]} />
     {edit && <Correct r={edit} onClose={() => setEdit(null)} onDone={() => { setEdit(null); setK(k + 1); }} />}

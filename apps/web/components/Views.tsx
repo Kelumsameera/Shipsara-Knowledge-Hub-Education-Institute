@@ -23,7 +23,7 @@ export function State({ loading, error, empty, emptyText, children }: { loading:
 
 const STATUS_STYLE: Record<string, [string, string]> = {
   PRESENT: ['chip-ok', '✓'], CHECKED_IN: ['chip-ok', '✓'], CHECKED_OUT: ['chip-ok', '✓'], LATE: ['chip-warn', '⏱'], EARLY_DEPARTURE: ['chip-warn', '↩'],
-  MISSING_CHECKOUT: ['chip-warn', '?'], PENDING_VERIFICATION: ['chip-warn', '…'], ABSENT: ['chip-bad', '✗'], EXCUSED: ['', '✉'], CORRECTED: ['', '✎'],
+  MISSING_CHECKOUT: ['chip-warn', '?'], PENDING_VERIFICATION: ['chip-warn', '…'], ABSENT: ['chip-bad', '✗'], EXCUSED: ['', '✉'], CORRECTED: ['', '✎'], NOT_MARKED: ['', '—'],
 };
 export function AttendanceChip({ status }: { status: string }) {
   const t = useT(); const [cls, icon] = STATUS_STYLE[status] ?? ['', '•'];
@@ -72,13 +72,15 @@ export function AttendanceHistory({ studentId }: { studentId: string }) {
     <div className="panel">
       <State loading={loading} error={error} empty={!data?.length} emptyText={t('web.todayNone')}>
         <table className="cards">
-          <thead><tr><th>{l === 'si' ? 'දිනය' : 'Date'}</th><th>{t('nav.classes')}</th><th>{t('nav.attendance')}</th><th>⏱</th></tr></thead>
+          <thead><tr><th>{l === 'si' ? 'දිනය' : 'Date'}</th><th>{t('nav.classes')}</th><th>{t('nav.attendance')}</th><th>{t('ath.source')}</th><th>⏱</th><th>{t('ath.duration')}</th></tr></thead>
           <tbody>{data?.map((r) => (
             <tr key={r.id}>
               <td data-label="📅">{fmtDate(r.session.startsAt, l)}</td>
               <td data-label={t('nav.classes')}>{pick(r.session.class, 'name', l)}</td>
               <td data-label={t('nav.attendance')}><AttendanceChip status={r.status} /></td>
+              <td data-label={t('ath.source')}>{r.source ? <span className="chip">{r.source === 'MIXED' ? t('ath.sourceMixed') : r.source === 'QR' ? t('ath.sourceQr') : t('ath.sourceManual')}</span> : '—'}</td>
               <td data-label="⏱">{r.checkInAt ? fmtTime(r.checkInAt, l) : '—'}{r.checkOutAt ? ` → ${fmtTime(r.checkOutAt, l)}` : ''}</td>
+              <td data-label={t('ath.duration')}>{typeof r.durationMinutes === 'number' ? t('ath.durationMins', { m: r.durationMinutes }) : '—'}</td>
             </tr>))}</tbody>
         </table>
       </State>

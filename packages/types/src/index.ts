@@ -39,3 +39,22 @@ export interface ScanResult {
   /** Parent notification outcome: SENT = in-app created now (+ external queued), QUEUED = worker will send, NONE = no linked parent. */
   notification?: { status: 'SENT' | 'QUEUED' | 'NONE'; parents: number; external: number };
 }
+
+export type ManualAttendanceStatus =
+  | 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED' | 'NOT_MARKED';
+
+export type AttendanceOrigin = 'QR' | 'MANUAL' | 'MIXED' | null;
+
+export interface ManualMarkResult {
+  studentId: string;
+  action: 'MARK_STATUS' | 'CHECK_IN' | 'CHECK_OUT' | 'EDIT_TIMES' | 'CLEAR';
+  outcome: 'RECORDED' | 'CORRECTED' | 'CLEARED' | 'DUPLICATE';
+  attendanceStatus: ManualAttendanceStatus | string;
+  origin: AttendanceOrigin;
+  source: string;
+  eventType: string;
+  checkInAt: string | null;
+  checkOutAt: string | null;
+  reason: string | null;
+  notification?: ScanResult['notification'];
+}

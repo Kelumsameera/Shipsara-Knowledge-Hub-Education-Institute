@@ -218,6 +218,12 @@ const STAFF: NavGroup[] = [
     key: "ui.g.attendance",
     items: [
       {
+        href: "/admin/attendance/manual",
+        key: "ui.n.manualAttendance",
+        icon: ClipboardCheck,
+        perm: ["attendance.scan", "attendance.correct"],
+      },
+      {
         href: "/admin/attendance",
         key: "ui.n.liveMonitor",
         icon: Activity,
@@ -233,6 +239,12 @@ const STAFF: NavGroup[] = [
         href: "/admin/attendance/history",
         key: "ui.n.history",
         icon: History,
+        perm: "attendance.read",
+      },
+      {
+        href: "/admin/attendance/reports",
+        key: "ui.n.attendanceReports",
+        icon: LineChart,
         perm: "attendance.read",
       },
       {
@@ -581,9 +593,19 @@ const SIMPLE: Record<string, NavGroup[]> = {
         },
         { href: "/scan", key: "nav.scan", icon: ScanLine },
         {
+          href: "/admin/attendance/manual",
+          key: "ui.n.manualAttendance",
+          icon: ClipboardCheck,
+        },
+        {
           href: "/admin/attendance",
           key: "nav.attendance",
-          icon: ClipboardCheck,
+          icon: Activity,
+        },
+        {
+          href: "/admin/attendance/reports",
+          key: "ui.n.attendanceReports",
+          icon: LineChart,
         },
         {
           href: "/admin/exams",

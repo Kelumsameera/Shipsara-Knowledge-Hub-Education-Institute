@@ -25,11 +25,60 @@ export function decide(prev: Summary, direction: 'IN' | 'OUT', at: Date, session
   return { ok: true, eventType: 'CHECK_OUT', status: early ? 'EARLY_DEPARTURE' : 'CHECKED_OUT', checkInAt: prev.checkInAt, checkOutAt: at };
 }
 
-const isLate = (checkIn: Date, startsAt: Date, graceMinutes: number) => checkIn.getTime() > startsAt.getTime() + graceMinutes * 60_000;
+export const isLate = (checkIn: Date, startsAt: Date, graceMinutes: number) => checkIn.getTime() > startsAt.getTime() + graceMinutes * 60_000;
+
+export function durationMinutes(checkInAt?: Date | null, checkOutAt?: Date | null): number | null {
+  if (!checkInAt || !checkOutAt) return null;
+  const diff = checkOutAt.getTime() - checkInAt.getTime();
+  return diff >= 0 ? Math.round(diff / 60_000) : null;
+}
+
+const QR_SOURCES = new Set(['QR_DIGITAL', 'QR_CARD', 'OFFLINE_SYNC']);
+const MANUAL_SOURCES = new Set(['MANUAL_ID', 'CORRECTION']);
+const MANUAL_TYPES = new Set(['MANUAL_CHECK_IN', 'MANUAL_CHECK_OUT', 'CORRECTION', 'MARK_ABSENT', 'MARK_EXCUSED']);
+
+export function deriveAttendanceSource(events: Array<{ type: string; source: string }>): {
+  source: 'QR' | 'MANUAL' | 'MIXED' | null;
+  hasQrRecord: boolean;
+  hasManualRecord: boolean;
+} {
+  let hasQr = false;
+  let hasManual = false;
+  for (const e of events) {
+    if (QR_SOURCES.has(e.source)) hasQr = true;
+    if (MANUAL_SOURCES.has(e.source) || MANUAL_TYPES.has(e.type)) hasManual = true;
+  }
+  const source = hasQr && hasManual ? 'MIXED' : hasQr ? 'QR' : hasManual ? 'MANUAL' : null;
+  return { source, hasQrRecord: hasQr, hasManualRecord: hasManual };
+}
+
+export function evaluateManualTimes(
+  checkInAt: Date | null,
+  checkOutAt: Date | null,
+  session: { startsAt: Date; endsAt: Date },
+  graceMinutes: number,
+): { status: 'PRESENT' | 'LATE' | 'EARLY_DEPARTURE' | 'CHECKED_IN'; durationMinutes: number | null } {
+  const late = checkInAt ? isLate(checkInAt, session.startsAt, graceMinutes) : false;
+  if (checkInAt && checkOutAt) {
+    const early = checkOutAt.getTime() < session.endsAt.getTime() - 5 * 60_000;
+    return {
+      status: late ? 'LATE' : early ? 'EARLY_DEPARTURE' : 'PRESENT',
+      durationMinutes: durationMinutes(checkInAt, checkOutAt),
+    };
+  }
+  return {
+    status: late ? 'LATE' : 'CHECKED_IN',
+    durationMinutes: null,
+  };
+}
 
 /** Final status once a session closes: PRESENT/LATE kept, missing check-outs flagged. The check-out scan replaced LATE, so it is worked out again from the check-in time. */
 export function finalize(s: Summary, session: { startsAt: Date }, graceMinutes: number): string {
-  if (!s || !s.checkInAt) return 'ABSENT';
+  if (!s) return 'ABSENT';
+  if (!s.checkInAt) {
+    if (['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'].includes(s.status)) return s.status;
+    return 'ABSENT';
+  }
   if (!s.checkOutAt) return 'MISSING_CHECKOUT';
   if (s.status !== 'CHECKED_OUT') return s.status;
   return isLate(s.checkInAt, session.startsAt, graceMinutes) ? 'LATE' : 'PRESENT';

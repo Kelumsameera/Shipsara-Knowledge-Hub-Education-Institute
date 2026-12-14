@@ -4,7 +4,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import {
   GraduationCap, UserPlus, Presentation, Users, CalendarDays, LogIn, LogOut, Repeat, Wallet, AlertCircle, MailWarning, FileText,
-  ScanLine, School, Video, CreditCard, Receipt, TrendingUp, TrendingDown, CheckCircle2, Palette, X, Check, DatabaseBackup, Database, Cpu, PanelLeft, PanelLeftClose, type LucideIcon,
+  ScanLine, ClipboardCheck, School, Video, CreditCard, Receipt, TrendingUp, TrendingDown, CheckCircle2, Palette, X, Check, DatabaseBackup, Database, Cpu, PanelLeft, PanelLeftClose, type LucideIcon,
 } from 'lucide-react';
 import { useLocale, useT, pick } from '@/lib/i18n';
 import { money, fmtTime, modeKey } from '@/lib/format';
@@ -230,7 +230,7 @@ function QuickActions() {
   const t = useT(); const me = useMe();
   // Only actions whose screens exist, filtered by permission.
   const qa: [string, string, LucideIcon, string][] = [
-    ['/register', 'ui.qa.register', UserPlus, 'students.manage'], ['/scan', 'ui.qa.scan', ScanLine, 'attendance.scan'], ['/admin/classes', 'ui.qa.classNew', School, 'classes.manage'],
+    ['/register', 'ui.qa.register', UserPlus, 'students.manage'], ['/scan', 'ui.qa.scan', ScanLine, 'attendance.scan'], ['/admin/attendance/manual', 'ui.qa.manualAttendance', ClipboardCheck, 'attendance.scan'], ['/admin/classes', 'ui.qa.classNew', School, 'classes.manage'],
     ['/admin/online', 'ui.qa.online', Video, 'zoom.manage'], ['/admin/finance', 'ui.qa.payment', CreditCard, 'finance.collect'], ['/admin/finance', 'ui.qa.invoice', Receipt, 'finance.collect'],
   ];
   const list = qa.filter(([, , , p]) => can(me, p));

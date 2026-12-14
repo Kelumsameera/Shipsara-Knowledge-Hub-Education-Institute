@@ -117,5 +117,14 @@ export function errorMessage(e: unknown, t: (k: string) => string) {
   if (c === 'FILE_CONTENT_MISMATCH' || c === 'IMAGE_REQUIRED') return t('errors.fileContent');
   if (c === 'GALLERY_FULL' || c === 'EVENTS_FULL') return t('errors.siteListFull');
   if (c === 'VIDEO_STORAGE_NOT_CONFIGURED') return t('errors.videoStorage');
+  if (c === 'REASON_REQUIRED') return t('errors.reasonRequired');
+  if (c === 'END_BEFORE_START') return t('errors.endBeforeStart');
+  if (c === 'NOT_CHECKED_IN') return t('errors.notCheckedIn');
+  if (c === 'TOO_SOON') return t('errors.tooSoon');
+  if (c === 'DUPLICATE_CHECK_IN' || c === 'ALREADY_CHECKED_OUT') return t('errors.duplicateRecord');
+  if (c === 'IDEMPOTENCY_KEY_REUSED') return t('errors.idempotencyReused');
+  if (c === 'QR_OVERWRITE_CONFIRM_REQUIRED') return t('errors.qrOverwriteConfirm');
+  if (c === 'OVERWRITE_CONFIRM_REQUIRED') return t('errors.overwriteConfirm');
+  if (c === 'MANUAL_OVERWRITE_CONFIRM_REQUIRED') return t('errors.manualOverwriteConfirm');
   return t('errors.generic');
 }

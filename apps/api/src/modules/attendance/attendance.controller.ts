@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Res
 import type { Response } from 'express';
 import { ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
-import { scanSchema, ScanInput, paginationSchema } from '@skh/validation';
+import { scanSchema, ScanInput, manualAttendanceSchema, ManualAttendanceInput, paginationSchema } from '@skh/validation';
 import { Auth, AuthContext, RequirePermissions, ZodPipe } from '../../common/core';
 import { AttendanceService } from './attendance.service';
 
@@ -26,10 +26,31 @@ export class AttendanceController {
   close(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.svc.openSession(a, id, false); }
 
   @Get('sessions/:id/roster') @RequirePermissions('attendance.read')
-  async roster(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return { data: await this.svc.sessionRoster(a, id) }; }
+  async roster(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.svc.sessionRoster(a, id); }
 
-  /** Photo of an enrolled student for the scanner's confirmation card (scanner must be allowed on the class). */
-  @Get('sessions/:id/students/:studentId/photo') @RequirePermissions('attendance.scan')
+  @Get('manual/sessions') @RequirePermissions('attendance.read')
+  async manualSessions(
+    @Auth() a: AuthContext,
+    @Query(new ZodPipe(z.object({
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      branchId: z.string().uuid().optional(),
+      classId: z.string().uuid().optional(),
+    }))) q: { date?: string; branchId?: string; classId?: string },
+  ) {
+    return { data: await this.svc.manualContext(a, q) };
+  }
+
+  @Post('sessions/:id/manual') @HttpCode(200) @RequirePermissions('attendance.read')
+  async manualMark(
+    @Auth() a: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(manualAttendanceSchema)) b: ManualAttendanceInput,
+  ) {
+    return { data: await this.svc.manualMark(a, id, b) };
+  }
+
+  /** Photo of an enrolled student for the scanner/manual-attendance confirmation card. */
+  @Get('sessions/:id/students/:studentId/photo') @RequirePermissions('attendance.read')
   photo(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Param('studentId', ParseUUIDPipe) studentId: string, @Res() res: Response) {
     return this.svc.scanPhoto(a, id, studentId, res);
   }
@@ -77,6 +98,20 @@ export class AttendanceController {
 
   @Get('live') @RequirePermissions('attendance.read')
   async live(@Auth() a: AuthContext) { return { data: await this.svc.live(a) }; }
+
+  @Get('reports/summary') @RequirePermissions('attendance.read')
+  async reportsSummary(
+    @Auth() a: AuthContext,
+    @Query(new ZodPipe(z.object({
+      from: z.coerce.date(),
+      to: z.coerce.date(),
+      branchId: z.string().uuid().optional(),
+      classId: z.string().uuid().optional(),
+      studentId: z.string().uuid().optional(),
+    }))) q: { from: Date; to: Date; branchId?: string; classId?: string; studentId?: string },
+  ) {
+    return { data: await this.svc.reportsSummary(a, q) };
+  }
 
   @Get('reports/classes/:id') @RequirePermissions('attendance.read')
   async report(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Query(new ZodPipe(z.object({ from: z.coerce.date(), to: z.coerce.date() }))) q: { from: Date; to: Date }) {

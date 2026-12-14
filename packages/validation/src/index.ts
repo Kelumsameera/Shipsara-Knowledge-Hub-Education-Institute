@@ -95,6 +95,57 @@ export const scanSchema = z
   .refine((v) => v.qr || v.studentNo, { message: "validation.qrOrId" });
 export type ScanInput = z.infer<typeof scanSchema>;
 
+export const manualAttendanceEntrySchema = z.object({
+  studentId: z.string().uuid(),
+  action: z.enum(["MARK_STATUS", "CHECK_IN", "CHECK_OUT", "EDIT_TIMES", "CLEAR"]),
+  /** Stable per-change key: replaying a save must never append a second event or notification. */
+  idempotencyKey: z.string().min(8).max(100),
+  status: z.enum(["PRESENT", "ABSENT", "LATE", "EXCUSED"]).optional(),
+  checkInAt: z.coerce.date().nullable().optional(),
+  checkOutAt: z.coerce.date().nullable().optional(),
+  reason: z.string().trim().max(500).optional(),
+  confirmOverwriteQr: z.boolean().optional(),
+  confirmOverwriteExisting: z.boolean().optional(),
+  notifyParents: z.boolean().optional(),
+});
+
+/** Reason and confirmation may be set once for the batch or per entry; entry values win. */
+export const manualAttendanceSchema = z.object({
+  entries: z.array(manualAttendanceEntrySchema).min(1).max(200),
+  reason: z.string().trim().max(500).optional(),
+  confirmOverwriteQr: z.boolean().optional(),
+  confirmOverwriteExisting: z.boolean().optional(),
+  notifyParents: z.boolean().optional(),
+  finalizeAfterSave: z.boolean().optional(),
+}).superRefine((v, ctx) => {
+  const issue = (path: (string | number)[], message: string) =>
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path, message });
+  v.entries.forEach((e, i) => {
+    const reason = e.reason ?? v.reason;
+    const confirmQr = e.confirmOverwriteQr ?? v.confirmOverwriteQr ?? false;
+    const confirmExisting = e.confirmOverwriteExisting ?? v.confirmOverwriteExisting ?? confirmQr;
+    const notify = e.notifyParents ?? v.notifyParents ?? false;
+    if (e.action === "MARK_STATUS" && !e.status) issue(["entries", i, "status"], "validation.manualStatus");
+    if (e.action === "MARK_STATUS" && (e.checkInAt !== undefined || e.checkOutAt !== undefined))
+      issue(["entries", i], "validation.manualTimes");
+    if (e.action === "CHECK_IN" && e.checkInAt == null) issue(["entries", i, "checkInAt"], "validation.manualCheckIn");
+    if (e.action === "CHECK_OUT" && e.checkOutAt == null) issue(["entries", i, "checkOutAt"], "validation.manualCheckOut");
+    if (e.action === "EDIT_TIMES" && e.checkInAt === undefined && e.checkOutAt === undefined)
+      issue(["entries", i], "validation.manualTimesRequired");
+    if ((e.action === "EDIT_TIMES" || e.action === "CLEAR" || confirmQr || confirmExisting) && (!reason || reason.length < 3))
+      issue(["entries", i, "reason"], "errors.reasonRequired");
+    if (reason && reason.length < 3) issue(["entries", i, "reason"], "errors.reasonRequired");
+    if (e.checkInAt && e.checkOutAt && e.checkOutAt.getTime() <= e.checkInAt.getTime())
+      issue(["entries", i, "checkOutAt"], "errors.endBeforeStart");
+    if (notify && !["MARK_STATUS", "CHECK_IN", "CHECK_OUT", "EDIT_TIMES"].includes(e.action))
+      issue(["entries", i, "notifyParents"], "validation.manualNotify");
+    if (notify && e.action === "MARK_STATUS" && ["ABSENT", "EXCUSED"].includes(e.status ?? "PRESENT"))
+      issue(["entries", i, "notifyParents"], "validation.manualNotify");
+  });
+});
+export type ManualAttendanceEntryInput = z.infer<typeof manualAttendanceEntrySchema>;
+export type ManualAttendanceInput = z.infer<typeof manualAttendanceSchema>;
+
 export const paginationSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),

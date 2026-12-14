@@ -1,5 +1,6 @@
 'use client';
 import { AnnouncementFeed } from '@/components/Views';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useLocale, useT, pick } from '@/lib/i18n';
 import { PortalShell } from '@/components/Portal';
@@ -14,6 +15,14 @@ function Teaching() {
   const roster = useLoad<any[]>(open ? `/classes/${open}/roster` : null, [open]);
   return (
     <div className="stack">
+      <section className="panel" style={{ display: 'flex', flexWrap: 'wrap', gap: '.6rem', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div><strong style={{ fontSize: '1rem' }}>{t('ui.n.manualAttendance')}</strong><div className="muted" style={{ fontSize: '.85rem' }}>{t('ath.manualSubtitle')}</div></div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem' }}>
+          <Link className="btn btn-primary" href="/admin/attendance/manual">{t('ui.qa.manualAttendance')}</Link>
+          <Link className="btn btn-ghost" href="/scan">{t('nav.scan')}</Link>
+          <Link className="btn btn-ghost" href="/admin/attendance/reports">{t('ui.n.attendanceReports')}</Link>
+        </div>
+      </section>
       <section className="panel"><h2 style={{ fontSize: 'var(--fs-4)' }}>{t('web.myTeaching')}</h2>
         <State loading={sessions.loading} error={sessions.error} empty={!sessions.data?.length} emptyText={t('web.nextNone')}><SessionList sessions={sessions.data ?? []} /></State></section>
       <section className="panel"><h2 style={{ fontSize: 'var(--fs-4)' }}>{t('nav.classes')}</h2>
