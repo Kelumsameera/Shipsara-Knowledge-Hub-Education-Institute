@@ -2,6 +2,11 @@
 export class ApiError extends Error {
   constructor(public status: number, public code: string, public details?: unknown) { super(code); }
 }
+/** A path on this site, or null. Browsers read `/\\host` like `//host`, so the resolved origin decides, not the text. */
+export function localPath(p: string | null | undefined): string | null {
+  if (!p?.startsWith('/')) return null;
+  try { const u = new URL(p, 'https://self.invalid'); return u.origin === 'https://self.invalid' ? u.pathname + u.search + u.hash : null; } catch { return null; }
+}
 let refreshing: Promise<boolean> | null = null;
 async function refresh() {
   refreshing ??= fetch('/api/v1/auth/refresh', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: '{}' })
@@ -100,6 +105,9 @@ export function errorMessage(e: unknown, t: (k: string) => string) {
     return t(m ?? 'validation.required');
   }
   if (c === 'CONTACT_IN_USE') return t('errors.contactInUse');
+  if (c === 'GUARDIAN_IS_STAFF') return t('errors.guardianIsStaff');
+  if (c === 'CLASS_INVALID') return t('errors.classInvalid');
+  if (c === 'MFA_INVALID') return t('errors.mfaInvalid');
   if (c === 'IDENTIFIER_IN_USE') return t('errors.identifierInUse');
   if (c === 'USER_LINKED') return t('errors.userLinked');
   if (c === 'GUARDIAN_LINKED') return t('errors.guardianLinked');

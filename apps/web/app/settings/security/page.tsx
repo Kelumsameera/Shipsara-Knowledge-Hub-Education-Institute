@@ -1,11 +1,12 @@
 'use client';
 import { useState } from 'react';
+import QRCode from 'qrcode';
 import { useRouter } from 'next/navigation';
 import { Monitor, Smartphone } from 'lucide-react';
 import { useLocale, useT } from '@/lib/i18n';
 import { api, errorMessage } from '@/lib/api';
 import { SettingsShell } from '@/components/Settings';
-import { PasswordInput } from '@/components/Forms';
+import { Field, PasswordInput } from '@/components/Forms';
 import { useLoad, State } from '@/components/Views';
 
 function ChangePassword() {
@@ -34,6 +35,53 @@ function ChangePassword() {
   );
 }
 
+function TwoStep() {
+  const t = useT();
+  const { data, loading, error, reload } = useLoad<{ mfaEnabled: boolean }>('/auth/profile');
+  const [pw, setPw] = useState(''); const [code, setCode] = useState(''); const [busy, setBusy] = useState(false);
+  const [setup, setSetup] = useState<{ secret: string; qr: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const on = !!data?.mfaEnabled;
+  async function submit(e: React.FormEvent) {
+    e.preventDefault(); setMsg(null); setBusy(true);
+    try {
+      if (on) {
+        await api('/auth/mfa/disable', { method: 'POST', body: { password: pw, code } });
+        setMsg({ ok: true, text: t('ui.p.mfaDisabled') }); setPw(''); setCode(''); reload();
+      } else if (!setup) {
+        const r = (await api('/auth/mfa/setup', { method: 'POST', body: { password: pw } })).data;
+        setSetup({ secret: r.secret, qr: await QRCode.toDataURL(r.otpauth, { margin: 1, width: 200 }) }); setPw('');
+      } else {
+        await api('/auth/mfa/enable', { method: 'POST', body: { code } });
+        setMsg({ ok: true, text: t('ui.p.mfaEnabled') }); setSetup(null); setCode(''); reload();
+      }
+    } catch (ex) { setMsg({ ok: false, text: errorMessage(ex, t) }); }
+    setBusy(false);
+  }
+  const codeField = <Field label={t('auth.mfaCode')} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} inputMode="numeric" autoComplete="one-time-code" maxLength={6} />;
+  return (
+    <section className="card" aria-labelledby="h-mfa">
+      <div className="card-h"><h2 id="h-mfa">{t('ui.p.mfa')}</h2><span className="meta">{data ? t(on ? 'ui.p.mfaOn' : 'ui.p.mfaOff') : ''}</span></div>
+      <State loading={loading} error={error} empty={false}>
+        <form onSubmit={submit} noValidate style={{ maxWidth: 440 }}>
+          {msg && <div className={`alert ${msg.ok ? 'alert-ok' : 'alert-bad'}`} role="alert">{msg.text}</div>}
+          {!setup && !on && <p className="muted">{t('ui.p.mfaHint')}</p>}
+          {setup ? <>
+            <p>{t('ui.p.mfaScan')}</p>
+            <img src={setup.qr} alt="" width={200} height={200} style={{ background: '#fff', borderRadius: 8 }} />
+            <p className="muted">{t('ui.p.mfaManual')}<br /><code style={{ wordBreak: 'break-all' }}>{setup.secret}</code></p>
+            {codeField}
+          </> : <>
+            <PasswordInput label={t('ui.p.current')} value={pw} onChange={setPw} />
+            {on && codeField}
+          </>}
+          <button className={`btn ${on ? 'btn-danger' : 'btn-primary'}`} disabled={busy || (setup || on ? code.length !== 6 : false) || (!setup && !pw)}>{busy ? t('web.loading') : t(on ? 'ui.p.mfaStop' : setup ? 'ui.p.mfaConfirm' : 'ui.p.mfaStart')}</button>
+        </form>
+      </State>
+    </section>
+  );
+}
+
 function Sessions() {
   const t = useT(); const l = useLocale(); const router = useRouter();
   const { data, loading, error, reload } = useLoad<any[]>('/auth/sessions');
@@ -55,4 +103,4 @@ function Sessions() {
     </section>
   );
 }
-export default function Page() { const t = useT(); return <SettingsShell title={t('ui.s.security')}><ChangePassword /><Sessions /></SettingsShell>; }
+export default function Page() { const t = useT(); return <SettingsShell title={t('ui.s.security')}><ChangePassword /><TwoStep /><Sessions /></SettingsShell>; }

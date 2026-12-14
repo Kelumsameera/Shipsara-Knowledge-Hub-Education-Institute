@@ -163,6 +163,11 @@ export function assertBranch(auth: AuthContext, branchId: string) {
 export function branchFilter(auth: AuthContext) {
   return auth.branchIds === null ? {} : { branchId: { in: auth.branchIds } };
 }
+/** Branch scope plus an optional requested branch. A requested branch can only narrow the caller's scope, never widen it. */
+export function narrowBranch(auth: AuthContext, requested?: string | null): { branchId?: string | { in: string[] } } {
+  if (!requested) return branchFilter(auth);
+  return auth.branchIds === null || auth.branchIds.includes(requested) ? { branchId: requested } : { branchId: { in: [] } };
+}
 
 // ── Crypto helpers ──────────────────────────────────────
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');

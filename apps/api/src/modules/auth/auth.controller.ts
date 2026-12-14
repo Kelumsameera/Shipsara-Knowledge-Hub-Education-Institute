@@ -21,7 +21,8 @@ export class AuthController {
   constructor(private auth: AuthService) {}
 
   /** Browser clients get HttpOnly cookies; mobile clients (x-client: mobile) get tokens in the body for secure storage. */
-  @Public() @Post('login') @HttpCode(200) @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Public() // Per address. A class signing in together shares one address, and each account still locks after five wrong tries.
+  @Post('login') @HttpCode(200) @Throttle({ default: { limit: 30, ttl: 60_000 } })
   async login(@Body(new ZodPipe(loginSchema.extend({ deviceId: z.string().uuid().optional() }))) b: z.infer<typeof loginSchema> & { deviceId?: string },
     @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const r = await this.auth.login(b.identifier, b.password, b.mfaCode, { ip: req.ip, userAgent: req.header('user-agent'), deviceId: b.deviceId });
@@ -90,8 +91,11 @@ export class AuthController {
     return this.auth.changePassword(a, b.current, b.password);
   }
 
-  @Post('mfa/setup') async mfaSetup(@Auth() a: AuthContext) { return { data: await this.auth.mfaSetup(a) }; }
-  @Post('mfa/enable') @HttpCode(204)
+  @Post('mfa/setup') @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async mfaSetup(@Auth() a: AuthContext, @Body(new ZodPipe(z.object({ password: z.string().min(1).max(200) }))) b: { password: string }) { return { data: await this.auth.mfaSetup(a, b.password) }; }
+  @Post('mfa/disable') @HttpCode(204) @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  mfaDisable(@Auth() a: AuthContext, @Body(new ZodPipe(z.object({ password: z.string().min(1).max(200), code: z.string().regex(/^\d{6}$/) }))) b: { password: string; code: string }) { return this.auth.mfaDisable(a, b.password, b.code); }
+  @Post('mfa/enable') @HttpCode(204) @Throttle({ default: { limit: 10, ttl: 60_000 } })
   mfaEnable(@Auth() a: AuthContext, @Body(new ZodPipe(z.object({ code: z.string().regex(/^\d{6}$/) }))) b: { code: string }) { return this.auth.mfaEnable(a, b.code); }
 
   @Public() @Get('invitation/:token') @Throttle({ default: { limit: 20, ttl: 60_000 } })

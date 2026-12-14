@@ -237,6 +237,48 @@ export class FinanceService {
     });
   }
 
+  /**
+   * Cancels a subscription. An ACTIVE one keeps the access already paid for until its end date (its
+   * entitlements carry that date). A PENDING one was never paid, so its invoice is voided with it;
+   * otherwise the family would be reminded about, and could pay, a package that can no longer start.
+   */
+  async cancelSubscription(a: AuthContext, id: string, reason: string) {
+    return this.db.$transaction(async (tx) => {
+      const ref = await tx.subscription.findUniqueOrThrow({
+        where: { id },
+        select: { invoiceId: true },
+      });
+      // Same lock order as payments (invoice first), so a payment arriving now is either fully before or after this.
+      const [inv] = ref.invoiceId
+        ? await tx.$queryRaw<
+            { id: string; paidAmount: number; status: string }[]
+          >`SELECT id, "paidAmount", status::text FROM "Invoice" WHERE id = ${ref.invoiceId} FOR UPDATE`
+        : [];
+      const sub = await tx.subscription.findUniqueOrThrow({ where: { id } });
+      if (["CANCELLED", "EXPIRED", "REFUNDED"].includes(sub.status))
+        throw Errors.conflict("SUBSCRIPTION_NOT_ACTIVE");
+      const pending = sub.status === "PENDING";
+      if (pending && inv && inv.paidAmount > 0)
+        throw Errors.conflict("INVOICE_HAS_PAYMENTS_OR_VOID");
+      const row = await tx.subscription.update({
+        where: { id },
+        data: { status: "CANCELLED", autoRenew: false },
+      });
+      const voided = pending && inv?.status === "ISSUED";
+      if (voided)
+        await tx.invoice.update({
+          where: { id: inv.id },
+          data: { status: "VOID" },
+        });
+      await audit(tx, a, "subscription.cancelled", "Subscription", id, {
+        reason,
+        previousStatus: sub.status,
+        ...(voided ? { voidedInvoiceId: inv.id } : {}),
+      });
+      return row;
+    });
+  }
+
   // ── Payments ────────────────────────────────────────────
   /**
    * Apply a completed payment to invoices (a named one, else oldest open first), assign a receipt number,
@@ -570,27 +612,31 @@ export class FinanceService {
     amount: number,
     reason: string,
   ) {
-    const pay = await this.db.payment.findUnique({
-      where: { id: paymentId },
-      include: { refunds: true },
+    return this.db.$transaction(async (tx) => {
+      // Lock the payment so two requests cannot together ask for more than was paid.
+      await tx.$executeRaw`SELECT id FROM "Payment" WHERE id = ${paymentId} FOR UPDATE`;
+      const pay = await tx.payment.findUnique({
+        where: { id: paymentId },
+        include: { refunds: true },
+      });
+      if (!pay) throw Errors.notFound();
+      if (pay.status !== "COMPLETED")
+        throw Errors.conflict("PAYMENT_NOT_COMPLETED");
+      const committed = pay.refunds
+        .filter((r) => r.status !== "REJECTED")
+        .reduce((s, r) => s + r.amount, 0);
+      if (amount > pay.amount - committed)
+        throw Errors.badRequest("REFUND_EXCEEDS_PAYMENT");
+      const r = await tx.refund.create({
+        data: { paymentId, amount, reason, requestedById: a.userId },
+      });
+      await audit(tx, a, "refund.requested", "Refund", r.id, {
+        paymentId,
+        amount,
+        reason,
+      });
+      return r;
     });
-    if (!pay) throw Errors.notFound();
-    if (pay.status !== "COMPLETED")
-      throw Errors.conflict("PAYMENT_NOT_COMPLETED");
-    const committed = pay.refunds
-      .filter((r) => r.status !== "REJECTED")
-      .reduce((s, r) => s + r.amount, 0);
-    if (amount > pay.amount - committed)
-      throw Errors.badRequest("REFUND_EXCEEDS_PAYMENT");
-    const r = await this.db.refund.create({
-      data: { paymentId, amount, reason, requestedById: a.userId },
-    });
-    await audit(this.db, a, "refund.requested", "Refund", r.id, {
-      paymentId,
-      amount,
-      reason,
-    });
-    return r;
   }
 
   async decideRefund(a: AuthContext, id: string, approve: boolean) {
@@ -620,6 +666,8 @@ export class FinanceService {
           where: { id },
           data: { status: "REJECTED", approvedById: a.userId },
         });
+      // Lock the invoices first: a payment recorded at the same moment must not be overwritten.
+      await tx.$executeRaw`SELECT id FROM "Invoice" WHERE id IN (SELECT "invoiceId" FROM "PaymentAllocation" WHERE "paymentId" = ${r.paymentId}) ORDER BY id FOR UPDATE`;
       // Reverse allocations, newest first, up to the refund amount.
       const allocs = await tx.paymentAllocation.findMany({
         where: { paymentId: r.paymentId },

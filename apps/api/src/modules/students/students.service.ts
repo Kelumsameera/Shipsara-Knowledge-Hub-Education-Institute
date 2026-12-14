@@ -12,7 +12,7 @@ import {
   audit,
   emit,
   nextDocumentNumber,
-  branchFilter,
+  narrowBranch,
   randomToken,
   sha256,
 } from "../../common/core";
@@ -49,6 +49,20 @@ export class StudentsService {
       where: { id: input.branchId, isActive: true },
     });
     if (!branch) throw Errors.badRequest("BRANCH_INVALID");
+
+    // Applicants may only ask for open classes of the branch they apply to.
+    const classIds = [...new Set(input.classIds)];
+    if (classIds.length) {
+      const ok = await this.db.class.count({
+        where: {
+          id: { in: classIds },
+          isActive: true,
+          branchId: input.branchId,
+          ...(actor ? {} : { isPublic: true }),
+        },
+      });
+      if (ok !== classIds.length) throw Errors.badRequest("CLASS_INVALID");
+    }
 
     const duplicates = await this.findDuplicates(
       input.fullNameEn,
@@ -113,7 +127,7 @@ export class StudentsService {
           },
         },
       });
-      for (const classId of input.classIds) {
+      for (const classId of classIds) {
         await tx.enrollment.create({
           data: { studentId: student.id, classId, status: "WAITLISTED" },
         });
@@ -436,8 +450,7 @@ export class StudentsService {
   ) {
     const where: Prisma.StudentWhereInput = {
       deletedAt: null,
-      ...branchFilter(auth),
-      ...(q.branchId ? { branchId: q.branchId } : {}),
+      ...narrowBranch(auth, q.branchId),
       ...(q.status
         ? { status: q.status as Prisma.EnumStudentStatusFilter["equals"] }
         : {}),

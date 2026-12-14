@@ -40,25 +40,33 @@ export class AuthService {
     if (user.lockedUntil && user.lockedUntil > new Date()) throw Errors.unauthorized('auth.locked');
     const ok = await argon2.verify(user.passwordHash, password);
     if (!ok) {
-      const failed = user.failedLogins + 1;
-      await this.db.user.update({
-        where: { id: user.id },
-        data: { failedLogins: failed >= MAX_FAILED ? 0 : failed, lockedUntil: failed >= MAX_FAILED ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null },
-      });
-      await audit(this.db, { userId: user.id, ip: meta.ip }, 'auth.login_failed', 'User', user.id);
+      await this.countFailure(user, meta.ip);
       throw Errors.unauthorized('auth.invalid');
     }
     if (user.status === 'SUSPENDED' || user.status === 'DISABLED') throw Errors.forbidden('auth.suspended');
 
     if (user.mfaEnabled) {
       if (!mfaCode) throw Errors.unauthorized('MFA_REQUIRED');
-      if (!verifyTotp(decrypt(user.mfaSecret!), mfaCode)) throw Errors.unauthorized('MFA_INVALID');
+      if (!verifyTotp(decrypt(user.mfaSecret!), mfaCode)) {
+        // A 6-digit code is guessable without a limit, so wrong codes lock the account like wrong passwords.
+        await this.countFailure(user, meta.ip);
+        throw Errors.unauthorized('MFA_INVALID');
+      }
     }
 
     await this.db.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: new Date() } });
     const tokens = await this.createSession(user.id, meta);
     await audit(this.db, { userId: user.id, ip: meta.ip }, 'auth.login', 'User', user.id);
     return tokens;
+  }
+
+  private async countFailure(user: { id: string; failedLogins: number }, ip?: string) {
+    const failed = user.failedLogins + 1;
+    await this.db.user.update({
+      where: { id: user.id },
+      data: { failedLogins: failed >= MAX_FAILED ? 0 : failed, lockedUntil: failed >= MAX_FAILED ? new Date(Date.now() + LOCK_MINUTES * 60_000) : null },
+    });
+    await audit(this.db, { userId: user.id, ip }, 'auth.login_failed', 'User', user.id);
   }
 
   async createSession(userId: string, meta: { ip?: string; userAgent?: string; deviceId?: string }, roleKey?: string) {
@@ -98,7 +106,11 @@ export class AuthService {
     return this.jwt.signAsync({ ...rest, sub: userId, sid: sessionId }, { expiresIn: ACCESS_TTL_SECONDS });
   }
 
-  /** Rotates the refresh token. Reuse of an old token revokes all the user's sessions (theft signal). */
+  /**
+   * Rotates the refresh token. A token of a revoked session that comes back revokes every session of the user.
+   * A token already rotated inside a live session is refused, but that alone revokes nothing: two browser tabs
+   * refreshing together do it legitimately.
+   */
   async refresh(refreshToken: string, roleKey?: string) {
     const hash = sha256(refreshToken);
     const s = await this.db.session.findUnique({ where: { refreshTokenHash: hash }, include: { user: true } });
@@ -193,15 +205,32 @@ export class AuthService {
   }
 
   // ── MFA ──
-  async mfaSetup(auth: AuthContext) {
+  /** Password first, and never over an active setup: an unlocked browser must not be enough to replace or remove it. */
+  async mfaSetup(auth: AuthContext, password: string) {
+    const u = await this.confirmPassword(auth, password);
+    if (u.mfaEnabled) throw Errors.conflict('MFA_ALREADY_ON');
     const secret = newTotpSecret();
-    await this.db.user.update({ where: { id: auth.userId }, data: { mfaSecret: encrypt(secret), mfaEnabled: false } });
-    return { secret, otpauth: `otpauth://totp/Sipsara:${auth.userId}?secret=${secret}&issuer=Sipsara` };
+    await this.db.user.update({ where: { id: u.id }, data: { mfaSecret: encrypt(secret) } });
+    const label = encodeURIComponent(`Sipsara:${u.email ?? u.username ?? u.phone ?? u.displayName}`);
+    return { secret, otpauth: `otpauth://totp/${label}?secret=${secret}&issuer=Sipsara` };
+  }
+  async mfaDisable(auth: AuthContext, password: string, code: string) {
+    const u = await this.confirmPassword(auth, password);
+    if (!u.mfaEnabled || !u.mfaSecret) throw Errors.conflict('MFA_NOT_ON');
+    if (!verifyTotp(decrypt(u.mfaSecret), code)) throw Errors.badRequest('MFA_INVALID');
+    await this.db.user.update({ where: { id: u.id }, data: { mfaEnabled: false, mfaSecret: null } });
+    await audit(this.db, auth, 'auth.mfa_disabled', 'User', u.id);
+  }
+  private async confirmPassword(auth: AuthContext, password: string) {
+    const u = await this.db.user.findUniqueOrThrow({ where: { id: auth.userId } });
+    if (!u.passwordHash || !(await argon2.verify(u.passwordHash, password))) throw Errors.badRequest('auth.invalid');
+    return u;
   }
   async mfaEnable(auth: AuthContext, code: string) {
     const u = await this.db.user.findUniqueOrThrow({ where: { id: auth.userId } });
     if (!u.mfaSecret || !verifyTotp(decrypt(u.mfaSecret), code)) throw Errors.badRequest('MFA_INVALID');
     await this.db.user.update({ where: { id: u.id }, data: { mfaEnabled: true } });
+    await this.db.session.updateMany({ where: { userId: u.id, revokedAt: null, NOT: { id: auth.sessionId } }, data: { revokedAt: new Date() } });
     await audit(this.db, auth, 'auth.mfa_enabled', 'User', u.id);
   }
 

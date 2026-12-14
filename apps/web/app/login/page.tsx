@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { useT } from '@/lib/i18n';
-import { api, ApiError, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage, localPath } from '@/lib/api';
 import { AuthCard, Field, PasswordInput } from '@/components/Forms';
 
 function Login() {
@@ -15,7 +15,7 @@ function Login() {
     e.preventDefault(); setErr(''); setBusy(true);
     try {
       await api('/auth/login', { method: 'POST', body: { identifier, password, ...(needMfa ? { mfaCode } : {}) } });
-      router.replace(next && next.startsWith('/') && !next.startsWith('//') ? next : '/portal');
+      router.replace(localPath(next) ?? '/portal');
     } catch (ex) {
       if (ex instanceof ApiError && ex.code === 'MFA_REQUIRED') { setNeedMfa(true); setBusy(false); return; }
       setErr(ex instanceof ApiError && ex.status === 429 ? t('auth.locked') : errorMessage(ex, t)); setBusy(false);

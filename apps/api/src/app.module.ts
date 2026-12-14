@@ -1,9 +1,10 @@
 import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { JwtModule } from "@nestjs/jwt";
-import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { ThrottlerModule } from "@nestjs/throttler";
 import { AllExceptionsFilter, AuthGuard, PrismaService } from "./common/core";
 import { AccessService } from "./common/access.service";
+import { VisitorThrottlerGuard } from "./common/client-ip";
 import { AuthController } from "./modules/auth/auth.controller";
 import { ProfileController } from "./modules/auth/profile.controller";
 import { AuthService } from "./modules/auth/auth.service";
@@ -98,7 +99,7 @@ import { HelpController } from "./modules/help/help.controller";
     FinanceService,
     ZoomService,
     ExamsService,
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: VisitorThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],

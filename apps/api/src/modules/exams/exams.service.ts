@@ -33,6 +33,11 @@ export class ExamsService {
     return e;
   }
 
+  /** Approval covers the marks as they were. Any later change needs a fresh approval before publishing. */
+  async withdrawApproval(e: { id: string; approvedAt: Date | null }, tx: Tx = this.db) {
+    if (e.approvedAt) await tx.examination.update({ where: { id: e.id }, data: { approvedAt: null, approvedById: null } });
+  }
+
   async recomputeTotal(tx: Tx, examId: string) {
     const agg = await tx.examQuestion.aggregate({ where: { examinationId: examId }, _sum: { marks: true } });
     await tx.examination.update({ where: { id: examId }, data: { totalMarks: agg._sum.marks ?? 0 } });
@@ -90,7 +95,7 @@ export class ExamsService {
         const grade = gradeFor(scheme?.bands as Band[] | undefined, marks, e.totalMarks);
         await tx.examResult.upsert({ where: { examinationId_studentId: { examinationId: examId, studentId } }, create: { examinationId: examId, studentId, marks, totalMarks: e.totalMarks, grade, enteredById: a.userId }, update: { marks, totalMarks: e.totalMarks, grade, enteredById: a.userId } });
       }
-      await tx.examination.update({ where: { id: examId }, data: { status: 'REVIEW' } });
+      await tx.examination.update({ where: { id: examId }, data: { status: 'REVIEW', approvedAt: null, approvedById: null } });
       await audit(tx, a, 'exam.results_computed', 'Examination', examId, { students: best.size });
     });
     return { students: best.size };

@@ -84,13 +84,12 @@ function Register() {
     api("/public/classes")
       .then((r) => {
         setClasses(r.data);
-        if (preselect)
-          setF((x) => ({
-            ...x,
-            classIds: x.classIds.includes(preselect)
-              ? x.classIds
-              : [...x.classIds, preselect],
-          }));
+        // A saved draft or an old link may name a class that has since closed.
+        const open = new Set<string>(r.data.map((c: any) => c.id));
+        setF((x) => ({
+          ...x,
+          classIds: [...new Set([...x.classIds, ...(preselect ? [preselect] : [])])].filter((id) => open.has(id)),
+        }));
       })
       .catch(() => {});
     api("/public/courses")

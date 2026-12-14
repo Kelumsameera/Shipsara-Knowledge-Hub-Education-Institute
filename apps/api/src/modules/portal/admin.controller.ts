@@ -335,10 +335,15 @@ export class AccessAdminController {
     }).strict())) b: { fullName?: string; phone?: string; email?: string | null; nic?: string | null; address?: string | null; relation?: { linkId: string; value: 'MOTHER' | 'FATHER' | 'GUARDIAN' | 'OTHER' } }) {
     const before = await this.db.guardian.findFirst({
       where: { id, ...(a.branchIds === null ? {} : { students: { some: { student: branchFilter(a) } } }) },
-      include: { students: { select: { id: true, studentId: true, relation: true, student: { select: { branchId: true } } } } },
+      include: { students: { select: { id: true, studentId: true, relation: true, student: { select: { branchId: true } } } }, user: { select: { phone: true, email: true, roles: { select: { role: { select: { key: true } } } } } } },
     });
     if (!before) throw Errors.notFound();
+    // A parent who also works here signs in with the same phone and email. Changing those here would hand their
+    // staff login to whoever controls the new address, so staff contacts change only under Users (users.manage).
+    const staffLogin = !!before.user?.roles.some((r) => !['PARENT', 'STUDENT'].includes(r.role.key));
+    if (staffLogin && ((b.phone && b.phone !== before.user!.phone) || (b.email !== undefined && b.email !== before.user!.email))) throw Errors.conflict('GUARDIAN_IS_STAFF');
     const { relation, ...fields } = b;
+    const { user: _login, ...beforeRow } = before;
     if (relation && !before.students.some((s) => s.id === relation.linkId && (a.branchIds === null || a.branchIds.includes(s.student.branchId)))) throw Errors.notFound();
     if (before.userId && (fields.phone || fields.email)) {
       const clash = await this.db.user.findFirst({ where: { id: { not: before.userId }, OR: [...(fields.phone ? [{ phone: fields.phone }] : []), ...(fields.email ? [{ email: fields.email }] : [])] }, select: { id: true } });
@@ -356,7 +361,7 @@ export class AccessAdminController {
       if (relation) await tx.studentGuardian.update({ where: { id: relation.linkId }, data: { relation: relation.value } });
       return g;
     });
-    const changed = Object.fromEntries(Object.keys(fields).filter((k) => (before as Record<string, unknown>)[k] !== (after as Record<string, unknown>)[k]).map((k) => [k, { from: (before as Record<string, unknown>)[k], to: (after as Record<string, unknown>)[k] }]));
+    const changed = Object.fromEntries(Object.keys(fields).filter((k) => (beforeRow as Record<string, unknown>)[k] !== (after as Record<string, unknown>)[k]).map((k) => [k, { from: (beforeRow as Record<string, unknown>)[k], to: (after as Record<string, unknown>)[k] }]));
     await audit(this.db, a, 'guardian.updated', 'Guardian', id, { ...changed, ...(relation ? { relation: relation.value } : {}), accountSynced: !!before.userId });
     return { data: after };
   }

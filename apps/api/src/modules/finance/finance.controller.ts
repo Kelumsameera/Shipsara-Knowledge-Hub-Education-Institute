@@ -682,7 +682,7 @@ export class FinanceController {
   ) {
     const sub = await this.db.subscription.findUnique({
       where: { id },
-      select: { id: true, studentId: true, status: true },
+      select: { id: true, studentId: true },
     });
     if (!sub) throw Errors.notFound();
     if (this.isFamily(a))
@@ -695,19 +695,7 @@ export class FinanceController {
         throw Errors.forbidden();
       await this.staffStudent(a, sub.studentId);
     }
-    if (["CANCELLED", "EXPIRED", "REFUNDED"].includes(sub.status))
-      throw Errors.conflict("SUBSCRIPTION_NOT_ACTIVE");
-    const row = await this.db.$transaction(async (tx) => {
-      const r = await tx.subscription.update({
-        where: { id },
-        data: { status: "CANCELLED", autoRenew: false },
-      });
-      await audit(tx, a, "subscription.cancelled", "Subscription", id, {
-        reason: b.reason,
-        previousStatus: sub.status,
-      });
-      return r;
-    });
+    const row = await this.fin.cancelSubscription(a, id, b.reason);
     return { data: row };
   }
 

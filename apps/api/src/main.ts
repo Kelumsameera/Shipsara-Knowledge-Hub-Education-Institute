@@ -4,7 +4,8 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { loadEnv, isDeployed } from './env';
-import { requestIdMiddleware } from './common/core';
+import { PrismaService, requestIdMiddleware } from './common/core';
+import { clientIpMiddleware } from './common/client-ip';
 
 async function bootstrap() {
   const env = loadEnv();
@@ -12,6 +13,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bufferLogs: false, rawBody: true });
   app.setGlobalPrefix('api/v1');
   app.use(requestIdMiddleware);
+  app.use(clientIpMiddleware(app.get(PrismaService)));
   app.use(helmet());
   app.use(cookieParser());
   app.enableCors({ origin: env.WEB_ORIGIN.split(','), credentials: true });

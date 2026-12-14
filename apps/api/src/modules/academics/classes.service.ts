@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { sendCriticalSoon } from '../../common/dispatch';
 import type { Prisma } from '@skh/database';
-import { PrismaService, AuthContext, Errors, audit, emit, branchFilter, assertBranch, randomToken, sha256 } from '../../common/core';
+import { PrismaService, AuthContext, Errors, audit, emit, branchFilter, narrowBranch, assertBranch, randomToken, sha256 } from '../../common/core';
 import { AccessService } from '../../common/access.service';
 import { colomboDate, occurrences, weeklyRulesClash, localToUtc } from './timetable.logic';
 
@@ -26,8 +26,7 @@ export class ClassesService {
   // ── Classes ──
   async list(auth: AuthContext, q: { page: number; pageSize: number; q?: string; branchId?: string; subjectId?: string; gradeId?: string; mode?: string; mine?: boolean }) {
     const where: Prisma.ClassWhereInput = {
-      ...branchFilter(auth),
-      ...(q.branchId ? { branchId: q.branchId } : {}), ...(q.subjectId ? { subjectId: q.subjectId } : {}),
+      ...narrowBranch(auth, q.branchId), ...(q.subjectId ? { subjectId: q.subjectId } : {}),
       ...(q.gradeId ? { gradeId: q.gradeId } : {}), ...(q.mode ? { mode: q.mode as never } : {}),
       ...(q.q ? { OR: [{ nameEn: { contains: q.q, mode: 'insensitive' } }, { code: { contains: q.q, mode: 'insensitive' } }, { nameSi: { contains: q.q } }] } : {}),
       ...(isTeacher(auth) || q.mine ? { teachers: { some: { teacherId: auth.teacherId ?? '-' } } } : {}),

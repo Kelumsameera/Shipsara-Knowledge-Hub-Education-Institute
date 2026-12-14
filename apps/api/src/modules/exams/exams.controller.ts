@@ -267,6 +267,7 @@ export class ExamsController {
     if (['PUBLISHED'].includes(e.status)) throw Errors.conflict('RESULTS_PUBLISHED');
     if (b.awardedMarks > ans.examQuestion.marks) throw Errors.badRequest('MARKS_EXCEED_MAX');
     const r = await this.db.examAnswer.update({ where: { id }, data: { awardedMarks: b.awardedMarks, feedback: b.feedback ?? null, markedById: a.userId } });
+    await this.svc.withdrawApproval(e);
     await audit(this.db, a, 'exam.answer_marked', 'ExamAnswer', id, { awardedMarks: b.awardedMarks });
     return { data: r };
   }
@@ -287,6 +288,7 @@ export class ExamsController {
         const grade = gradeFor(scheme?.bands as Band[] | undefined, r.marks, total);
         await tx.examResult.upsert({ where: { examinationId_studentId: { examinationId: id, studentId: r.studentId } }, create: { examinationId: id, studentId: r.studentId, marks: r.marks, totalMarks: total, grade, teacherComment: r.teacherComment ?? null, enteredById: a.userId }, update: { marks: r.marks, totalMarks: total, grade, teacherComment: r.teacherComment ?? null, enteredById: a.userId } });
       }
+      await this.svc.withdrawApproval(e, tx);
       await audit(tx, a, 'exam.results_entered', 'Examination', id, { rows: b.rows.length });
     });
     return { data: { saved: b.rows.length } };

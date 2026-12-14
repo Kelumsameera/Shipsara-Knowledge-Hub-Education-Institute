@@ -25,6 +25,9 @@ mkdirSync(RESOURCE_DIR, { recursive: true });
 mkdirSync(COURSE_DIR, { recursive: true });
 const MEDIA_SECRET = () => process.env.MEDIA_SIGNING_SECRET ?? process.env.QR_SIGNING_SECRET ?? 'dev-only';
 const STREAM_TTL = 15 * 60; // seconds
+/** Documents, slides, sheets, archives and pictures a teacher may attach to a lesson. */
+export const RESOURCE_MIME = /^(application\/(pdf|zip|x-zip-compressed|msword|vnd\.ms-excel|vnd\.ms-powerpoint|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|presentationml\.presentation|spreadsheetml\.sheet))|image\/(png|jpeg|webp))$/;
+const isTeacher = (a: AuthContext) => a.role === 'TEACHER' || a.role === 'ASSISTANT_TEACHER';
 type Upload = { path: string; mimetype: string; size: number; originalname: string };
 
 /** Short-lived stream token bound to the asset and the viewer; the storage key never leaves the server. */
@@ -317,16 +320,23 @@ export class LmsController {
     await audit(this.db, a, 'media.deleted', 'VideoAsset', id);
   }
 
+  private assertResourceEditor(a: AuthContext, r: { createdById: string; lesson: { section: { course: { teacherId: string | null } } } | null }) {
+    if (!isTeacher(a) || r.createdById === a.userId) return;
+    if (!a.teacherId || r.lesson?.section.course.teacherId !== a.teacherId) throw Errors.forbidden('NOT_ASSIGNED');
+  }
+
   @Get('resources/manage') @RequirePermissions('resources.manage')
-  async manageResources() {
-    return { data: await this.db.learningResource.findMany({ orderBy: { createdAt: 'desc' }, select: { id: true, titleEn: true, titleSi: true, category: true, mimeType: true, sizeBytes: true, createdAt: true, lesson: { select: { id: true, titleEn: true, section: { select: { course: { select: { titleEn: true } } } } } } } }) };
+  async manageResources(@Auth() a: AuthContext) {
+    // Teachers see what they uploaded and what belongs to their own courses; content managers see everything.
+    const where = isTeacher(a) ? { OR: [{ createdById: a.userId }, { lesson: { section: { course: { teacherId: a.teacherId ?? '-' } } } }] } : {};
+    return { data: await this.db.learningResource.findMany({ where, orderBy: { createdAt: 'desc' }, select: { id: true, titleEn: true, titleSi: true, category: true, mimeType: true, sizeBytes: true, createdAt: true, lesson: { select: { id: true, titleEn: true, section: { select: { course: { select: { titleEn: true } } } } } } } }) };
   }
 
   @Post('resources') @RequirePermissions('resources.manage')
   @UseInterceptors(FileInterceptor('file', {
     storage: diskStorage({ destination: RESOURCE_DIR, filename: (_req, _f, cb) => cb(null, randomToken(18)) }),
     limits: { fileSize: Number(process.env.MAX_RESOURCE_BYTES ?? 10 * 1024 * 1024) },
-    fileFilter: (_req, f, cb) => cb(null, /^(application\/pdf|application\/zip|application\/msword|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml|presentationml|spreadsheetml)\.document|application\/vnd\.ms-excel|image\/(png|jpeg|webp))$/.test(f.mimetype)),
+    fileFilter: (_req, f, cb) => cb(null, RESOURCE_MIME.test(f.mimetype)),
   }))
   async uploadResource(@Auth() a: AuthContext, @Body(new ZodPipe(z.object({ titleEn: z.string().trim().min(1).max(200), titleSi: z.string().max(200).optional().nullable(), category: z.string().trim().max(60).optional().nullable(), lessonId: uuid.optional().nullable() }))) b: { titleEn: string; titleSi?: string | null; category?: string | null; lessonId?: string | null }, @UploadedFile() file?: Upload) {
     if (!file) throw Errors.badRequest('RESOURCE_FILE_REQUIRED');
@@ -342,7 +352,8 @@ export class LmsController {
 
   @Delete('resources/:id') @HttpCode(204) @RequirePermissions('resources.manage')
   async deleteResource(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
-    const row = await this.db.learningResource.findUnique({ where: { id } }); if (!row) throw Errors.notFound();
+    const row = await this.db.learningResource.findUnique({ where: { id }, include: { lesson: { select: { section: { select: { course: { select: { teacherId: true } } } } } } } }); if (!row) throw Errors.notFound();
+    this.assertResourceEditor(a, row);
     await this.db.learningResource.delete({ where: { id } });
     await removeStoredFile(this.db, row.storageKey);
     const file = path.join(STORAGE_DIR, row.storageKey); if (file.startsWith(STORAGE_DIR + path.sep)) try { unlinkSync(file); } catch { /* already absent */ }
@@ -352,7 +363,8 @@ export class LmsController {
   @Get('resources/:id/download')
   async downloadResource(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
     const row = await this.db.learningResource.findUnique({ where: { id }, include: { lesson: { include: { section: { include: { course: true } } } } } }); if (!row) throw Errors.notFound();
-    if (!a.permissions.includes('resources.manage')) {
+    if (a.permissions.includes('resources.manage')) this.assertResourceEditor(a, row);
+    else {
       if (!row.lesson) throw Errors.forbidden();
       const sid = await this.learner(a);
       if (!(await this.entitled(sid, row.lesson.section.course))) throw Errors.forbidden('NO_ACCESS');

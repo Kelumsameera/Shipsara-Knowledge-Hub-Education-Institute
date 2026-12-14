@@ -2,7 +2,7 @@
 // concurrent), slot edit/end with future-session choices, one-off sessions, and visibility in timetable,
 // scanner, student/parent and teacher views. Test-owned classes, classroom, holiday and student only.
 // Slots start tomorrow so slots ended by earlier runs (validUntil = today) never clash with this run.
-import { colomboAt } from './_fixtures.mjs';
+import { colomboAt, createTeacher } from './_fixtures.mjs';
 import { isolatedApi } from './_guard.mjs';
 const API = await isolatedApi();
 let pass = 0, fail = 0;
@@ -174,12 +174,14 @@ if (teacherId) {
     byTeacher.every((s) => s.substituteTeacherId === teacherId || s.class.teachers.some((t) => t.teacher.id === teacherId)));
 }
 // Substitute teachers see the sessions they cover (class B has no assigned teacher).
-if (teacherId && exOk) {
-  const sub = await call('POST', `/sessions/${ex.body.data.id}/substitute`, admin, { teacherId });
-  const theirs = (await call('GET', `/sessions?from=${today}T00:00:00%2B05:30&to=${today}T23:59:00%2B05:30`, teacher)).body.data ?? [];
+if (exOk) {
+  // Own teacher: other suites may leave the seeded one teaching at this hour, which the API rightly refuses.
+  const cover = await createTeacher(call, admin, `S${tag}`);
+  const sub = await call('POST', `/sessions/${ex.body.data.id}/substitute`, admin, { teacherId: cover.id });
+  const theirs = (await call('GET', `/sessions?from=${today}T00:00:00%2B05:30&to=${today}T23:59:00%2B05:30`, cover.token)).body.data ?? [];
   const row = theirs.find((s) => s.id === ex.body.data.id);
   check('substitute teacher sees the covered session on the timetable', sub.status === 204 && !!row, sub.raw);
-  check('covered session names the substitute', row?.substituteTeacher?.id === teacherId, JSON.stringify(row?.substituteTeacher));
+  check('covered session names the substitute', row?.substituteTeacher?.id === cover.id, JSON.stringify(row?.substituteTeacher));
 }
 check('student timetable range over 62 days refused', (await call('GET', `/students/${sid}/timetable?from=${from}&to=${addDays(today, 70)}`, admin)).body?.error?.code === 'RANGE_TOO_LARGE');
 check('timetable range over 62 days refused', (await call('GET', `/sessions?from=${from}&to=${addDays(today, 70)}`, admin)).body?.error?.code === 'RANGE_TOO_LARGE');

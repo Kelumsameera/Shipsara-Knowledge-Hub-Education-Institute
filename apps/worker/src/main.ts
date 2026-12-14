@@ -73,11 +73,14 @@ async function processDeliveries(): Promise<number> {
   return claimed.length;
 }
 
-/** Scheduled reminders: one hour before each class session. Dedupe key makes this safe to run repeatedly. */
+/**
+ * Scheduled reminders: about one hour before each class session. The window reaches down to 10 minutes so a
+ * reminder still goes out if this process was asleep or restarting at the one-hour mark. The dedupe key sends it once.
+ */
 async function scheduleReminders() {
   const now = Date.now();
   const sessions = await db.classSession.findMany({
-    where: { startsAt: { gte: new Date(now + 50 * 60_000), lte: new Date(now + 65 * 60_000) }, status: { in: ['SCHEDULED', 'READY'] } },
+    where: { startsAt: { gte: new Date(now + 10 * 60_000), lte: new Date(now + 65 * 60_000) }, status: { in: ['SCHEDULED', 'READY'] } },
     select: { id: true },
   });
   for (const s of sessions) {

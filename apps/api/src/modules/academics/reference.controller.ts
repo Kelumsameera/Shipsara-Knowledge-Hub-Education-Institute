@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import { ApiTags } from '@nestjs/swagger';
 import { z, ZodTypeAny } from 'zod';
 import { paginationSchema } from '@skh/validation';
-import { Auth, AuthContext, PrismaService, ZodPipe, patchOf, Errors, audit } from '../../common/core';
+import { Auth, AuthContext, PrismaService, ZodPipe, patchOf, Errors, audit, narrowBranch } from '../../common/core';
 
 const date = z.coerce.date();
 const lkPhoneOpt = z.string().max(20).optional().nullable();
@@ -69,10 +69,12 @@ export class ReferenceController {
     if (e.branchField) {
       if (name === 'holidays') {
         // Institute-wide holidays (branchId null) apply everywhere.
-        const branches = q.branchId ? [q.branchId] : a.branchIds;
-        if (branches) where.OR = [{ branchId: null }, { branchId: { in: branches } }];
-      } else if (q.branchId) where[e.branchField] = q.branchId;
-      else if (a.branchIds) where[e.branchField] = { in: a.branchIds };
+        const scope = narrowBranch(a, q.branchId);
+        if (scope.branchId !== undefined) where.OR = [{ branchId: null }, scope];
+      } else {
+        const scope = narrowBranch(a, q.branchId);
+        if (scope.branchId !== undefined) where[e.branchField] = scope.branchId;
+      }
     }
     if (name === 'branches' && a.branchIds) where.id = { in: a.branchIds };
     if (q.academicYearId && name === 'terms') where.academicYearId = q.academicYearId;
