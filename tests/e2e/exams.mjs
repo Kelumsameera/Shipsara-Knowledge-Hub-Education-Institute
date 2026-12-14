@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 // Examinations E2E: question bank, online attempt with server-enforced time, no answer leakage,
 // marking, approval, publication, physical exam marks, accommodations.
 import { isolatedApi } from './_guard.mjs';
@@ -65,6 +66,18 @@ check('review blocked before publication', (await call('GET', `/attempts/${aid}/
 check('no unpublished results to student', !(await call('GET', `/students/${sid}/results`, student)).body.data.some((r) => r.examinationId === eid));
 
 // Marking & publication
+check('results blocked while exam window is open', (await call('POST', `/exams/${eid}/compute`, teacher)).body?.error?.code === 'EXAM_STILL_OPEN');
+// Advance only this fixture's closing time after submission, without a wall-clock wait.
+const target = new URL(process.env.DATABASE_URL);
+if (target.hostname !== '127.0.0.1' && target.hostname !== 'localhost') throw new Error('Local fixture required');
+if (target.pathname !== '/skh_test_' + process.env.SKH_E2E_MARKER) throw new Error('Unexpected test database');
+const { PrismaClient } = createRequire(new URL('../../packages/database/package.json', import.meta.url))('@prisma/client');
+const db = new PrismaClient({ datasourceUrl: target.href });
+try {
+  await db.examination.update({ where: { id: eid }, data: { endsAt: new Date() } });
+} finally {
+  await db.$disconnect();
+}
 check('compute refused with unmarked essay', (await call('POST', `/exams/${eid}/compute`, teacher)).body?.error?.code === 'UNMARKED_ANSWERS');
 const mk = await call('GET', `/exams/${eid}/marking`, teacher);
 const essay = mk.body.data[0].answers.find((x) => x.type === 'ESSAY');

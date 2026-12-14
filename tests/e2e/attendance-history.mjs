@@ -24,6 +24,10 @@ const app = await call('POST', '/students/apply', null, { branchId, fullNameEn: 
 const sid = app.body.data.id;
 await call('POST', `/students/${sid}/approve`, admin);
 
+const correction = `/attendance/sessions/${ses.body.data.id}/correct`;
+check('no correction before enrollment', (await call('POST', correction, admin, { studentId: sid, status: 'PRESENT', reason: 'No enrollment' })).status === 403);
+check('enroll history student', (await call('POST', `/students/${sid}/enrollments`, admin, { classId: cls.body.data.id })).status === 201);
+
 check('reason is required', (await call('POST', `/attendance/sessions/${ses.body.data.id}/correct`, admin, { studentId: sid, status: 'EXCUSED', reason: '' })).status === 400);
 check('teacher of another class cannot correct', [403, 404].includes((await call('POST', `/attendance/sessions/${ses.body.data.id}/correct`, teacher, { studentId: sid, status: 'EXCUSED', reason: 'not mine' })).status));
 check('admin corrects to EXCUSED', (await call('POST', `/attendance/sessions/${ses.body.data.id}/correct`, admin, { studentId: sid, status: 'EXCUSED', reason: `Medical note ${tag}` })).status === 204);
