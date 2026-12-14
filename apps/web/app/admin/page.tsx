@@ -201,7 +201,7 @@ function Dashboard({ days }: { days: number }) {
 function DashboardHero() {
   const t = useT(); const me = useMe();
   return <section className="dashboard-hero" aria-label={t('nav.dashboard')}>
-    <div className="dashboard-hero-copy"><span className="hero-kicker">SIPSARA KNOWLEDGE HUB</span><h2>{t('ui.d.welcome', { name: me.displayName })}</h2><p>{t('auth.subtitle')}</p></div>
+    <div className="dashboard-hero-copy"><span className="hero-kicker">SIPSARA KNOWLEDGE HUB</span><h1>{t('ui.d.welcome', { name: me.displayName })}</h1><p>{t('auth.subtitle')}</p></div>
     <div className="dashboard-hero-art" aria-hidden="true" />
   </section>;
 }

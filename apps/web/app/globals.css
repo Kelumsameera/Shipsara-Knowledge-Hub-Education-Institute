@@ -351,7 +351,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--primary); box-sh
 .btn-primary:hover { background: color-mix(in srgb, var(--primary) 86%, #000); }
 .site-head { background: color-mix(in srgb, var(--card) 96%, transparent); }
 .stat b { color: var(--fg); }
-html { font-size: calc(16px * var(--font-scale, 1)); }
+/* One base size for the whole site; every rem follows it. Readers can still enlarge text in Appearance. */
+html { font-size: calc(14px * var(--font-scale, 1)); }
+/* iPhones zoom the page when a focused field has text smaller than 16px. */
+@media (pointer: coarse) { input:not([type='checkbox'], [type='radio']), select, textarea { font-size: 16px !important; } }
 
 /* ═══ App shell (all signed-in portals) ═══ */
 .app { --sb-w: 220px; display: grid; grid-template-columns: var(--sb-w) minmax(0, 1fr); min-height: 100vh; background: var(--bg); transition: grid-template-columns .18s ease; }
@@ -427,7 +430,7 @@ html { font-size: calc(16px * var(--font-scale, 1)); }
 .dashboard-hero::before { content: ''; position: absolute; width: 52%; height: 180%; left: 30%; top: -40%; border: 2px solid color-mix(in srgb, var(--primary) 15%, transparent); border-radius: 50%; transform: rotate(-18deg); pointer-events: none; }
 .dashboard-hero-copy { position: relative; z-index: 1; align-self: center; padding: 1.65rem 2rem; max-width: 570px; }
 .hero-kicker { display: inline-block; margin-bottom: .45rem; color: var(--primary); font-size: .72rem; font-weight: 800; letter-spacing: .12em; }
-.dashboard-hero h2 { margin: 0; color: var(--fg); font-size: clamp(1.55rem, 2.7vw, 2.2rem); line-height: 1.08; letter-spacing: -.035em; }
+.dashboard-hero :is(h1,h2) { margin: 0; color: var(--fg); font-size: clamp(1.55rem, 2.7vw, 2.2rem); line-height: 1.08; letter-spacing: -.035em; }
 .dashboard-hero p { max-width: 34rem; margin: .65rem 0 0; color: var(--muted-fg); font-size: .95rem; }
 .dashboard-hero-art { min-height: 172px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--primary) 8%, transparent)), url('/brand/login-hero.webp') center 42% / cover; mask-image: linear-gradient(90deg, transparent 0%, black 18%); }
 .dashboard-layout { display: grid; grid-template-columns: minmax(0, 1fr) 276px; gap: 1rem; align-items: start; }
@@ -1000,3 +1003,5 @@ a.kpi:hover { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)
   .ma-actions > * { flex: 1 1 auto; justify-content: center; min-height: 40px; }
   .ma-sticky-save { flex-direction: column; align-items: stretch; bottom: .5rem; }
 }
+
+@media (max-width: 359px) { .hd .menu-btn > svg { display:none } .hd .menu-btn { padding:0; gap:0 } .hd .icon-btn { width:34px } .hd .search-trigger { min-width:0 } }
