@@ -53,6 +53,18 @@ export const SETTING_SCHEMAS = {
   "settings.attendance": z
     .object({ lateGraceMinutes: z.number().int().min(0).max(60) })
     .strict(),
+  "settings.visits": z
+    .object({
+      closingHour: z.number().int().min(0).max(23),
+      closingMinute: z.number().int().min(0).max(59),
+      /** Minutes after closing time before an unfinished visit is shown as a missing check-out. */
+      alertAfterMinutes: z.number().int().min(0).max(720),
+      /** Never silently close a visit: staff must confirm a check-out or correction. */
+      autoCloseMissing: z.literal(false),
+      extendedSms: z.boolean().default(false),
+      minimumStayMinutes: z.number().int().min(0).max(120),
+    })
+    .strict(),
   "settings.notifications": z
     .object({
       quietStartHour: z.number().int().min(0).max(23),
@@ -94,6 +106,14 @@ export const SETTING_DEFAULTS: {
     lateGraceMinutes: Number(
       process.env.LATE_GRACE_MINUTES ?? DEFAULTS.lateGraceMinutes,
     ),
+  },
+  "settings.visits": {
+    closingHour: 20,
+    closingMinute: 0,
+    alertAfterMinutes: 15,
+    autoCloseMissing: false,
+    extendedSms: false,
+    minimumStayMinutes: 2,
   },
   "settings.notifications": { quietStartHour: 21, quietEndHour: 7 },
   "settings.academic": {

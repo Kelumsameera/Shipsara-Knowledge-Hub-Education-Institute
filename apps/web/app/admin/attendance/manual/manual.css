@@ -1,0 +1,196 @@
+/* Manual attendance register. Colours come from the portal theme, so every theme and dark mode keeps its contrast. */
+.register-sheet { --edge: color-mix(in srgb, var(--muted-fg) 60%, var(--card)); display: flex; flex-direction: column; gap: 0.85rem; font-size: 0.95rem; container: register / inline-size; }
+.register-sheet :is(p, fieldset) { margin: 0; max-width: none; min-width: 0; }
+.register-sheet fieldset { padding: 0; border: 0; }
+.register-sheet label { margin: 0; }
+.register-card { background: var(--card); color: var(--fg); border: 1px solid var(--border); border-radius: 14px; }
+.register-sheet :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.reg-message { padding: 1.5rem; color: var(--muted-fg); }
+.reg-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.add-to-class { margin: 0; padding: 0; list-style: none; }
+.add-to-class li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.35rem 0; border-bottom: 1px solid var(--border); }
+.add-to-class .btn { min-height: 44px; }
+.reg-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 1.1rem; background: var(--warning-bg); font-weight: 600; }
+
+.reg-times { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.reg-times label { display: flex; align-items: center; gap: 0.5rem; }
+.register-sheet .reg-times input { width: auto; }
+
+.reg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; padding: 1rem 1.25rem; }
+.reg-head-icon { display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); }
+.reg-head h1 { margin: 0; font-size: 1.85rem; line-height: 1.2; letter-spacing: -0.02em; }
+.reg-head p { color: var(--muted-fg); }
+.reg-head nav { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-left: auto; }
+
+.register-sheet .reg-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.85rem 1.25rem; padding: 0.9rem 1.25rem 1.1rem; border: 1px solid var(--border); }
+.reg-filters label { font-weight: 700; }
+.reg-filters em { font-style: normal; }
+.reg-filters small { font-size: 1em; font-weight: 400; color: var(--muted-fg); }
+.reg-filters label > span, .register-search { position: relative; display: block; }
+.reg-filters label > span { margin-top: 0.35rem; }
+.reg-filters svg, .register-search svg { position: absolute; left: 0.9rem; top: 14px; pointer-events: none; }
+.register-sheet :is(select, input:not([type='checkbox'])) { display: block; width: 100%; min-width: 0; height: 48px; padding: 0 0.9rem; border: 1px solid var(--edge); border-radius: 10px; background-color: var(--card); color: var(--fg); font: inherit; font-weight: 550; }
+.register-sheet .reg-filters :is(select, input), .register-sheet .register-search input:not([type='checkbox']) { padding-left: 2.8rem; }
+.register-sheet input::placeholder { color: var(--muted-fg); opacity: 1; font-weight: 400; }
+.register-sheet input[type='checkbox'] { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--primary); cursor: pointer; }
+
+.reg-work { display: flex; flex-direction: column; gap: 0.85rem; }
+.register-counts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.75rem; }
+.register-counts button { --tone: var(--primary); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 0.85rem; padding: 0.8rem 0.9rem; border: 1px solid color-mix(in srgb, var(--tone) 22%, var(--card)); border-radius: 12px; background: color-mix(in srgb, var(--tone) 9%, var(--card)); color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.register-counts [data-status='PRESENT_GROUP'] { --tone: var(--success); }
+.register-counts [data-status='ABSENT'] { --tone: var(--danger); }
+.register-counts [data-status='LATE'] { --tone: var(--warning); }
+.register-counts [data-status='EXCUSED'] { --tone: var(--info); }
+.register-counts [data-status='NOT_MARKED'] { --tone: var(--muted-fg); }
+.register-counts button:hover { border-color: var(--tone); }
+.register-counts button[aria-pressed='true'] { border-color: var(--tone); box-shadow: inset 0 0 0 1px var(--tone); }
+.register-counts i { grid-row: span 2; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: color-mix(in srgb, var(--tone) 18%, var(--card)); color: var(--tone); }
+.register-counts span { align-self: end; font-weight: 650; line-height: 1.2; }
+.register-counts b { align-self: start; color: var(--tone); font-size: 1.85rem; line-height: 1.15; font-weight: 750; font-variant-numeric: tabular-nums; }
+.register-counts :is([data-status='ALL'], [data-status='NOT_MARKED']) b { color: var(--fg); }
+
+.reg-toolbar { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.register-sheet .register-search { flex: 1 1 17rem; }
+.register-search svg { color: var(--muted-fg); }
+.register-sheet .reg-toolbar > select { flex: 0 1 13rem; width: auto; }
+.reg-btn { --ink: var(--primary); display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem; min-height: 48px; padding: 0.4rem 1.2rem; border: 1px solid var(--ink); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+.reg-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 10%, var(--card)); text-decoration: none; }
+.reg-btn-good { --ink: var(--success); }
+.reg-btn-bad { --ink: var(--danger); }
+.reg-btn-main { background: var(--primary); color: var(--primary-fg); }
+.reg-btn-main:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 86%, #000); }
+.register-sheet :disabled { cursor: not-allowed; }
+.reg-btn:disabled, .reg-key:disabled { opacity: 0.55; }
+
+.register-scroll { overflow-x: auto; }
+.register-table { width: 100%; border-collapse: collapse; }
+.register-table :is(th, td) { padding: 0.45rem 0.7rem; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.register-table :is(th, td):first-child { padding-left: 1.1rem; }
+.register-table th { padding-block: 0.8rem; background: color-mix(in srgb, var(--primary) 7%, var(--card)); color: var(--fg); font-size: 0.95rem; font-weight: 700; }
+.register-table tbody tr:last-child td { border-bottom: 0; }
+.register-table tr[data-dirty='true'] { background: color-mix(in srgb, var(--warning) 7%, var(--card)); }
+.register-table tr[data-selected='true'] { background: var(--primary-soft); }
+.register-table :is(.reg-c-no, .reg-c-id, .reg-c-in, .reg-c-out) { font-variant-numeric: tabular-nums; }
+.register-table .reg-c-name { white-space: normal; min-width: 12rem; }
+.reg-c-name b { font-weight: 550; overflow-wrap: anywhere; }
+.reg-photo { float: left; display: grid; place-items: center; width: 44px; height: 44px; margin-right: 0.85rem; border-radius: 50%; overflow: hidden; background: var(--primary-soft); color: var(--primary); font-size: 0.9rem; font-weight: 700; }
+.reg-photo + b { display: flex; align-items: center; min-height: 44px; }
+.reg-keys { display: flex; gap: 0.5rem; }
+.reg-key { width: 46px; height: 44px; border: 1px solid color-mix(in srgb, var(--primary) 55%, var(--card)); border-radius: 8px; background: var(--card); color: var(--fg); font: inherit; font-weight: 750; cursor: pointer; }
+.reg-key:hover:not(:disabled) { background: var(--primary-soft); }
+.reg-key[aria-pressed='true'] { color: #fff; }
+.reg-key.PRESENT[aria-pressed='true'] { background: #0f7a2c; border-color: #0f7a2c; }
+.reg-key.ABSENT[aria-pressed='true'] { background: #d01c24; border-color: #d01c24; }
+.reg-key.LATE[aria-pressed='true'] { background: #b85a00; border-color: #b85a00; }
+.reg-key.EXCUSED[aria-pressed='true'] { background: #1a46a8; border-color: #1a46a8; }
+.reg-c-source span { display: inline-block; padding: 0.15rem 0.85rem; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+.reg-c-source span[data-source='MANUAL'] { background: var(--info-bg); color: var(--info); }
+.reg-icon { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 10px; background: none; color: var(--fg); cursor: pointer; }
+.reg-icon:hover:not(:disabled) { background: var(--primary-soft); color: var(--primary); }
+.reg-icon[data-filled='true'] { color: var(--primary); }
+.reg-icon[data-filled='true']::after { content: ''; position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--primary); border: 2px solid var(--card); }
+.reg-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+
+.register-save { position: sticky; bottom: 0.6rem; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; padding: 0.8rem 1.1rem; box-shadow: var(--shadow-lg); }
+.register-save label { display: flex; align-items: center; gap: 0.7rem; min-height: 44px; font-weight: 500; cursor: pointer; }
+.reg-state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-right: auto; }
+.reg-unsaved { padding: 0.25rem 0.85rem; border-radius: 999px; background: var(--warning-bg); color: var(--warning); font-weight: 700; }
+.reg-saved { display: flex; align-items: center; gap: 0.4rem; color: var(--success); font-weight: 700; }
+.reg-link { min-height: 44px; padding: 0 0.4rem; border: 0; background: none; color: var(--primary); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+@container register (max-width: 74rem) {
+  .register-counts { gap: 0.6rem; }
+  .register-counts button { column-gap: 0.6rem; padding: 0.7rem; }
+  .register-counts i { width: 44px; height: 44px; }
+  .register-sheet .register-search { flex-basis: 12rem; }
+  .register-table :is(th, td) { padding-inline: 0.4rem; }
+  .reg-keys { gap: 0.35rem; }
+  .register-save { gap: 0.5rem 0.7rem; padding: 0.7rem 0.9rem; font-size: 0.86rem; }
+  .register-save label { gap: 0.45rem; }
+  .register-save .reg-btn { gap: 0.45rem; padding-inline: 0.8rem; }
+  .reg-unsaved { padding-inline: 0.6rem; }
+  .register-sheet .reg-toolbar > select { flex-basis: 10rem; }
+}
+
+@container register (max-width: 60rem) {
+  .register-counts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Phones and tablets: each student becomes a block with the four marks under the name, so nothing needs sideways scrolling. */
+@container register (max-width: 56rem) {
+  .register-table, .register-table tbody { display: block; }
+  .register-table thead { display: none; }
+  .register-table tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--border); }
+  .register-table tbody tr:last-child { border-bottom: 0; }
+  .register-table td, .register-table td:first-child { padding: 0.2rem 0.3rem; border: 0; min-width: 0; }
+  .register-table .reg-c-no { display: none; }
+  .register-table .reg-c-pick { grid-area: 1 / 1; }
+  .register-table .reg-c-name { grid-area: 1 / 2; min-width: 0; }
+  .register-table .reg-c-note { grid-area: 1 / 3; }
+  .register-table .reg-c-more { grid-area: 1 / 4; }
+  .register-table .reg-c-marks { grid-area: 2 / 1 / auto / -1; }
+  .reg-key { flex: 1; width: auto; height: 46px; }
+  .register-table :is(.reg-c-id, .reg-c-in, .reg-c-out, .reg-c-source) { font-size: 0.88rem; color: var(--muted-fg); }
+  .register-table .reg-c-id { grid-area: 3 / 1 / auto / 3; }
+  .register-table .reg-c-source { grid-area: 3 / 3 / auto / -1; text-align: right; }
+  .register-table .reg-c-in { grid-area: 4 / 1 / auto / 3; }
+  .register-table .reg-c-out { grid-area: 4 / 3 / auto / -1; text-align: right; }
+  .register-table [data-label]::before { content: attr(data-label) ' '; }
+}
+
+@container register (max-width: 36rem) {
+  .reg-head { padding: 0.85rem 1rem; }
+  .reg-head-icon { width: 46px; height: 46px; }
+  .reg-head h1 { font-size: 1.4rem; }
+  .reg-head > div { flex: 1 1 0; min-width: 0; }
+  .reg-head nav { width: 100%; margin: 0; }
+  .reg-head nav .reg-btn { flex: 1 1 8rem; padding-inline: 0.6rem; }
+  .register-sheet .reg-filters { padding: 0.8rem 1rem 1rem; }
+  .register-counts { gap: 0.5rem; }
+  .register-counts button { grid-template-columns: minmax(0, 1fr); padding: 0.55rem 0.65rem; }
+  .register-counts i { display: none; }
+  .register-counts span { font-size: 0.85rem; }
+  .register-counts b { font-size: 1.5rem; }
+  .reg-toolbar { gap: 0.5rem; }
+  .register-sheet .reg-toolbar > * { flex: 1 1 45%; padding-inline: 0.6rem; }
+  .register-sheet .reg-toolbar > .register-search { flex: 1 1 100%; padding: 0; }
+  .register-save { gap: 0.1rem 0.5rem; padding: 0.45rem 0.7rem; font-size: 0.8rem; }
+  .reg-state { gap: 0.2rem; }
+  .register-save .reg-btn { flex: 1 1 8rem; padding-inline: 0.6rem; }
+}
+
+/* Compact register for a mouse; touch screens keep 44px targets. */
+@media (min-width: 1024px) and (pointer: fine) {
+  .register-sheet, .reg-work { gap: 0.6rem; }
+  .register-card { border-radius: 12px; }
+  .reg-head { padding: 0.6rem 1rem; }
+  .reg-head-icon { width: 42px; height: 42px; }
+  .reg-head-icon svg { width: 22px; height: 22px; }
+  .reg-head h1 { font-size: 1.45rem; }
+  .reg-head p { font-size: 0.92rem; }
+  .register-sheet .reg-filters { gap: 0.6rem 0.9rem; padding: 0.55rem 1rem 0.75rem; }
+  .reg-filters label > span { margin-top: 0.2rem; }
+  .register-sheet :is(select, input:not([type='checkbox'])) { height: 36px; border-radius: 8px; }
+  .reg-filters svg, .register-search svg { top: 10px; left: 0.75rem; width: 16px; height: 16px; }
+  .register-sheet .reg-filters :is(select, input), .register-sheet .register-search input:not([type='checkbox']) { padding-left: 2.4rem; }
+  .register-sheet input[type='checkbox'] { width: 18px; height: 18px; }
+  .reg-btn { min-height: 36px; padding: 0.25rem 0.85rem; gap: 0.45rem; border-radius: 8px; }
+  .reg-btn svg { width: 17px; height: 17px; }
+  .register-sheet .register-counts { gap: 0.55rem; }
+  .register-sheet .register-counts button { padding: 0.45rem 0.7rem; border-radius: 10px; }
+  .register-sheet .register-counts i { width: 34px; height: 34px; }
+  .register-counts svg { width: 18px; height: 18px; }
+  .register-counts b { font-size: 1.4rem; }
+  .reg-toolbar { gap: 0.55rem; }
+  .register-table :is(th, td) { padding-block: 0.22rem; }
+  .register-table th { padding-block: 0.5rem; }
+  .reg-photo { width: 32px; height: 32px; font-size: 0.8rem; }
+  .reg-photo + b { min-height: 32px; }
+  .reg-key { width: 36px; height: 34px; border-radius: 7px; }
+  .reg-icon { width: 34px; height: 34px; }
+  .reg-icon svg { width: 18px; height: 18px; }
+  .reg-icon[data-filled='true']::after { top: 4px; right: 4px; }
+  .register-sheet .register-save { gap: 0.4rem 0.6rem; padding: 0.45rem 0.8rem; font-size: 0.8rem; }
+  .register-save .reg-btn { padding-inline: 0.65rem; }
+  .register-save label, .reg-link { min-height: 34px; }
+}

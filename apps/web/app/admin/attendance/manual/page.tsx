@@ -1,30 +1,49 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
+  BarChart3,
+  CalendarDays,
   Check,
+  CircleCheck,
   Clock,
+  DoorOpen,
+  EllipsisVertical,
+  Flag,
+  GraduationCap,
+  Landmark,
   LogIn,
   LogOut,
+  MessageSquareMore,
+  Minus,
   Save,
+  ScanLine,
   Search,
   ShieldAlert,
-  Sparkles,
-  UserCheck,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
+import './manual.css';
 import { ApiError, api, errorMessage } from '@/lib/api';
-import { colomboYmd, fmtDate, fmtTime } from '@/lib/format';
+import { colomboYmd, fmtTime } from '@/lib/format';
 import { pick, useLocale, useT } from '@/lib/i18n';
 import { PortalShell, can, useMe } from '@/components/Portal';
 import { ArtworkImage } from '@/components/ArtworkImage';
+import { AddToClass } from '@/components/AddToClass';
 import { Dialog, Input, Select, Textarea, useConfirm, useToast } from '@/components/Ui';
 
 type Branch = { id: string; code: string; name: string; nameSi?: string | null };
-type ClassItem = { id: string; code: string; nameEn: string; nameSi?: string | null; branchId: string; mode: string };
+type ClassItem = {
+  id: string;
+  code: string;
+  nameEn: string;
+  nameSi?: string | null;
+  branchId: string;
+  mode: string;
+};
 type SessionItem = {
   id: string;
   classId: string;
@@ -35,7 +54,15 @@ type SessionItem = {
   attendanceOpen: boolean;
   note?: string | null;
   classroom?: { id: string; name: string } | null;
-  class: { id: string; code: string; nameEn: string; nameSi?: string | null; branchId: string; mode: string; branch?: Branch | null };
+  class: {
+    id: string;
+    code: string;
+    nameEn: string;
+    nameSi?: string | null;
+    branchId: string;
+    mode: string;
+    branch?: Branch | null;
+  };
   counts: { enrolled: number; present: number; late: number; absent: number; excused: number; notMarked: number };
 };
 
@@ -47,11 +74,23 @@ type RosterRow = {
   preferredName?: string | null;
   hasPhoto?: boolean;
   photoUrl?: string | null;
-  attendance: { status: string; checkInAt?: string | null; checkOutAt?: string | null; updatedAt?: string | null } | null;
+  attendance: {
+    status: string;
+    checkInAt?: string | null;
+    checkOutAt?: string | null;
+    updatedAt?: string | null;
+  } | null;
   source: 'QR' | 'MANUAL' | 'MIXED' | null;
   hasQrRecord?: boolean;
   durationMinutes?: number | null;
-  lastEvent?: { type: string; source: string; deviceTime: string; serverReceivedAt: string; reason?: string | null; recordedBy?: string | null } | null;
+  lastEvent?: {
+    type: string;
+    source: string;
+    deviceTime: string;
+    serverReceivedAt: string;
+    reason?: string | null;
+    recordedBy?: string | null;
+  } | null;
 };
 
 type DraftAction = 'MARK_STATUS' | 'CHECK_IN' | 'CHECK_OUT' | 'EDIT_TIMES' | 'CLEAR';
@@ -67,6 +106,7 @@ type DraftEntry = {
   notifyParents?: boolean;
 };
 
+/** Everyone who came and was not late. Their arrival time must survive a plain "present" click. */
 const ATTENDED = new Set(['PRESENT', 'CHECKED_IN', 'CHECKED_OUT', 'EARLY_DEPARTURE']);
 
 function toColomboInput(iso?: string | null): string {
@@ -92,18 +132,22 @@ function calcDuration(inIso?: string | null, outIso?: string | null): number | n
 
 /** Keep the same key while a draft is edited or retried; a new intent gets a new key. */
 function draftKey(existing?: DraftEntry): string {
-  return existing?.idempotencyKey ?? (
-    globalThis.crypto?.randomUUID?.() ?? `ma-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  return (
+    existing?.idempotencyKey ??
+    globalThis.crypto?.randomUUID?.() ??
+    `ma-${Date.now()}-${Math.random().toString(36).slice(2)}`
   );
 }
 
 function initialsOf(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? '')
-    .join('') || '?';
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() ?? '')
+      .join('') || '?'
+  );
 }
 
 function effectiveRow(row: RosterRow, draft?: DraftEntry) {
@@ -121,7 +165,14 @@ function effectiveRow(row: RosterRow, draft?: DraftEntry) {
     };
   }
   if (draft.action === 'CLEAR') {
-    return { status: 'NOT_MARKED', checkInAt: null, checkOutAt: null, durationMinutes: null, reason: draft.reason ?? '', dirty: true };
+    return {
+      status: 'NOT_MARKED',
+      checkInAt: null,
+      checkOutAt: null,
+      durationMinutes: null,
+      reason: draft.reason ?? '',
+      dirty: true,
+    };
   }
   const nextIn = draft.checkInAt !== undefined ? draft.checkInAt : savedIn;
   const nextOut = draft.checkOutAt !== undefined ? draft.checkOutAt : savedOut;
@@ -154,11 +205,15 @@ function ManualAttendanceInner() {
   const initialSessionId = searchParams.get('sessionId') || '';
 
   const [date, setDate] = useState(initialDate);
-  const [branchId, setBranchId] = useState('');
+  const [branchId, setBranchId] = useState(searchParams.get('branchId') || '');
   const [classId, setClassId] = useState(initialClassId);
-  const [sessionId, setSessionId] = useState(initialSessionId);
+  const [sessionId, setSessionId] = useState('');
 
-  const [ctx, setCtx] = useState<{ branches: Branch[]; classes: ClassItem[]; sessions: SessionItem[] } | null>(null);
+  const contextRequest = useRef(0),
+    rosterRequest = useRef(0);
+  const [ctx, setCtx] = useState<{ branches: Branch[]; classes: ClassItem[]; sessions: SessionItem[] } | null>(
+    null,
+  );
   const [ctxLoading, setCtxLoading] = useState(true);
   const [ctxError, setCtxError] = useState<string | null>(null);
 
@@ -168,10 +223,25 @@ function ManualAttendanceInner() {
   const [rosterError, setRosterError] = useState<string | null>(null);
 
   const [search, setSearch] = useState('');
+  /** Remarks typed in the table, kept apart from the marks so a note can be written before or after marking. */
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  /** Class time used when the day has no session on the timetable. */
+  const [newTime, setNewTime] = useState(() => {
+    const hour = Number(toColomboInput(new Date().toISOString()).slice(11, 13));
+    const at = (h: number) => (h > 23 ? '23:59' : String(h).padStart(2, '0') + ':00');
+    return { start: at(hour), end: at(hour + 2) };
+  });
+  const pendingNotice = useRef<string | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [noteFor, setNoteFor] = useState('');
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [sourceFilter, setSourceFilter] = useState('ALL');
   const [selected, setSelected] = useState<Record<string, boolean>>({});
-  const [bulkStatus, setBulkStatus] = useState<'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED' | 'NOT_MARKED'>('PRESENT');
+  const [bulkStatus, setBulkStatus] = useState<'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED' | 'NOT_MARKED'>(
+    'PRESENT',
+  );
   const [drafts, setDrafts] = useState<Record<string, DraftEntry>>({});
   const [saving, setSaving] = useState(false);
 
@@ -208,65 +278,127 @@ function ManualAttendanceInner() {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [dirtyCount]);
 
-  const loadContext = useCallback(async (d: string, b: string, c: string, preferredSessionId?: string) => {
-    setCtxLoading(true);
-    setCtxError(null);
-    try {
-      const sp = new URLSearchParams({ date: d });
-      if (b) sp.set('branchId', b);
-      if (c) sp.set('classId', c);
-      const res = await api<{ branches: Branch[]; classes: ClassItem[]; sessions: SessionItem[] }>(`/attendance/manual/sessions?${sp.toString()}`);
-      setCtx(res.data);
-      setSessionId((prev) => {
-        const want = preferredSessionId ?? prev;
-        if (want && res.data.sessions.some((s) => s.id === want)) return want;
-        return res.data.sessions[0]?.id ?? '';
-      });
-    } catch (e) {
-      setCtxError(errorMessage(e, t));
-    } finally {
-      setCtxLoading(false);
-    }
-  }, [t]);
-
   useEffect(() => {
-    void loadContext(date, branchId, classId, initialSessionId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date, branchId, classId]);
+    if (!dirtyCount) return;
+    function warn(e: MouseEvent) {
+      const link = e.target instanceof Element ? e.target.closest('a[href]') : null;
+      if (
+        link &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        link.getAttribute('target') !== '_blank' &&
+        !window.confirm(t('ath.unsavedLeaveWarning'))
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }
+    document.addEventListener('click', warn, true);
+    return () => document.removeEventListener('click', warn, true);
+  }, [dirtyCount, t]);
 
-  const loadRoster = useCallback(async (sid: string) => {
-    if (!sid) {
+  const loadContext = useCallback(
+    async (d: string, b: string, c: string, preferred?: string) => {
+      const request = ++contextRequest.current;
+      setCtxLoading(true);
+      setCtxError(null);
+      try {
+        const sp = new URLSearchParams({ date: d });
+        if (preferred) sp.set('sessionId', preferred);
+        const { data } = await api<{
+          date: string;
+          branches: Branch[];
+          classes: ClassItem[];
+          sessions: SessionItem[];
+        }>('/attendance/manual/sessions?' + sp);
+        if (request !== contextRequest.current) return;
+        setCtx(data);
+        setDate(data.date);
+        const choices = data.sessions.filter((x) => (!b || x.class.branchId === b) && (!c || x.classId === c));
+        const chosen = preferred
+          ? data.sessions.find((x) => x.id === preferred)
+          : (choices.find((x) => x.attendanceOpen) ?? choices.find((x) => x.counts.enrolled > 0) ?? choices[0]);
+        setSessionId(chosen?.id ?? '');
+        setClassId(chosen?.classId ?? c);
+        setBranchId(chosen?.class.branchId ?? data.classes.find((x) => x.id === c)?.branchId ?? b);
+      } catch (e) {
+        if (request === contextRequest.current) {
+          setCtx(null);
+          setSessionId('');
+          setCtxError(e instanceof ApiError && e.status === 403 ? t('errors.forbidden') : errorMessage(e, t));
+        }
+      } finally {
+        if (request === contextRequest.current) setCtxLoading(false);
+      }
+    },
+    [t],
+  );
+
+  const initial = useRef({ date: initialDate, branchId, classId: initialClassId, sessionId: initialSessionId });
+  useEffect(() => {
+    const pending = contextRequest;
+    const f = initial.current;
+    void loadContext(f.date, f.branchId, f.classId, f.sessionId);
+    return () => {
+      pending.current++;
+    };
+  }, [loadContext]);
+
+  const loadRoster = useCallback(
+    async (sid: string, classId?: string) => {
+      const request = ++rosterRequest.current;
       setRoster([]);
       setSessionMeta(null);
-      return;
-    }
-    setRosterLoading(true);
-    setRosterError(null);
-    try {
-      const res = await api<RosterRow[]>(`/attendance/sessions/${sid}/roster`);
-      setRoster(res.data);
-      setSessionMeta(res.meta?.session ?? null);
-      setDrafts({});
+      setRosterError(null);
+      setRosterLoading(!!sid || !!classId);
       setSelected({});
-    } catch (e) {
-      setRosterError(errorMessage(e, t));
-    } finally {
-      setRosterLoading(false);
-    }
-  }, [t]);
-
+      setDrafts({});
+      setNotes({});
+      if (!sid && !classId) return;
+      try {
+        // The roster endpoint wraps the row list and the session metadata in one payload.
+        // A chosen session always wins: on a day with two sessions the class roster carries no marks at all.
+        const url = sid
+          ? '/attendance/sessions/' + sid + '/roster'
+          : '/attendance/classes/' + classId + '/roster?date=' + encodeURIComponent(date);
+        const res = await api<{ data: RosterRow[] | RosterRow[]; meta?: { session?: SessionItem | null } }>(url);
+        if (request !== rosterRequest.current) return;
+        const payload = Array.isArray(res.data) ? res.data : res.data.data;
+        setRoster(payload ?? []);
+        setSessionMeta(Array.isArray(res.data) ? null : (res.data.meta?.session ?? null));
+      } catch (e) {
+        if (request === rosterRequest.current)
+          setRosterError(e instanceof ApiError && e.status === 403 ? t('errors.forbidden') : errorMessage(e, t));
+      } finally {
+        if (request === rosterRequest.current) setRosterLoading(false);
+      }
+    },
+    [t, date],
+  );
+  // Without a session the roster waits for the day's sessions. With one, refreshing that list must not reset the page.
+  const waitingForDay = ctxLoading && !sessionId;
   useEffect(() => {
-    void loadRoster(sessionId);
-  }, [sessionId, loadRoster]);
+    if (waitingForDay) return;
+    setSearch('');
+    setStatusFilter('ALL');
+    setSourceFilter('ALL');
+    setSavedNotice(pendingNotice.current);
+    pendingNotice.current = null;
+    const pending = rosterRequest;
+    void loadRoster(sessionId, sessionId ? undefined : classId || undefined);
+    return () => {
+      pending.current++;
+    };
+  }, [sessionId, classId, waitingForDay, loadRoster]);
 
   const activeSession = useMemo(
-    () => ctx?.sessions.find((s) => s.id === sessionId) ?? sessionMeta,
+    () => (sessionMeta?.id === sessionId ? sessionMeta : ctx?.sessions.find((s) => s.id === sessionId)),
     [ctx?.sessions, sessionId, sessionMeta],
   );
 
   const isHistoricalSession = useMemo(() => {
     if (!activeSession) return false;
-    return Date.now() - new Date(activeSession.endsAt).getTime() > 2 * 60 * 60 * 1000;
+    return activeSession.status === 'COMPLETED' || Date.now() > new Date(activeSession.endsAt).getTime();
   }, [activeSession]);
 
   useEffect(() => {
@@ -278,29 +410,26 @@ function ManualAttendanceInner() {
     return ask(t('ath.unsavedLeaveWarning'), false);
   };
 
-  const changeBranch = async (val: string) => {
-    if (!(await guardUnsaved())) return;
-    setBranchId(val);
-    setClassId('');
+  async function changeFilters(b: string, c: string, d: string, sid?: string) {
+    if (saving || !d || !(await guardUnsaved())) return;
+    if (sid === sessionId && sid) return;
+    setDrafts({});
+    setSelected({});
+    setSessionMeta(null);
+    setRoster([]);
     setSessionId('');
-  };
-
-  const changeClass = async (val: string) => {
-    if (!(await guardUnsaved())) return;
-    setClassId(val);
-    setSessionId('');
-  };
-
-  const changeDate = async (val: string) => {
-    if (!(await guardUnsaved())) return;
-    setDate(val);
-    setSessionId('');
-  };
-
-  const changeSession = async (val: string) => {
-    if (!(await guardUnsaved())) return;
-    setSessionId(val);
-  };
+    setBranchId(b);
+    setClassId(c);
+    setDate(d);
+    if (sid) {
+      const session = ctx?.sessions.find((s) => s.id === sid);
+      if (session) {
+        setBranchId(session.class.branchId);
+        setClassId(session.classId);
+        setSessionId(session.id);
+      }
+    } else await loadContext(d, b, c);
+  }
 
   const filteredClasses = useMemo(() => {
     const all = ctx?.classes ?? [];
@@ -312,7 +441,8 @@ function ManualAttendanceInner() {
     return roster.filter((r) => {
       const eff = effectiveRow(r, drafts[r.id]);
       if (q) {
-        const hay = `${r.fullNameEn} ${r.fullNameSi ?? ''} ${r.preferredName ?? ''} ${r.studentNo ?? ''}`.toLowerCase();
+        const hay =
+          `${r.fullNameEn} ${r.fullNameSi ?? ''} ${r.preferredName ?? ''} ${r.studentNo ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       if (statusFilter !== 'ALL') {
@@ -349,23 +479,37 @@ function ManualAttendanceInner() {
   const selectedIds = useMemo(() => Object.keys(selected).filter((id) => selected[id]), [selected]);
   const allVisibleSelected = filteredRoster.length > 0 && filteredRoster.every((r) => selected[r.id]);
 
+  /** A student who was scanned in is already present: marking present again must not replace the scan. */
+  const alreadySaved = (saved: string, target: string) =>
+    target === saved || (target === 'PRESENT' && ATTENDED.has(saved));
+
   const stageStatus = (row: RosterRow, target: 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED' | 'NOT_MARKED') => {
     const savedStatus = row.attendance?.status ?? 'NOT_MARKED';
+    setSavedNotice(null);
     setDrafts((prev) => {
       const next = { ...prev };
       const existingDraft = prev[row.id];
-      if (target === savedStatus && existingDraft?.action === 'MARK_STATUS') {
+      if (
+        existingDraft &&
+        ['CHECK_IN', 'CHECK_OUT', 'EDIT_TIMES'].includes(existingDraft.action) &&
+        target !== 'NOT_MARKED'
+      ) {
+        next[row.id] = { ...existingDraft, status: target };
+        return next;
+      }
+      if (alreadySaved(savedStatus, target)) {
         delete next[row.id];
         return next;
       }
       if (target === 'NOT_MARKED') {
         if (savedStatus === 'NOT_MARKED') delete next[row.id];
-        else next[row.id] = {
-          studentId: row.id,
-          idempotencyKey: draftKey(existingDraft),
-          action: 'CLEAR',
-          reason: existingDraft?.reason,
-        };
+        else
+          next[row.id] = {
+            studentId: row.id,
+            idempotencyKey: draftKey(existingDraft),
+            action: 'CLEAR',
+            reason: existingDraft?.reason,
+          };
         return next;
       }
       next[row.id] = {
@@ -380,9 +524,23 @@ function ManualAttendanceInner() {
     });
   };
 
+  /** Clicking the chosen mark again takes it back: first the unsaved change, then the saved mark. */
+  const toggleStatus = (row: RosterRow, target: 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED', pressed: boolean) => {
+    if (!pressed) return stageStatus(row, target);
+    if (!drafts[row.id]) return stageStatus(row, 'NOT_MARKED');
+    setSavedNotice(null);
+    setDrafts((prev) => {
+      const next = { ...prev };
+      delete next[row.id];
+      return next;
+    });
+  };
+
   const stageQuickCheckIn = (row: RosterRow) => {
     const nowIso = new Date().toISOString();
-    const isLateNow = activeSession ? Date.now() > new Date(activeSession.startsAt).getTime() + 10 * 60_000 : false;
+    const isLateNow = activeSession
+      ? Date.now() > new Date(activeSession.startsAt).getTime() + 10 * 60_000
+      : false;
     setDrafts((prev) => ({
       ...prev,
       [row.id]: {
@@ -413,25 +571,36 @@ function ManualAttendanceInner() {
     }));
   };
 
-  const applyBulk = (targetStatus: 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED' | 'NOT_MARKED', useSelectionOnly: boolean) => {
-    const targets = useSelectionOnly && selectedIds.length > 0
-      ? roster.filter((r) => selected[r.id])
-      : filteredRoster;
+  const applyBulk = (
+    targetStatus: 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED' | 'NOT_MARKED',
+    useSelectionOnly: boolean,
+  ) => {
+    const targets = useSelectionOnly ? roster.filter((r) => selected[r.id]) : roster;
     if (!targets.length) return;
+    setSavedNotice(null);
     setDrafts((prev) => {
       const next = { ...prev };
       for (const row of targets) {
         const savedStatus = row.attendance?.status ?? 'NOT_MARKED';
         const existing = prev[row.id];
+        if (
+          existing &&
+          ['CHECK_IN', 'CHECK_OUT', 'EDIT_TIMES'].includes(existing.action) &&
+          targetStatus !== 'NOT_MARKED'
+        ) {
+          next[row.id] = { ...existing, status: targetStatus };
+          continue;
+        }
         if (targetStatus === 'NOT_MARKED') {
           if (savedStatus === 'NOT_MARKED') delete next[row.id];
-          else next[row.id] = {
-            studentId: row.id,
-            idempotencyKey: draftKey(existing),
-            action: 'CLEAR',
-            reason: existing?.reason,
-          };
-        } else if (targetStatus === savedStatus && existing?.action === 'MARK_STATUS') {
+          else
+            next[row.id] = {
+              studentId: row.id,
+              idempotencyKey: draftKey(existing),
+              action: 'CLEAR',
+              reason: existing?.reason,
+            };
+        } else if (alreadySaved(savedStatus, targetStatus)) {
           delete next[row.id];
         } else {
           next[row.id] = {
@@ -449,24 +618,26 @@ function ManualAttendanceInner() {
 
   const openTimesModal = (row: RosterRow) => {
     const eff = effectiveRow(row, drafts[row.id]);
-    const baseStatus = (['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'].includes(eff.status)
-      ? eff.status
-      : eff.status === 'CHECKED_IN' || eff.status === 'CHECKED_OUT'
-        ? 'PRESENT'
-        : 'PRESENT') as 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED';
+    const baseStatus = (
+      ['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'].includes(eff.status)
+        ? eff.status
+        : eff.status === 'CHECKED_IN' || eff.status === 'CHECKED_OUT'
+          ? 'PRESENT'
+          : 'PRESENT'
+    ) as 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED';
     setEditStudent(row);
     setEditStatus(baseStatus);
     setEditIn(toColomboInput(eff.checkInAt));
     setEditOut(toColomboInput(eff.checkOutAt));
-    setEditReason(drafts[row.id]?.reason ?? '');
-    setEditNotify(drafts[row.id]?.notifyParents ?? !isHistoricalSession);
+    setEditReason(notes[row.id] ?? drafts[row.id]?.reason ?? '');
+    setEditNotify(drafts[row.id]?.notifyParents ?? globalNotifyParents);
   };
 
   const applyTimesModal = () => {
     if (!editStudent) return;
     const inIso = fromColomboInput(editIn);
     const outIso = fromColomboInput(editOut);
-    const hasTimes = !!inIso || !!outIso;
+    const hasTimes = !!inIso || !!outIso || !!editStudent.attendance?.checkInAt;
     if (inIso && outIso && new Date(outIso).getTime() <= new Date(inIso).getTime()) {
       toast(false, t('errors.endBeforeStart'));
       return;
@@ -488,19 +659,51 @@ function ManualAttendanceInner() {
         notifyParents: editNotify,
       },
     }));
+    setNotes((prev) => ({ ...prev, [editStudent.id]: editReason }));
+    setSavedNotice(null);
     setEditStudent(null);
   };
 
-  const submitSave = async (opts?: { confirmOverwriteQr?: boolean; confirmOverwriteExisting?: boolean; reason?: string; finalizeAfterSave?: boolean }) => {
-    if (!sessionId) return;
+  const submitSave = async (opts?: {
+    confirmOverwriteQr?: boolean;
+    confirmOverwriteExisting?: boolean;
+    reason?: string;
+    finalizeAfterSave?: boolean;
+  }) => {
+    if (!sessionId && !classId) return;
+    const open = !activeSession || activeSession.attendanceOpen;
     if (dirtyList.length === 0 && !opts?.finalizeAfterSave) return;
+    const overwrites = dirtyList.filter((d) => {
+      const row = roster.find((r) => r.id === d.studentId);
+      return (
+        row?.attendance && !(d.action === 'CHECK_OUT' && row.attendance.checkInAt && !row.attendance.checkOutAt)
+      );
+    });
+    if (overwrites.length && !opts?.confirmOverwriteExisting) {
+      setOverwriteDialog({
+        total: overwrites.length,
+        qr: overwrites.filter((d) => roster.find((r) => r.id === d.studentId)?.hasQrRecord).length,
+        finalizeAfterSave: !!opts?.finalizeAfterSave,
+      });
+      return;
+    }
     const providedReason = opts?.reason?.trim() ?? '';
+    const noteOf = (d: DraftEntry) => (notes[d.studentId] ?? d.reason ?? '').trim();
     const needsReason = dirtyList.some((d) => {
       if (providedReason.length >= 3) return false;
-      if (d.action === 'CLEAR' || d.action === 'EDIT_TIMES') return !d.reason || d.reason.trim().length < 3;
-      return (!activeSession?.attendanceOpen || isHistoricalSession)
-        && ['CHECK_IN', 'CHECK_OUT'].includes(d.action)
-        && (!d.reason || d.reason.trim().length < 3);
+      const short = noteOf(d).length < 3;
+      if (
+        activeSession?.status === 'COMPLETED' ||
+        (!open && (d.status === 'ABSENT' || d.status === 'EXCUSED')) ||
+        d.action === 'CLEAR' ||
+        d.action === 'EDIT_TIMES'
+      )
+        return short;
+      return (
+        (!open || isHistoricalSession) &&
+        ['CHECK_IN', 'CHECK_OUT'].includes(d.action) &&
+        short
+      );
     });
     if (needsReason) {
       setReasonDialog({ finalizeAfterSave: !!opts?.finalizeAfterSave });
@@ -508,7 +711,16 @@ function ManualAttendanceInner() {
     }
     setSaving(true);
     try {
-      const res = await api<{ updated: number; finalized: boolean }>(`/attendance/sessions/${sessionId}/manual`, {
+      // Asking again after a failed save returns the same session, never a second one.
+      const sid =
+        sessionId ||
+        (
+          await api<{ id: string }>(`/attendance/classes/${classId}/session`, {
+            method: 'POST',
+            body: { date, startTime: newTime.start, endTime: newTime.end },
+          })
+        ).data.id;
+      const res = await api<{ updated: number; finalized: boolean }>(`/attendance/sessions/${sid}/manual`, {
         method: 'POST',
         body: {
           entries: dirtyList.map((d) => ({
@@ -518,10 +730,10 @@ function ManualAttendanceInner() {
             status: d.status,
             checkInAt: d.action === 'MARK_STATUS' || d.action === 'CLEAR' ? undefined : d.checkInAt,
             checkOutAt: d.action === 'MARK_STATUS' || d.action === 'CLEAR' ? undefined : d.checkOutAt,
-            reason: d.reason ?? (providedReason || undefined),
+            reason: (noteOf(d).length >= 3 ? noteOf(d) : providedReason || noteOf(d)) || undefined,
             confirmOverwriteQr: !!opts?.confirmOverwriteQr,
             confirmOverwriteExisting: !!opts?.confirmOverwriteExisting,
-            notifyParents: ['MARK_STATUS', 'CHECK_IN', 'CHECK_OUT', 'EDIT_TIMES'].includes(d.action)
+            notifyParents: ['CHECK_IN', 'CHECK_OUT', 'EDIT_TIMES'].includes(d.action)
               ? (d.notifyParents ?? globalNotifyParents)
               : undefined,
           })),
@@ -535,12 +747,20 @@ function ManualAttendanceInner() {
       setOverwriteReason('');
       setReasonDialog(null);
       setReasonText('');
-      toast(true, res.data.finalized ? t('ath.finalizedSaved') : t('ath.savedCount', { n: res.data.updated }));
-      await loadRoster(sessionId);
-      await loadContext(date, branchId, classId, sessionId);
+      const said = res.data.finalized ? t('ath.finalizedSaved') : t('ath.savedCount', { n: res.data.updated });
+      toast(true, said);
+      if (!sessionId) pendingNotice.current = said;
+      else await loadRoster(sid);
+      await loadContext(date, branchId, classId, sid);
+      setSavedNotice(said);
     } catch (e) {
-      if (e instanceof ApiError && e.status === 409 && (e.code === 'QR_OVERWRITE_CONFIRM_REQUIRED' || e.code === 'OVERWRITE_CONFIRM_REQUIRED')) {
+      if (
+        e instanceof ApiError &&
+        e.status === 409 &&
+        (e.code === 'QR_OVERWRITE_CONFIRM_REQUIRED' || e.code === 'OVERWRITE_CONFIRM_REQUIRED')
+      ) {
         const det = (e.details ?? {}) as { total?: number; qrCount?: number; studentIds?: string[] };
+        setReasonDialog(null);
         setOverwriteDialog({
           total: det.total ?? det.studentIds?.length ?? dirtyList.length,
           qr: det.qrCount ?? (e.code === 'QR_OVERWRITE_CONFIRM_REQUIRED' ? (det.studentIds?.length ?? 1) : 0),
@@ -557,7 +777,10 @@ function ManualAttendanceInner() {
   const toggleOpenCloseSession = async () => {
     if (!activeSession) return;
     if (activeSession.attendanceOpen) {
-      if (!(await ask(t('ath.finalizeConfirm'), true))) return;
+      const question = counts.notMarked
+        ? t('ath.finalizeConfirm')
+        : t('ath.submitConfirm', { n: counts.absent });
+      if (!(await ask(question, counts.notMarked > 0))) return;
       if (dirtyCount > 0) {
         await submitSave({ finalizeAfterSave: true });
         return;
@@ -568,6 +791,7 @@ function ManualAttendanceInner() {
         toast(true, t('ath.finalizedSaved'));
         await loadRoster(activeSession.id);
         await loadContext(date, branchId, classId, activeSession.id);
+        setSavedNotice(t('ath.finalizedSaved'));
       } catch (e) {
         toast(false, errorMessage(e, t));
       } finally {
@@ -578,7 +802,8 @@ function ManualAttendanceInner() {
       try {
         await api(`/attendance/sessions/${activeSession.id}/open`, { method: 'POST', body: {} });
         await loadContext(date, branchId, classId, activeSession.id);
-        await loadRoster(activeSession.id);
+        if (!dirtyCount) await loadRoster(activeSession.id);
+        else setSessionMeta(null);
       } catch (e) {
         toast(false, errorMessage(e, t));
       } finally {
@@ -589,378 +814,540 @@ function ManualAttendanceInner() {
 
   const canManageSession = can(me, 'attendance.scan') || can(me, 'attendance.correct');
 
+  const busy = saving || ctxLoading || rosterLoading;
+  const sources = { QR: t('ath.sourceQr'), MANUAL: t('ath.sourceManual'), MIXED: t('ath.sourceMixed') };
+  const marks = [
+    ['PRESENT', 'P'],
+    ['ABSENT', 'A'],
+    ['LATE', 'L'],
+    ['EXCUSED', 'E'],
+  ] as const;
+  const chooseAll = (value: boolean) =>
+    setSelected((prev) => ({ ...prev, ...Object.fromEntries(filteredRoster.map((r) => [r.id, value])) }));
+  const ready = (!!activeSession || (!!classId && can(me, 'attendance.scan'))) && !busy && !rosterError;
+  const canFinalize = can(me, 'attendance.scan') && !!activeSession?.attendanceOpen;
+  const cards = [
+    ['ALL', Users, t('ath.enrolled'), counts.enrolled],
+    ['PRESENT_GROUP', Check, t('attendanceStatus.PRESENT'), counts.present],
+    ['ABSENT', X, t('attendanceStatus.ABSENT'), counts.absent],
+    ['LATE', Clock, t('attendanceStatus.LATE'), counts.late],
+    ['EXCUSED', Flag, t('attendanceStatus.EXCUSED'), counts.excused],
+    ['NOT_MARKED', Minus, t('ath.notMarked'), counts.notMarked],
+  ] as const;
+  /** A saved mark keeps its saved note until the mark itself is changed. */
+  const noteOfRow = (row: RosterRow) => {
+    const draft = drafts[row.id];
+    const locked = !draft && !!row.attendance;
+    return { locked, text: locked ? (row.lastEvent?.reason ?? '') : (notes[row.id] ?? draft?.reason ?? '') };
+  };
+  const addButton = classId && can(me, 'enrollments.manage') && can(me, 'students.read') && (
+    <button
+      type="button"
+      className="reg-btn"
+      data-add-student
+      disabled={busy}
+      onClick={() => (dirtyCount ? toast(false, t('ath.saveFirst')) : setAddOpen(true))}
+    >
+      <UserPlus size={20} aria-hidden />
+      {t('ath.addStudents')}
+    </button>
+  );
+  const noteRow = roster.find((r) => r.id === noteFor);
   return (
-    <div className="ma-shell">
+    <div className="register-sheet">
       {confirmNode}
-
-      {/* Top selectors */}
-      <section className="panel stack">
-        <div className="ma-selectors">
-          <Select
-            label={t('ath.selectBranch')}
-            value={branchId}
-            onChange={(e) => void changeBranch(e.target.value)}
-            options={[
-              ['', t('ath.allBranches')],
-              ...(ctx?.branches ?? []).map((b): [string, string] => [b.id, l === 'si' && b.nameSi ? b.nameSi : b.name]),
-            ]}
-          />
-          <Select
-            label={t('ath.selectClass')}
-            value={classId}
-            onChange={(e) => void changeClass(e.target.value)}
-            options={[
-              ['', t('ath.allClasses')],
-              ...filteredClasses.map((c): [string, string] => [c.id, `${c.code} · ${pick(c, 'name', l)}`]),
-            ]}
-          />
-          <Input
-            label={t('ath.selectDate')}
-            type="date"
-            value={date}
-            onChange={(e) => void changeDate(e.target.value)}
-          />
-          <Select
-            label={t('ath.selectSession')}
-            value={sessionId}
-            onChange={(e) => void changeSession(e.target.value)}
-            options={
-              (ctx?.sessions ?? []).length
-                ? (ctx?.sessions ?? []).map((s): [string, string] => [
-                  s.id,
-                  `${s.class.code} · ${fmtTime(s.startsAt, l)}–${fmtTime(s.endsAt, l)} (${s.counts.present + s.counts.late}/${s.counts.enrolled})`,
-                ])
-                : [['', t('ath.noSessionsForDate')]]
-            }
-          />
+      <header className="register-card reg-head">
+        <span className="reg-head-icon" aria-hidden>
+          <CalendarDays size={30} />
+        </span>
+        <div>
+          <h1>{t('ui.n.manualAttendance')}</h1>
+          <p>{t('ath.manualSubtitle')}</p>
         </div>
-
-        {ctxError && <div className="err">{ctxError}</div>}
-
-        {activeSession && (
-          <div className="ma-session-bar">
-            <div style={{ display: 'grid', gap: '.2rem' }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.45rem', alignItems: 'center' }}>
-                <strong>{activeSession.class.code} · {pick(activeSession.class, 'name', l)}</strong>
-                <span className={`chip ${activeSession.attendanceOpen ? 'chip-ok' : ''}`}>
-                  {activeSession.attendanceOpen ? t('tt.attOpen') : t('tt.attClosedState')}
-                </span>
-                {activeSession.classroom?.name && <span className="chip">{activeSession.classroom.name}</span>}
-              </div>
-              <span className="muted" style={{ fontSize: '.86rem' }}>
-                {fmtDate(activeSession.startsAt, l)} · {fmtTime(activeSession.startsAt, l)} – {fmtTime(activeSession.endsAt, l)}
-                {' · '}
-                {isHistoricalSession ? t('ath.historicalNotifyHint') : t('ath.liveNotifyHint')}
-              </span>
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem', alignItems: 'center' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontSize: '.84rem', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={globalNotifyParents}
-                  onChange={(e) => setGlobalNotifyParents(e.target.checked)}
-                />
-                <span>{t('ath.notifyParentsLabel')}</span>
-              </label>
-              {canManageSession && (
-                <button
-                  type="button"
-                  className={`btn ${activeSession.attendanceOpen ? 'btn-ghost' : 'btn-primary'}`}
-                  disabled={saving}
-                  onClick={() => void toggleOpenCloseSession()}
-                >
-                  {activeSession.attendanceOpen ? t('ath.finalizeSessionBtn') : t('ath.openSessionBtn')}
-                </button>
-              )}
-              <Link className="btn btn-ghost" href="/admin/attendance/reports">{t('ui.n.attendanceReports')}</Link>
-            </div>
-          </div>
-        )}
-      </section>
-
-      {!ctxLoading && !(ctx?.sessions.length) && (
-        <section className="panel">
-          <p className="muted" style={{ margin: 0 }}>{t('ath.noSessionsForDate')}</p>
-        </section>
-      )}
-
-      {sessionId && (
+        <nav aria-label={t('ath.otherScreens')}>
+          {roster.length > 0 && addButton}
+          {can(me, 'visits.scan') && (
+            <Link className="reg-btn" href="/visits?purpose=PRACTICAL">
+              <ScanLine size={20} aria-hidden />
+              {t('ath.study')}
+            </Link>
+          )}
+          <Link className="reg-btn" href="/admin/attendance/reports">
+            <BarChart3 size={20} aria-hidden />
+            {t('ui.n.attendanceReports')}
+          </Link>
+        </nav>
+      </header>
+      <fieldset className="register-card reg-filters" disabled={saving || ctxLoading}>
+        <label>
+          {t('ath.selectBranch')}
+          <span>
+            <Landmark size={20} aria-hidden />
+            <select
+              data-field="branch"
+              value={branchId}
+              onChange={(e) => void changeFilters(e.target.value, '', date)}
+            >
+              <option value="">{t('ath.allBranches')}</option>
+              {ctx?.branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {l === 'si' && b.nameSi ? b.nameSi : b.name}
+                </option>
+              ))}
+            </select>
+          </span>
+        </label>
+        <label>
+          {t('ath.selectClass')}
+          <span>
+            <GraduationCap size={20} aria-hidden />
+            <select
+              data-field="class"
+              value={classId}
+              onChange={(e) => void changeFilters(branchId, e.target.value, date)}
+            >
+              <option value="">{t('ath.allClasses')}</option>
+              {filteredClasses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {pick(c, 'name', l)} ({c.code})
+                </option>
+              ))}
+            </select>
+          </span>
+        </label>
+        <label>
+          {t('ath.selectDate')}
+          <span>
+            <CalendarDays size={20} aria-hidden />
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => void changeFilters(branchId, classId, e.target.value)}
+            />
+          </span>
+        </label>
+        <label>
+          <em>
+            {t('ath.session')} <small>({t('ath.optional')})</small>
+          </em>
+          <span>
+            <Clock size={20} aria-hidden />
+            <select
+              data-field="session"
+              value={sessionId}
+              onChange={(e) => void changeFilters(branchId, classId, date, e.target.value)}
+            >
+              {!sessionId && <option value="">—</option>}
+              {ctx?.sessions.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {fmtTime(s.startsAt, l)} – {fmtTime(s.endsAt, l)} · {s.class.code}
+                </option>
+              ))}
+            </select>
+          </span>
+        </label>
+      </fieldset>
+      {ctxError || rosterError ? (
+        <p className="register-card reg-message" role="alert">
+          {ctxError || rosterError}
+        </p>
+      ) : rosterLoading || (ctxLoading && !activeSession) ? (
+        <p className="register-card reg-message" role="status">
+          {t('ath.loadingRoster')}
+        </p>
+      ) : !activeSession && !roster.length ? (
+        <div className="register-card reg-message reg-empty">
+          <p>{t(classId ? 'ath.emptyRoster' : 'ath.chooseClass')}</p>
+          {addButton}
+        </div>
+      ) : (
         <>
-          {/* Live KPI Strip */}
-          <section className="ma-kpis" aria-live="polite">
-            <div className="ma-kpi"><span className="ma-kpi-label">{t('ath.enrolled')}</span><span className="ma-kpi-val">{counts.enrolled}</span></div>
-            <div className="ma-kpi"><span className="ma-kpi-label">{t('attendanceStatus.PRESENT')}</span><span className="ma-kpi-val" style={{ color: '#16a34a' }}>{counts.present}</span></div>
-            <div className="ma-kpi"><span className="ma-kpi-label">{t('attendanceStatus.LATE')}</span><span className="ma-kpi-val" style={{ color: '#d97706' }}>{counts.late}</span></div>
-            <div className="ma-kpi"><span className="ma-kpi-label">{t('attendanceStatus.ABSENT')}</span><span className="ma-kpi-val" style={{ color: '#dc2626' }}>{counts.absent}</span></div>
-            <div className="ma-kpi"><span className="ma-kpi-label">{t('attendanceStatus.EXCUSED')}</span><span className="ma-kpi-val" style={{ color: 'var(--brand)' }}>{counts.excused}</span></div>
-            <div className="ma-kpi"><span className="ma-kpi-label">{t('ath.notMarked')}</span><span className="ma-kpi-val">{counts.notMarked}</span></div>
-          </section>
-
-          {/* Search, filters & bulk controls */}
-          <section className="panel stack">
-            <div className="ma-toolbar">
-              <div className="ma-search-row">
-                <div style={{ position: 'relative', flex: '1 1 220px' }}>
-                  <Search size={16} style={{ position: 'absolute', left: '.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-2)' }} aria-hidden />
-                  <input
-                    type="search"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder={t('ath.searchStudents')}
-                    aria-label={t('ath.searchStudents')}
-                    style={{ width: '100%', paddingLeft: '2.2rem' }}
-                  />
-                </div>
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  aria-label={t('ath.filterStatus')}
-                >
-                  <option value="ALL">{t('ath.filterStatus')}: {t('dt.all')}</option>
-                  <option value="NOT_MARKED">{t('attendanceStatus.NOT_MARKED')}</option>
-                  <option value="PRESENT_GROUP">{t('attendanceStatus.PRESENT')}</option>
-                  <option value="LATE">{t('attendanceStatus.LATE')}</option>
-                  <option value="ABSENT">{t('attendanceStatus.ABSENT')}</option>
-                  <option value="EXCUSED">{t('attendanceStatus.EXCUSED')}</option>
-                </select>
-                <select
-                  value={sourceFilter}
-                  onChange={(e) => setSourceFilter(e.target.value)}
-                  aria-label={t('ath.source')}
-                >
-                  <option value="ALL">{t('ath.source')}: {t('dt.all')}</option>
-                  <option value="QR">{t('ath.sourceQr')}</option>
-                  <option value="MANUAL">{t('ath.sourceManual')}</option>
-                  <option value="MIXED">{t('ath.sourceMixed')}</option>
-                </select>
-                {(search || statusFilter !== 'ALL' || sourceFilter !== 'ALL') && (
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setSearch(''); setStatusFilter('ALL'); setSourceFilter('ALL'); }}>
-                    <X size={14} aria-hidden />{t('dt.clear')}
+          {!activeSession ? (
+            <p className="register-card reg-banner" role="status">
+              {t('ath.noSessionToSave')}
+              <span className="reg-times">
+                {(['start', 'end'] as const).map((k) => (
+                  <label key={k}>
+                    {t(k === 'start' ? 'ath.startTime' : 'ath.endTime')}
+                    <input
+                      type="time"
+                      required
+                      value={newTime[k]}
+                      onChange={(e) => e.target.value && setNewTime({ ...newTime, [k]: e.target.value })}
+                    />
+                  </label>
+                ))}
+              </span>
+            </p>
+          ) : (
+            !activeSession.attendanceOpen && (
+              <p className="register-card reg-banner">
+                {t(activeSession.status === 'COMPLETED' ? 'ath.sessionSubmitted' : 'ath.sessionNotOpen')}
+                {can(me, 'attendance.scan') && (
+                  <button type="button" className="reg-btn" disabled={busy} onClick={toggleOpenCloseSession}>
+                    <DoorOpen size={20} aria-hidden />
+                    {t('ath.openSessionBtn')}
                   </button>
                 )}
-              </div>
-
-              <div className="ma-bulk-row">
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', fontSize: '.86rem', fontWeight: 600, cursor: 'pointer', marginRight: '.25rem' }}>
-                  <input
-                    type="checkbox"
-                    checked={allVisibleSelected}
-                    onChange={(e) => {
-                      const next = { ...selected };
-                      for (const r of filteredRoster) next[r.id] = e.target.checked;
-                      setSelected(next);
-                    }}
-                  />
-                  <span>{t('ath.selectMultiple')}</span>
-                  {selectedIds.length > 0 && <span className="chip">{t('ath.selectedCount', { n: selectedIds.length })}</span>}
-                </label>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => applyBulk('PRESENT', true)}>
-                  <UserCheck size={14} aria-hidden />{t('ath.markAllPresent')}
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => applyBulk('ABSENT', true)}>
-                  {t('ath.markAllAbsent')}
-                </button>
-                <div style={{ display: 'inline-flex', gap: '.35rem', alignItems: 'center' }}>
-                  <select
-                    aria-label={t('ath.bulkStatus')}
-                    value={bulkStatus}
-                    onChange={(e) => setBulkStatus(e.target.value as any)}
-                  >
-                    <option value="PRESENT">{t('attendanceStatus.PRESENT')}</option>
-                    <option value="LATE">{t('attendanceStatus.LATE')}</option>
-                    <option value="ABSENT">{t('attendanceStatus.ABSENT')}</option>
-                    <option value="EXCUSED">{t('attendanceStatus.EXCUSED')}</option>
-                    <option value="NOT_MARKED">{t('attendanceStatus.NOT_MARKED')}</option>
-                  </select>
+              </p>
+            )
+          )}
+          {!roster.length ? (
+            <div className="register-card reg-message reg-empty">
+              <p role="status">{t('ath.emptyRoster')}</p>
+              {addButton}
+            </div>
+          ) : (
+            <fieldset className="reg-work" disabled={saving}>
+              <div className="register-counts" role="group" aria-label={t('ath.filterStatus')}>
+                {cards.map(([key, Icon, label, n]) => (
                   <button
                     type="button"
-                    className="btn btn-primary btn-sm"
-                    disabled={selectedIds.length === 0}
-                    onClick={() => applyBulk(bulkStatus, true)}
+                    key={key}
+                    data-status={key}
+                    aria-pressed={statusFilter === key && sourceFilter === 'ALL'}
+                    onClick={() => {
+                      setSourceFilter('ALL');
+                      setStatusFilter(statusFilter === key ? 'ALL' : key);
+                    }}
                   >
-                    <Sparkles size={14} aria-hidden />{t('ath.bulkUpdate')}
+                    <i aria-hidden>
+                      <Icon size={26} strokeWidth={2.4} />
+                    </i>
+                    <span>{label}</span>
+                    <b>{n}</b>
                   </button>
+                ))}
+              </div>
+              <div className="reg-toolbar">
+                <label className="register-search">
+                  <Search size={20} aria-hidden />
+                  <span className="sr-only">{t('ath.searchStudents')}</span>
+                  <input
+                    type="search"
+                    placeholder={t('ath.searchStudents')}
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </label>
+                <select
+                  data-field="filter"
+                  aria-label={t('ath.filterStatus')}
+                  value={sourceFilter === 'ALL' ? statusFilter : 'source:' + sourceFilter}
+                  onChange={(e) => {
+                    const source = e.target.value.startsWith('source:') ? e.target.value.slice(7) : 'ALL';
+                    setSourceFilter(source);
+                    setStatusFilter(source === 'ALL' ? e.target.value : 'ALL');
+                  }}
+                >
+                  <option value="ALL">{t('ath.allStudents')}</option>
+                  <optgroup label={t('ath.selectAttendance')}>
+                    {cards.slice(1).map(([key, , label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label={t('ath.source')}>
+                    {Object.entries(sources).map(([key, label]) => (
+                      <option key={key} value={'source:' + key}>
+                        {label}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+                <button
+                  type="button"
+                  className="reg-btn reg-btn-good"
+                  data-all="PRESENT"
+                  onClick={() => applyBulk('PRESENT', false)}
+                >
+                  <Check size={20} aria-hidden />
+                  {t('ath.markAllPresent')}
+                </button>
+                <button
+                  type="button"
+                  className="reg-btn reg-btn-bad"
+                  data-all="ABSENT"
+                  onClick={() => applyBulk('ABSENT', false)}
+                >
+                  <X size={20} aria-hidden />
+                  {t('ath.markAllAbsent')}
+                </button>
+                <button
+                  type="button"
+                  className="reg-btn"
+                  data-all="SELECTED"
+                  onClick={() => (selectedIds.length ? setBulkOpen(true) : toast(false, t('ath.selectFirst')))}
+                >
+                  <Users size={20} aria-hidden />
+                  {t('ath.bulkShort')}
+                </button>
+              </div>
+              {!filteredRoster.length ? (
+                <p className="register-card reg-message" role="status">
+                  {t('ath.noMatches')}
+                </p>
+              ) : (
+                <div className="register-card register-scroll">
+                  <table className="register-table">
+                    <thead>
+                      <tr>
+                        <th>
+                          <input
+                            type="checkbox"
+                            aria-label={t('ath.selectMultiple')}
+                            checked={allVisibleSelected}
+                            onChange={(e) => chooseAll(e.target.checked)}
+                          />
+                        </th>
+                        <th>#</th>
+                        <th>{t('visits.student')}</th>
+                        <th>{t('ath.studentId')}</th>
+                        <th>{t('ath.selectAttendance')}</th>
+                        <th>{t('ath.checkIn')}</th>
+                        <th>{t('ath.checkOut')}</th>
+                        <th>{t('ath.source')}</th>
+                        <th>{t('ath.note')}</th>
+                        <th>
+                          <span className="sr-only">{t('ath.editTimesBtn')}</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredRoster.map((row) => {
+                        const eff = effectiveRow(row, drafts[row.id]);
+                        const name = pick(row, 'fullName', l);
+                        const initials = initialsOf(row.fullNameEn);
+                        const source = eff.dirty ? 'MANUAL' : row.source;
+                        return (
+                          <tr key={row.id} data-dirty={eff.dirty} data-selected={!!selected[row.id]}>
+                            <td className="reg-c-pick">
+                              <input
+                                type="checkbox"
+                                aria-label={name}
+                                checked={!!selected[row.id]}
+                                onChange={(e) => setSelected({ ...selected, [row.id]: e.target.checked })}
+                              />
+                            </td>
+                            <td className="reg-c-no">{roster.indexOf(row) + 1}</td>
+                            <td className="reg-c-name">
+                              <span className="reg-photo" aria-hidden>
+                                {row.hasPhoto && row.photoUrl ? (
+                                  <ArtworkImage
+                                    src={row.photoUrl}
+                                    alt=""
+                                    fit="cover"
+                                    variant="photo"
+                                    unavailableLabel={initials}
+                                    style={{ width: '100%', height: '100%' }}
+                                  />
+                                ) : (
+                                  initials
+                                )}
+                              </span>
+                              <b>{name}</b>
+                            </td>
+                            <td className="reg-c-id">{row.studentNo}</td>
+                            <td className="reg-c-marks">
+                              <div className="reg-keys" role="group" aria-label={name}>
+                                {marks.map(([st, letter]) => {
+                                  const pressed = st === 'PRESENT' ? ATTENDED.has(eff.status) : eff.status === st;
+                                  const label = t('attendanceStatus.' + st);
+                                  return (
+                                    <button
+                                      type="button"
+                                      key={st}
+                                      className={'reg-key ' + st}
+                                      aria-pressed={pressed}
+                                      aria-label={letter + ' · ' + label}
+                                      title={label}
+                                      onClick={() => toggleStatus(row, st, pressed)}
+                                    >
+                                      {letter}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </td>
+                            <td className="reg-c-in" data-label={t('ath.checkIn')}>
+                              {eff.checkInAt ? fmtTime(eff.checkInAt, l) : '—'}
+                            </td>
+                            <td className="reg-c-out" data-label={t('ath.checkOut')}>
+                              {eff.checkOutAt ? fmtTime(eff.checkOutAt, l) : '—'}
+                            </td>
+                            <td className="reg-c-source">
+                              {source ? <span data-source={source}>{sources[source]}</span> : '—'}
+                            </td>
+                            <td className="reg-c-note">
+                              <button
+                                type="button"
+                                className="reg-icon"
+                                data-filled={!!noteOfRow(row).text}
+                                aria-label={t('ath.note') + ' · ' + name}
+                                onClick={() => setNoteFor(row.id)}
+                              >
+                                <MessageSquareMore size={22} aria-hidden />
+                              </button>
+                            </td>
+                            <td className="reg-c-more">
+                              <button
+                                type="button"
+                                className="reg-icon"
+                                aria-label={t('ath.editTimesBtn') + ' · ' + name}
+                                onClick={() => openTimesModal(row)}
+                              >
+                                <EllipsisVertical size={22} aria-hidden />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-              </div>
-            </div>
-
-            {rosterError && <div className="err">{rosterError}</div>}
-            {rosterLoading && <p className="muted">{t('ath.savingAttendance')}</p>}
-
-            {/* Student list */}
-            {!rosterLoading && (
-              <div className="ma-list">
-                {filteredRoster.length === 0 && (
-                  <p className="muted" style={{ margin: '.5rem 0' }}>{t('ath.noSessionsForDate').replace('sessions', 'students')}</p>
+              )}
+              <footer className="register-card register-save">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.length > 0}
+                    onChange={(e) => (e.target.checked ? chooseAll(true) : setSelected({}))}
+                  />
+                  {t('ath.selectedCount', { n: selectedIds.length })}
+                </label>
+                <span className="reg-state" role="status">
+                  {dirtyCount > 0 ? (
+                    <>
+                      <span className="reg-unsaved">{t('ath.unsavedChanges', { n: dirtyCount })}</span>
+                      <button
+                        type="button"
+                        className="reg-link"
+                        data-all="CLEAR"
+                        onClick={() => {
+                          setDrafts({});
+                          setNotes({});
+                        }}
+                      >
+                        {t('ath.resetDrafts')}
+                      </button>
+                    </>
+                  ) : (
+                    savedNotice && (
+                      <span className="reg-saved">
+                        <Check size={18} aria-hidden />
+                        {savedNotice}
+                      </span>
+                    )
+                  )}
+                </span>
+                <label className="reg-notify">
+                  <input
+                    type="checkbox"
+                    checked={globalNotifyParents}
+                    onChange={(e) => setGlobalNotifyParents(e.target.checked)}
+                  />
+                  {t('ath.notifyTimes')}
+                </label>
+                {canFinalize && (
+                  <button
+                    type="button"
+                    data-submit
+                    className="reg-btn"
+                    disabled={!ready}
+                    onClick={toggleOpenCloseSession}
+                  >
+                    <CircleCheck size={20} aria-hidden />
+                    {t('ath.finalizeShort')}
+                  </button>
                 )}
-                {filteredRoster.map((row) => {
-                  const eff = effectiveRow(row, drafts[row.id]);
-                  const displayName = l === 'si' && row.fullNameSi ? row.fullNameSi : row.fullNameEn;
-                  const initials = initialsOf(row.fullNameEn);
-                  const isPresentActive = ATTENDED.has(eff.status);
-                  const sourceLabel = row.source === 'QR'
-                    ? t('ath.sourceQr')
-                    : row.source === 'MIXED'
-                      ? t('ath.sourceMixed')
-                      : row.source === 'MANUAL'
-                        ? t('ath.sourceManual')
-                        : null;
-
-                  return (
-                    <article
-                      key={row.id}
-                      className={`ma-row${eff.dirty ? ' is-dirty' : ''}${selected[row.id] ? ' is-selected' : ''}`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={!!selected[row.id]}
-                        aria-label={displayName}
-                        onChange={(e) => setSelected((prev) => ({ ...prev, [row.id]: e.target.checked }))}
-                        style={{ width: 18, height: 18 }}
-                      />
-
-                      <div className="ma-student">
-                        <div className="ma-avatar">
-                          {row.hasPhoto && row.photoUrl ? (
-                            <ArtworkImage
-                              src={row.photoUrl}
-                              alt={displayName}
-                              unavailableLabel={initials}
-                              fit="cover"
-                              variant="photo"
-                              style={{ width: 46, height: 46 }}
-                            />
-                          ) : (
-                            <span aria-hidden>{initials}</span>
-                          )}
-                        </div>
-                        <div className="ma-student-meta">
-                          <span className="ma-student-name" title={displayName}>{displayName}</span>
-                          <div className="ma-badges">
-                            <span className="muted">{row.studentNo ?? '—'}</span>
-                            <span className="chip">{t(`attendanceStatus.${eff.status}`)}</span>
-                            {sourceLabel && (
-                              <span className={`chip ${row.source === 'QR' ? 'chip-ok' : ''}`}>
-                                {sourceLabel}
-                              </span>
-                            )}
-                            {eff.checkInAt && (
-                              <span className="muted">
-                                {fmtTime(eff.checkInAt, l)}
-                                {eff.checkOutAt ? ` – ${fmtTime(eff.checkOutAt, l)}` : ''}
-                                {typeof eff.durationMinutes === 'number' ? ` (${t('ath.durationMins', { m: eff.durationMinutes })})` : ''}
-                              </span>
-                            )}
-                            {row.lastEvent?.recordedBy && (
-                              <span className="muted">{t('ath.recordedByNote', { by: row.lastEvent.recordedBy })}</span>
-                            )}
-                            {eff.reason && <span className="muted">“{eff.reason}”</span>}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="ma-status-group" role="group" aria-label={displayName}>
-                        <button
-                          type="button"
-                          className="ma-status-btn"
-                          data-status="PRESENT"
-                          data-active={String(isPresentActive)}
-                          onClick={() => stageStatus(row, 'PRESENT')}
-                        >
-                          <Check size={14} aria-hidden />{t('attendanceStatus.PRESENT')}
-                        </button>
-                        <button
-                          type="button"
-                          className="ma-status-btn"
-                          data-status="LATE"
-                          data-active={String(eff.status === 'LATE')}
-                          onClick={() => stageStatus(row, 'LATE')}
-                        >
-                          <Clock size={14} aria-hidden />{t('attendanceStatus.LATE')}
-                        </button>
-                        <button
-                          type="button"
-                          className="ma-status-btn"
-                          data-status="ABSENT"
-                          data-active={String(eff.status === 'ABSENT')}
-                          onClick={() => stageStatus(row, 'ABSENT')}
-                        >
-                          {t('attendanceStatus.ABSENT')}
-                        </button>
-                        <button
-                          type="button"
-                          className="ma-status-btn"
-                          data-status="EXCUSED"
-                          data-active={String(eff.status === 'EXCUSED')}
-                          onClick={() => stageStatus(row, 'EXCUSED')}
-                        >
-                          {t('attendanceStatus.EXCUSED')}
-                        </button>
-                        <button
-                          type="button"
-                          className="ma-status-btn"
-                          data-status="NOT_MARKED"
-                          data-active={String(eff.status === 'NOT_MARKED')}
-                          onClick={() => stageStatus(row, 'NOT_MARKED')}
-                        >
-                          {t('attendanceStatus.NOT_MARKED')}
-                        </button>
-                      </div>
-
-                      <div className="ma-actions">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => stageQuickCheckIn(row)}
-                          title={t('ath.checkInBtn')}
-                        >
-                          <LogIn size={14} aria-hidden />{t('ath.checkInBtn')}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => stageQuickCheckOut(row)}
-                          title={t('ath.checkOutBtn')}
-                        >
-                          <LogOut size={14} aria-hidden />{t('ath.checkOutBtn')}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => openTimesModal(row)}
-                        >
-                          {t('ath.editTimesBtn')}
-                        </button>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
+                <button
+                  type="button"
+                  data-save
+                  className="reg-btn reg-btn-main"
+                  disabled={!canManageSession || !ready || !dirtyCount}
+                  onClick={() => void submitSave()}
+                >
+                  <Save size={20} aria-hidden />
+                  {t(saving ? 'ath.savingAttendance' : 'ath.saveAttendance')}
+                </button>
+              </footer>
+            </fieldset>
+          )}
         </>
       )}
 
-      {/* Sticky mobile & desktop save bar */}
-      {sessionId && dirtyCount > 0 && (
-        <div className="ma-sticky-save" role="region" aria-live="polite">
-          <div>
-            <strong>{t('ath.unsavedChanges', { n: dirtyCount })}</strong>
-            <div className="muted" style={{ fontSize: '.82rem' }}>
-              {activeSession ? `${activeSession.class.code} · ${fmtDate(activeSession.startsAt, l)}` : ''}
-            </div>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '.5rem' }}>
-            <button type="button" className="btn btn-ghost" style={{ color: '#fff', borderColor: 'rgba(255,255,255,.35)' }} disabled={saving} onClick={() => setDrafts({})}>
-              {t('ath.discardChanges')}
-            </button>
-            <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void submitSave()}>
-              <Save size={16} aria-hidden />{saving ? t('ath.savingAttendance') : t('ath.saveAttendance')}
-            </button>
-          </div>
-        </div>
+      {addOpen && (
+        <AddToClass
+          classId={classId}
+          enrolled={roster.map((r) => r.id)}
+          onClose={(added) => {
+            setAddOpen(false);
+            if (added) void loadRoster(sessionId, sessionId ? undefined : classId);
+          }}
+        />
       )}
+      <Dialog
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        title={t('ath.bulkUpdate')}
+        footer={
+          <>
+            <button type="button" className="btn btn-ghost" onClick={() => setBulkOpen(false)}>
+              {t('actions.cancel')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              data-bulk-apply
+              onClick={() => {
+                applyBulk(bulkStatus, true);
+                setSelected({});
+                setBulkOpen(false);
+              }}
+            >
+              {t('ath.bulkShort')} ({selectedIds.length})
+            </button>
+          </>
+        }
+      >
+        <Select
+          label={t('ath.bulkStatus')}
+          value={bulkStatus}
+          onChange={(e) => setBulkStatus(e.target.value as typeof bulkStatus)}
+          options={[...marks.map(([st]) => st), 'NOT_MARKED'].map((st) => [st, t('attendanceStatus.' + st)])}
+        />
+      </Dialog>
+
+      <Dialog
+        open={!!noteRow}
+        onClose={() => setNoteFor('')}
+        title={t('ath.note')}
+        footer={
+          <button type="button" className="btn btn-primary" onClick={() => setNoteFor('')}>
+            {t('ath.done')}
+          </button>
+        }
+      >
+        {noteRow && (
+          <div className="stack">
+            <strong>{pick(noteRow, 'fullName', l)}</strong>
+            {noteOfRow(noteRow).locked ? (
+              <>
+                <p>{noteOfRow(noteRow).text || '—'}</p>
+                <small className="muted">{t('ath.noteLocked')}</small>
+              </>
+            ) : (
+              <Textarea
+                label={t('ath.note')}
+                maxLength={500}
+                value={noteOfRow(noteRow).text}
+                onChange={(e) => setNotes({ ...notes, [noteRow.id]: e.target.value })}
+              />
+            )}
+          </div>
+        )}
+      </Dialog>
 
       {/* Per-student Check-In / Check-Out / Times & Correction Note Dialog */}
       <Dialog
@@ -969,21 +1356,63 @@ function ManualAttendanceInner() {
         title={t('ath.editTimesTitle')}
         footer={
           <>
-            <button type="button" className="btn btn-ghost" onClick={() => setEditStudent(null)}>{t('actions.cancel')}</button>
-            <button type="button" className="btn btn-primary" onClick={applyTimesModal}>{t('actions.save')}</button>
+            <button type="button" className="btn btn-ghost" onClick={() => setEditStudent(null)}>
+              {t('actions.cancel')}
+            </button>
+            <button type="button" className="btn btn-primary" onClick={applyTimesModal}>
+              {t('actions.save')}
+            </button>
           </>
         }
       >
         {editStudent && (
           <div className="stack">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.5rem' }}>
-              <strong>{l === 'si' && editStudent.fullNameSi ? editStudent.fullNameSi : editStudent.fullNameEn}</strong>
+              <strong>
+                {l === 'si' && editStudent.fullNameSi ? editStudent.fullNameSi : editStudent.fullNameEn}
+              </strong>
               <span className="muted">{editStudent.studentNo ?? ''}</span>
+            </div>
+            <div className="reg-quick">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={!!effectiveRow(editStudent, drafts[editStudent.id]).checkInAt}
+                onClick={() => {
+                  stageQuickCheckIn(editStudent);
+                  setEditStudent(null);
+                }}
+              >
+                <LogIn size={16} aria-hidden />
+                {t('ath.checkInBtn')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                disabled={
+                  !editStudent.attendance?.checkInAt ||
+                  !!effectiveRow(editStudent, drafts[editStudent.id]).checkOutAt
+                }
+                onClick={() => {
+                  stageQuickCheckOut(editStudent);
+                  setEditStudent(null);
+                }}
+              >
+                <LogOut size={16} aria-hidden />
+                {t('ath.checkOutBtn')}
+              </button>
+              {editStudent.source && (
+                <small className="muted">
+                  {sources[editStudent.source]}
+                  {editStudent.lastEvent?.recordedBy &&
+                    ' · ' + t('ath.recordedByNote', { by: editStudent.lastEvent.recordedBy })}
+                </small>
+              )}
             </div>
             <Select
               label={t('dt.status')}
               value={editStatus}
-              onChange={(e) => setEditStatus(e.target.value as any)}
+              onChange={(e) => setEditStatus(e.target.value as typeof editStatus)}
               options={[
                 ['PRESENT', t('attendanceStatus.PRESENT')],
                 ['LATE', t('attendanceStatus.LATE')],
@@ -1017,7 +1446,15 @@ function ManualAttendanceInner() {
               onChange={(e) => setEditReason(e.target.value)}
               placeholder={t('ath.reason')}
             />
-            <label style={{ display: 'flex', alignItems: 'center', gap: '.45rem', fontSize: '.88rem', cursor: 'pointer' }}>
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '.45rem',
+                fontSize: '.88rem',
+                cursor: 'pointer',
+              }}
+            >
               <input type="checkbox" checked={editNotify} onChange={(e) => setEditNotify(e.target.checked)} />
               <span>{t('ath.notifyParentsLabel')}</span>
             </label>
@@ -1028,18 +1465,30 @@ function ManualAttendanceInner() {
       {/* Reason required for cleared records, time corrections and historical check-in/out */}
       <Dialog
         open={!!reasonDialog}
-        onClose={() => { setReasonDialog(null); setReasonText(''); }}
+        onClose={() => {
+          setReasonDialog(null);
+          setReasonText('');
+        }}
         title={t('ath.correctionReasonTitle')}
         footer={
           <>
-            <button type="button" className="btn btn-ghost" onClick={() => { setReasonDialog(null); setReasonText(''); }}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                setReasonDialog(null);
+                setReasonText('');
+              }}
+            >
               {t('actions.cancel')}
             </button>
             <button
               type="button"
               className="btn btn-primary"
               disabled={reasonText.trim().length < 3 || saving}
-              onClick={() => void submitSave({ reason: reasonText, finalizeAfterSave: reasonDialog?.finalizeAfterSave })}
+              onClick={() =>
+                void submitSave({ reason: reasonText, finalizeAfterSave: reasonDialog?.finalizeAfterSave })
+              }
             >
               {t('ath.applyReason')}
             </button>
@@ -1047,7 +1496,9 @@ function ManualAttendanceInner() {
         }
       >
         <div className="stack">
-          <p className="muted" style={{ margin: 0 }}>{t('ath.correctionReasonBody')}</p>
+          <p className="muted" style={{ margin: 0 }}>
+            {t('ath.correctionReasonBody')}
+          </p>
           <Textarea
             label={t('ath.reason')}
             value={reasonText}
@@ -1065,17 +1516,26 @@ function ManualAttendanceInner() {
         title={t('ath.confirmOverwriteTitle')}
         footer={
           <>
-            <button type="button" className="btn btn-ghost" disabled={saving} onClick={() => setOverwriteDialog(null)}>{t('actions.cancel')}</button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={saving}
+              onClick={() => setOverwriteDialog(null)}
+            >
+              {t('actions.cancel')}
+            </button>
             <button
               type="button"
               className="btn btn-danger"
               disabled={saving || overwriteReason.trim().length < 3}
-              onClick={() => void submitSave({
-                confirmOverwriteExisting: true,
-                confirmOverwriteQr: true,
-                reason: overwriteReason,
-                finalizeAfterSave: overwriteDialog?.finalizeAfterSave,
-              })}
+              onClick={() =>
+                void submitSave({
+                  confirmOverwriteExisting: true,
+                  confirmOverwriteQr: true,
+                  reason: overwriteReason,
+                  finalizeAfterSave: overwriteDialog?.finalizeAfterSave,
+                })
+              }
             >
               {t('ath.confirmOverwriteAction')}
             </button>
@@ -1086,7 +1546,9 @@ function ManualAttendanceInner() {
           <div className="stack">
             <div style={{ display: 'flex', gap: '.6rem', alignItems: 'flex-start' }}>
               <ShieldAlert size={20} color="#dc2626" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden />
-              <p style={{ margin: 0 }}>{t('ath.confirmOverwriteBody', { total: overwriteDialog.total, qr: overwriteDialog.qr })}</p>
+              <p style={{ margin: 0 }}>
+                {t('ath.confirmOverwriteBody', { total: overwriteDialog.total, qr: overwriteDialog.qr })}
+              </p>
             </div>
             <Textarea
               label={t('ath.reason')}
@@ -1103,8 +1565,14 @@ function ManualAttendanceInner() {
 export default function Page() {
   const t = useT();
   return (
-    <PortalShell title={t('ui.n.manualAttendance')} subtitle={t('ath.manualSubtitle')}>
-      <Suspense fallback={<div className="panel"><Users size={18} aria-hidden /> …</div>}>
+    <PortalShell title={t('ui.n.manualAttendance')} showPageHead={false}>
+      <Suspense
+        fallback={
+          <div className="panel">
+            <Users size={18} aria-hidden /> …
+          </div>
+        }
+      >
         <ManualAttendanceInner />
       </Suspense>
     </PortalShell>

@@ -61,6 +61,8 @@ model User {
   documentsIssued DocumentIssue[] @relation("DocumentIssueIssuedBy")
   tokens         VerificationToken[]
   preference     UserPreference?
+  visitsCheckedIn Visit[]      @relation("VisitCheckedInBy")
+  visitsCheckedOut Visit[]     @relation("VisitCheckedOutBy")
 }
 
 model Role {
@@ -180,6 +182,7 @@ model Branch {
   userRoles  UserRole[]
   invoices   Invoice[]
   attendanceDevices AttendanceDevice[]
+  visits     Visit[]
   documentTemplates DocumentTemplate[]
   documentAssets DocumentAsset[]
   documentIssues DocumentIssue[]
@@ -201,6 +204,7 @@ model Classroom {
   branch     Branch          @relation(fields: [branchId], references: [id])
   schedules  Schedule[]
   sessions   ClassSession[]
+  visits     Visit[]
 
   @@unique([branchId, name])
 }
@@ -271,6 +275,8 @@ model Student {
   absenceRequests  AbsenceRequest[]
   documentIssues   DocumentIssue[]
   courseInterests  StudentCourseInterest[]
+  visits           Visit[]
+  visitEvents      VisitEvent[]
 
   @@index([branchId, status])
   @@index([fullNameEn])
@@ -575,6 +581,7 @@ model ClassSession {
   classroom     Classroom?    @relation(fields: [classroomId], references: [id])
   attendanceEvents AttendanceEvent[]
   attendanceSummaries AttendanceSummary[]
+  visits           Visit[]
   zoomMeeting   ZoomMeeting?
 
   @@unique([scheduleId, startsAt]) // idempotent generation
@@ -684,6 +691,133 @@ model AbsenceRequest {
   reviewedById String?
   createdAt   DateTime @default(now())
   student     Student  @relation(fields: [studentId], references: [id])
+}
+
+// ───────────────────────── Institute visits & presence ─────────────────────────
+// A Visit is a physical presence episode at the institute. It is independent of class attendance:
+// a visit may include several activities (self study, practical, lab …) and is never counted as class
+// attendance unless a session is explicitly linked. History is append-only: corrections add events.
+
+enum VisitStatus {
+  ACTIVE
+  CLOSED
+  CANCELLED
+}
+
+enum VisitSource {
+  QR_DIGITAL
+  QR_CARD
+  MANUAL_ID
+  TERMINAL
+  CORRECTION
+  OFFLINE_SYNC
+  SYSTEM
+}
+
+enum VisitEventType {
+  CHECK_IN
+  CHECK_OUT
+  ACTIVITY_CHANGED
+  CORRECTION
+  AUTO_CLOSED
+  NOTE
+  CANCELLED
+}
+
+/** Institute-configurable visit purposes. Seeded defaults may be renamed or deactivated, never deleted. */
+model VisitType {
+  id            String          @id @default(uuid())
+  code          String          @unique // REGULAR_CLASS, PRACTICAL, COMPUTER_LAB, SELF_STUDY …
+  nameEn        String
+  nameSi        String
+  descriptionEn String?
+  descriptionSi String?
+  colour        String? // optional UI accent token
+  isSystem      Boolean         @default(false)
+  isActive      Boolean         @default(true)
+  sortOrder     Int             @default(0)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  visits        Visit[]
+  activities    VisitActivity[]
+  events        VisitEvent[]
+
+  @@index([isActive, sortOrder])
+}
+
+/** One physical presence episode. The database allows only one ACTIVE visit per student (partial unique index). */
+model Visit {
+  id              String       @id @default(uuid())
+  studentId       String
+  branchId        String
+  visitTypeId     String
+  status          VisitStatus  @default(ACTIVE)
+  checkedInAt     DateTime
+  checkedOutAt    DateTime?
+  durationMinutes Int?
+  checkInSource   VisitSource
+  checkOutSource  VisitSource?
+  checkInById     String?
+  checkOutById    String?
+  classroomId     String?
+  location        String?
+  note            String?
+  sessionId       String? // optional explicit link; presence alone never implies class attendance
+  closedBySystem  Boolean      @default(false)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  student         Student      @relation(fields: [studentId], references: [id])
+  branch          Branch       @relation(fields: [branchId], references: [id])
+  visitType       VisitType    @relation(fields: [visitTypeId], references: [id])
+  classroom       Classroom?   @relation(fields: [classroomId], references: [id])
+  session         ClassSession? @relation(fields: [sessionId], references: [id])
+  checkInBy       User?        @relation("VisitCheckedInBy", fields: [checkInById], references: [id])
+  checkOutBy      User?        @relation("VisitCheckedOutBy", fields: [checkOutById], references: [id])
+  activities      VisitActivity[]
+  events          VisitEvent[]
+
+  @@index([studentId, checkedInAt])
+  @@index([branchId, checkedInAt])
+  @@index([status, checkedInAt])
+  @@index([visitTypeId, checkedInAt])
+}
+
+/** A purpose segment inside a visit. Exactly one segment is open (endedAt = null) while the visit is ACTIVE. */
+model VisitActivity {
+  id          String    @id @default(uuid())
+  visitId     String
+  visitTypeId String
+  startedAt   DateTime
+  endedAt     DateTime?
+  note        String?
+  staffId     String?
+  createdAt   DateTime  @default(now())
+  visit       Visit     @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  visitType   VisitType @relation(fields: [visitTypeId], references: [id])
+
+  @@index([visitId, startedAt])
+  @@index([visitTypeId, startedAt])
+}
+
+/** Immutable visit event log — corrections append, history is never silently rewritten or deleted. */
+model VisitEvent {
+  id               String         @id @default(uuid())
+  idempotencyKey   String         @unique
+  visitId          String
+  studentId        String
+  type             VisitEventType
+  source           VisitSource
+  visitTypeId      String?
+  at               DateTime
+  recordedById     String?
+  reason           String?
+  serverReceivedAt DateTime       @default(now())
+  visit            Visit          @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  student          Student        @relation(fields: [studentId], references: [id])
+  visitType        VisitType?     @relation(fields: [visitTypeId], references: [id])
+
+  @@index([visitId, at])
+  @@index([studentId, at])
 }
 
 // ───────────────────────── Online classes ─────────────────────────

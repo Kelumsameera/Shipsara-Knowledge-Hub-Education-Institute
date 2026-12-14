@@ -29,17 +29,7 @@ function beep(kind: Scan['kind']) {
   } catch { /* audio not allowed */ }
 }
 
-/** Decode a QR from an image or video frame: native BarcodeDetector first, jsQR fallback (iPhone Safari, Firefox). */
-async function decodeFrame(src: CanvasImageSource & { width?: number; height?: number }, w: number, h: number, canvas: HTMLCanvasElement, detector: any): Promise<string | undefined> {
-  if (detector) { try { const c = (await detector.detect(src))[0]?.rawValue; if (c) return c; } catch { /* fall through */ } }
-  const ctx = canvas.getContext('2d', { willReadFrequently: true }); if (!ctx || !w || !h) return undefined;
-  const scale = Math.min(1, 800 / Math.max(w, h));
-  canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
-  ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
-  const jsQR = (await import('jsqr')).default;
-  return jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'attemptBoth' })?.data || undefined;
-}
-
+import { decodeFrame } from '@/lib/decodeQr';
 function Scanner() {
   const t = useT(); const l = useLocale(); const me = useMe();
   const { data: sessions, loading, error, reload } = useLoad<any[]>('/attendance/sessions/active');
@@ -178,6 +168,7 @@ function Scanner() {
 
   return (
     <>
+    {can(me,'visits.read') && <Link className="btn btn-primary" href="/visits">{t('visits.title')}</Link>}
     {rejected.length > 0 && <div className="alert alert-bad" role="alert" style={{ marginBottom: '1rem' }}>
       <strong>{t('web.scansRejected', { n: rejected.length })}</strong>
       <ul>{rejected.map(({ event: e, reason }) => <li key={e.idempotencyKey}>{e.studentNo ?? t('web.scanQrCard')} · {e.direction === 'IN' ? t('actions.checkIn') : t('actions.checkOut')} · {fmtDate(e.deviceTime, l)} {fmtTime(e.deviceTime, l)}: {t(reason)}</li>)}</ul>

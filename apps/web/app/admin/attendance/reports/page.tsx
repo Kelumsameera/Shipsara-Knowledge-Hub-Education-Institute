@@ -34,18 +34,7 @@ function sourceLabel(t: (k: string, v?: Record<string, string | number>) => stri
   return '—';
 }
 
-function downloadCsv(name: string, cols: Col[], rows: any[]) {
-  const quote = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const head = cols.map((c) => quote(c.header)).join(',');
-  const body = rows.map((r) => cols.map((c) => quote(c.csv ? c.csv(r) : '')).join(',')).join('\r\n');
-  const blob = new Blob([`\uFEFF${head}\r\n${body}`], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
-}
+import { downloadCsv } from '@/lib/reportCsv';
 
 function ReportTable({ cols, rows, empty }: { cols: Col[]; rows: any[]; empty: string }) {
   if (!rows.length) return <p className="muted" style={{ margin: '.6rem 0' }}>{empty}</p>;

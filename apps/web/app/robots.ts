@@ -4,7 +4,7 @@ import type { MetadataRoute } from 'next';
 const area = (p: string) => [`${p}/`, `${p}$`];
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [{ userAgent: '*', allow: '/', disallow: [...['/portal', '/student', '/parent', '/teacher', '/admin', '/scan', '/settings', '/learn', '/support', '/notifications', '/receipt'].flatMap(area), '/invite', '/reset-password', '/verify/', '/api/v1/auth/'] }],
+    rules: [{ userAgent: '*', allow: '/', disallow: [...['/portal', '/student', '/parent', '/teacher', '/admin', '/scan', '/visits', '/settings', '/learn', '/support', '/notifications', '/receipt'].flatMap(area), '/invite', '/reset-password', '/verify/', '/api/v1/auth/'] }],
     sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

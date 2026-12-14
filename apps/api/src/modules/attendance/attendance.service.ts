@@ -1,14 +1,31 @@
 import { getSetting } from '../../common/settings';
 import { Injectable } from '@nestjs/common';
 import { DEFAULTS } from '@skh/config';
+import { localToUtc } from '@skh/config/dist/timetable';
 import type { ManualAttendanceInput, ScanInput } from '@skh/validation';
 import type { ManualMarkResult, ScanResult } from '@skh/types';
-import { PrismaService, AuthContext, Errors, audit, emit, Tx } from '../../common/core';
+import { PrismaService, assertBranch, AuthContext, Errors, audit, emit, Tx } from '../../common/core';
 import { AccessService } from '../../common/access.service';
 import { decide, deriveAttendanceSource, durationMinutes, evaluateManualTimes, finalize, parseQr, signDigitalQr, verifyDigitalQr, MIN_STAY_MS } from './attendance.logic';
 import { dispatchNow } from '@skh/worker/dist/dispatch';
 import type { Response } from 'express';
 import { sendPrivateInline, sendPrivateInlineBytes, mimeOf } from '../../common/files';
+
+/** A current enrollment must overlap the session, including students enrolled during class. */
+function eligibleEnrollment(session: {classId: string; startsAt: Date; endsAt: Date}) {
+  return { classId: session.classId, status: 'ACTIVE' as const, enrolledAt: { lt: session.endsAt },
+    OR: [{ endedAt: null }, { endedAt: { gt: session.startsAt } }],
+    student: { deletedAt: null, status: 'ACTIVE' as const } };
+}
+
+/**
+ * Students staff may mark by hand. Like the scanner, this accepts a student who was added to the class after it ended
+ * that day. Closing a session keeps the stricter rule above, so such a student is never marked absent automatically.
+ */
+function markableEnrollment(session: {classId: string; startsAt: Date; endsAt: Date}) {
+  const until = Math.max(session.endsAt.getTime(), Math.min(colomboDay(session.startsAt).to.getTime(), Date.now() + 1000));
+  return { ...eligibleEnrollment(session), enrolledAt: { lt: new Date(until) } };
+}
 
 const ATTENDED_STATUSES = new Set(['PRESENT', 'LATE', 'CHECKED_IN', 'CHECKED_OUT', 'EARLY_DEPARTURE', 'MISSING_CHECKOUT']);
 
@@ -30,11 +47,7 @@ export function colomboDayRange(dateStr?: string) {
   return { from, to: new Date(from.getTime() + 86_400_000) };
 }
 
-const qrKey = () => {
-  const k = process.env.QR_SIGNING_SECRET;
-  if (!k || k.length < 32) throw new Error('QR_SIGNING_SECRET must be at least 32 chars');
-  return k;
-};
+import { qrKey } from './attendance.logic';
 const OFFLINE_MAX_AGE_MS = 72 * 3600_000;
 const CLOCK_SKEW_MS = 5 * 60_000;
 
@@ -253,10 +266,10 @@ export class AttendanceService {
   }
 
   /** On close: mark enrolled students without a check-in as absent and flag missing check-outs. */
-  private async finalizeSession(tx: Tx, session: { id: string; classId: string; startsAt: Date }) {
-    const { id: sessionId, classId } = session;
+  private async finalizeSession(tx: Tx, session: { id: string; classId: string; startsAt: Date; endsAt: Date }) {
+    const { id: sessionId } = session;
     const grace = (await getSetting(this.db, 'settings.attendance')).lateGraceMinutes;
-    const enrolled = await tx.enrollment.findMany({ where: { classId, status: 'ACTIVE' }, select: { studentId: true } });
+    const enrolled = await tx.enrollment.findMany({ where: eligibleEnrollment(session), select: { studentId: true } });
     const summaries = await tx.attendanceSummary.findMany({ where: { sessionId } });
     const byStudent = new Map(summaries.map((s) => [s.studentId, s]));
     // What staff decided stands, unless the student was scanned again afterwards.
@@ -282,8 +295,13 @@ export class AttendanceService {
   }
 
   /** Authorized selectors for Manual Attendance: branches, classes, and sessions for a given Colombo date. */
-  async manualContext(auth: AuthContext, q: { date?: string; branchId?: string; classId?: string }) {
+  async manualContext(auth: AuthContext, q: { sessionId?: string; date?: string; branchId?: string; classId?: string }) {
+    if (q.sessionId) {
+      const target = await this.access.assertAttendanceSession(auth, q.sessionId, 'attendance.read');
+      q = { date: colomboDateStr(target.startsAt) };
+    }
     const isTeacher = auth.role === 'TEACHER' || auth.role === 'ASSISTANT_TEACHER';
+    if (q.branchId) assertBranch(auth, q.branchId);
     const { from, to } = colomboDayRange(q.date);
     const branchWhere = {
       isActive: true,
@@ -317,7 +335,6 @@ export class AttendanceService {
         where: classWhere,
         select: { id: true, code: true, nameEn: true, nameSi: true, branchId: true, mode: true },
         orderBy: [{ code: 'asc' }, { nameEn: 'asc' }],
-        take: 200,
       }),
       this.db.classSession.findMany({
         where: sessionWhere,
@@ -325,14 +342,12 @@ export class AttendanceService {
           class: {
             select: {
               id: true, code: true, nameEn: true, nameSi: true, branchId: true, mode: true,
-              branch: { select: { id: true, name: true, nameSi: true } },
-              _count: { select: { enrollments: { where: { status: 'ACTIVE' } } } },
+              branch: { select: { id: true, code: true, name: true, nameSi: true } },
             },
           },
           classroom: { select: { id: true, name: true } },
         },
         orderBy: { startsAt: 'asc' },
-        take: 200,
       }),
     ]);
 
@@ -340,10 +355,14 @@ export class AttendanceService {
       ? await this.db.attendanceSummary.groupBy({ by: ['sessionId', 'status'], where: { sessionId: { in: sessions.map((s) => s.id) } }, _count: true })
       : [];
 
+    const memberships = sessions.length ? await this.db.enrollment.findMany({
+      where: { classId: { in: [...new Set(sessions.map(s => s.classId))] }, status: 'ACTIVE', student: { deletedAt: null, status: 'ACTIVE' } },
+      select: { classId: true, enrolledAt: true, endedAt: true },
+    }) : [];
     const enrichedSessions = sessions.map((s) => {
       const c = Object.fromEntries(summaryGroups.filter((g) => g.sessionId === s.id).map((g) => [g.status, g._count]));
       const marked = Object.values(c).reduce((acc, n) => acc + n, 0);
-      const enrolled = s.class._count.enrollments;
+      const enrolled = memberships.filter(e => e.classId === s.classId && e.enrolledAt < s.endsAt && (!e.endedAt || e.endedAt > s.startsAt)).length;
       return {
         id: s.id,
         classId: s.classId,
@@ -366,6 +385,11 @@ export class AttendanceService {
       };
     });
 
+    // A substitute has session access even if the regular class is absent from the teacher's list.
+    for (const s of enrichedSessions) {
+      if (!classes.some(c => c.id === s.classId)) classes.push(s.class);
+      if (!branches.some(b => b.id === s.class.branchId)) branches.push(s.class.branch);
+    }
     return { date: colomboDateStr(from), branches, classes, sessions: enrichedSessions };
   }
 
@@ -394,7 +418,7 @@ export class AttendanceService {
 
       const studentIds = [...new Set(body.entries.map((e) => e.studentId))];
       const [enrolledRows, prevSummaries, prevEvents, activeStudents] = await Promise.all([
-        tx.enrollment.findMany({ where: { classId: session.classId, studentId: { in: studentIds } }, select: { studentId: true, status: true } }),
+        tx.enrollment.findMany({ where: { ...markableEnrollment(session), studentId: { in: studentIds } }, select: { studentId: true, status: true } }),
         tx.attendanceSummary.findMany({ where: { sessionId, studentId: { in: studentIds } } }),
         tx.attendanceEvent.findMany({ where: { sessionId, studentId: { in: studentIds } }, orderBy: { serverReceivedAt: 'asc' }, select: { studentId: true, type: true, source: true, reason: true } }),
         tx.student.findMany({ where: { id: { in: studentIds }, deletedAt: null }, select: { id: true, status: true } }),
@@ -484,7 +508,7 @@ export class AttendanceService {
         const allowQr = Boolean(entry.confirmOverwriteQr ?? body.confirmOverwriteQr);
         const allowExisting = Boolean(entry.confirmOverwriteExisting ?? body.confirmOverwriteExisting ?? allowQr);
         if (allowQr || allowExisting) needsCorrect = entryNeedsCorrect = true;
-        if (entryNeedsCorrect && (!reason || reason.length < 3)) throw Errors.badRequest('REASON_REQUIRED');
+        if (entryNeedsCorrect && (!prev || allowQr || allowExisting || isLiveCheckout) && (!reason || reason.length < 3)) throw Errors.badRequest('REASON_REQUIRED');
         if (!isLiveCheckout && prev) {
           if (srcInfo.hasQrRecord && !allowQr) qrConflicts.push(sid);
           else if (!allowExisting) existingConflicts.push(sid);
@@ -595,6 +619,7 @@ export class AttendanceService {
         if (entry.action === 'EDIT_TIMES') {
           const nextIn = entry.checkInAt === undefined ? (prev?.checkInAt ?? null) : entry.checkInAt;
           const nextOut = entry.checkOutAt === undefined ? (prev?.checkOutAt ?? null) : entry.checkOutAt;
+          if (nextOut && !nextIn) throw Errors.conflict('NOT_CHECKED_IN');
           if (nextIn && nextOut && nextOut.getTime() <= nextIn.getTime()) throw Errors.badRequest('END_BEFORE_START');
           const evaluated = nextIn ? evaluateManualTimes(nextIn, nextOut, session, grace) : null;
           const nextStatus = entry.status ?? evaluated?.status ?? prev?.status ?? 'PRESENT';
@@ -617,17 +642,17 @@ export class AttendanceService {
           };
           results.push(res);
           if (explicitNotify) {
-            await enqueueNotification(sid, 'IN', nextIn, res, !explicitNotify && !!prev?.checkInAt);
-            await enqueueNotification(sid, 'OUT', nextOut, res, !explicitNotify && !!prev?.checkOutAt);
+            await enqueueNotification(sid, 'IN', nextIn, res, !!prev?.checkInAt);
+            await enqueueNotification(sid, 'OUT', nextOut, res, !!prev?.checkOutAt);
           }
           continue;
         }
 
         // MARK_STATUS: PRESENT | ABSENT | LATE | EXCUSED. NOT_MARKED is the CLEAR action.
         const nextStatus = entry.status ?? 'PRESENT';
-        const nextIn = (nextStatus === 'ABSENT' || nextStatus === 'EXCUSED') ? null : (prev?.checkInAt ?? null);
-        const nextOut = (nextStatus === 'ABSENT' || nextStatus === 'EXCUSED') ? null : (prev?.checkOutAt ?? null);
-        const evType = prev ? 'CORRECTION' : nextStatus === 'ABSENT' ? 'MARK_ABSENT' : nextStatus === 'EXCUSED' ? 'MARK_EXCUSED' : 'MANUAL_CHECK_IN';
+        const nextIn = prev?.checkInAt ?? null;
+        const nextOut = prev?.checkOutAt ?? null;
+        const evType = prev ? 'CORRECTION' : nextStatus === 'ABSENT' ? 'MARK_ABSENT' : nextStatus === 'EXCUSED' ? 'MARK_EXCUSED' : 'CORRECTION';
         const evSource = prev ? 'CORRECTION' : 'MANUAL_ID';
         await tx.attendanceEvent.create({
           data: { idempotencyKey: idem, sessionId, studentId: sid, type: evType, source: evSource, recordedById: auth.userId, deviceTime: nextIn ?? now, reason },
@@ -647,13 +672,12 @@ export class AttendanceService {
           checkOutAt: nextOut?.toISOString() ?? null, reason,
         };
         results.push(res);
-        if (shouldNotifyInOut && (nextStatus === 'PRESENT' || nextStatus === 'LATE') && !prev) {
-          await enqueueNotification(sid, 'IN', nextIn ?? now, res, false);
-        }
+        // A class status has no physical arrival or departure event.
       }
 
       if (body.finalizeAfterSave) {
         const absentKeys = await this.finalizeSession(tx, session);
+        await audit(tx, auth, 'attendance.session_closed', 'ClassSession', sessionId);
         // Absence keys are already stable per session/student; they are queued by finalizeSession.
         void absentKeys;
       }
@@ -671,7 +695,7 @@ export class AttendanceService {
     const session = await this.access.assertAttendanceSession(auth, sessionId, 'attendance.read');
     const [enrolled, summaries, events, sessionInfo] = await Promise.all([
       this.db.enrollment.findMany({
-        where: { classId: session.classId, status: 'ACTIVE', student: { deletedAt: null } },
+        where: markableEnrollment(session),
         select: { student: { select: { id: true, studentNo: true, fullNameEn: true, fullNameSi: true, preferredName: true, photoKey: true, photo: { select: { studentId: true } } } } },
         orderBy: { student: { fullNameEn: 'asc' } },
       }),
@@ -739,6 +763,73 @@ export class AttendanceService {
     });
 
     return { data, meta: { session: sessionInfo, counts } };
+  }
+
+  /**
+   * Roster for a class (optionally for an attendance date). A class is enough: students load from the
+   * enrollment records even when no scheduled session exists. When exactly one session exists for the
+   * class on that day, its records are merged (reuse that session); with several or none, the roster is
+   * the enrollments with no attendance records.
+   */
+  async classRoster(auth: AuthContext, classId: string, date?: string) {
+    await this.access.assertClass(auth, classId, 'attendance.read');
+    const day = date ? colomboDayRange(date) : colomboDay(new Date());
+    const sessions = await this.db.classSession.findMany({
+      where: { classId, startsAt: { gte: day.from, lt: day.to }, status: { notIn: ['CANCELLED', 'RESCHEDULED'] } },
+      select: { id: true },
+    });
+    if (sessions.length === 1) return this.sessionRoster(auth, sessions[0].id);
+    const enrollments = await this.db.enrollment.findMany({
+      where: {
+        classId,
+        status: 'ACTIVE',
+        student: { deletedAt: null, status: 'ACTIVE' },
+        enrolledAt: { lt: day.to },
+        OR: [{ endedAt: null }, { endedAt: { gt: day.from } }],
+      },
+      select: { student: { select: { id: true, studentNo: true, fullNameEn: true, fullNameSi: true, preferredName: true, photoKey: true, photo: { select: { studentId: true } } } } },
+      orderBy: { student: { fullNameEn: 'asc' } },
+    });
+    const data = enrollments.map(({ student }) => {
+      const { photoKey, photo, ...studentInfo } = student;
+      void photoKey;
+      void photo;
+      return {
+        ...studentInfo,
+        hasPhoto: false,
+        photoUrl: null,
+        attendance: null,
+        source: null,
+        hasQrRecord: false,
+        durationMinutes: null,
+        lastEvent: null,
+      };
+    });
+    return { data, meta: { session: null, counts: { enrolled: data.length, present: 0, late: 0, absent: 0, excused: 0, notMarked: data.length, qr: 0, manual: 0 } } };
+  }
+
+  /**
+   * The session attendance is saved on when the timetable has none for that day. Families are not told: the class is
+   * already being held. Two people saving at the same moment get the same session.
+   */
+  async sessionForMarking(auth: AuthContext, classId: string, b: { date: string; startTime: string; endTime: string }) {
+    const cls = await this.access.assertClass(auth, classId, 'attendance.scan');
+    if (b.date > colomboDateStr(new Date())) throw Errors.badRequest('SESSION_IN_FUTURE');
+    if (b.endTime <= b.startTime) throw Errors.badRequest('END_BEFORE_START');
+    const day = colomboDayRange(b.date);
+    return this.db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT id FROM "Class" WHERE id = ${classId} FOR UPDATE`;
+      const existing = await tx.classSession.findFirst({
+        where: { classId, startsAt: { gte: day.from, lt: day.to }, status: { notIn: ['CANCELLED', 'RESCHEDULED'] } },
+        orderBy: { startsAt: 'asc' }, select: { id: true },
+      });
+      if (existing) return { id: existing.id, created: false };
+      const s = await tx.classSession.create({
+        data: { classId, startsAt: localToUtc(b.date, b.startTime), endsAt: localToUtc(b.date, b.endTime), kind: 'EXTRA', status: 'READY', attendanceOpen: true },
+      });
+      await audit(tx, auth, 'session.created_for_attendance', 'ClassSession', s.id, b, cls.branchId);
+      return { id: s.id, created: true };
+    });
   }
 
   /** Student/parent view of a student's attendance history. */

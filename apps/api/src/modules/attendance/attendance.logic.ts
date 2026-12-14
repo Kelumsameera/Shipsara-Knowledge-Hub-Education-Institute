@@ -1,5 +1,12 @@
 import { hmac, safeEqual } from '../../common/core';
 
+/** Server-side QR signing key. Never sent to clients. */
+export function qrKey() {
+  const k = process.env.QR_SIGNING_SECRET;
+  if (!k || k.length < 32) throw new Error('QR_SIGNING_SECRET must be at least 32 chars');
+  return k;
+}
+
 export type Summary = { status: string; checkInAt: Date | null; checkOutAt: Date | null } | null;
 
 export type Decision =

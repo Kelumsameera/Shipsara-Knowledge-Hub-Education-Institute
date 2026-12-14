@@ -39,3 +39,11 @@ export const overflow = (page) => page.evaluate(() => {
   return [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > w + 1).slice(0, 4).map((e) => `${e.tagName}.${String(e.className?.baseVal ?? e.className).slice(0, 50)}`);
 });
 export const shot = (page, name, fullPage = true) => page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage });
+
+export async function signInPage(page,identifier,path){
+  await page.goto(WEB + '/login?next=' + encodeURIComponent(path));
+  await page.locator('input[autocomplete="username"]').fill(identifier);
+  await page.locator('input[type=password]').fill(PW);
+  await page.locator('input[type=password]').press('Enter');
+  await page.waitForURL(WEB+path);
+}

@@ -124,6 +124,22 @@ async function inBatches(find: (afterId: string, take: number) => Promise<{ id: 
   }
 }
 let lastReminderRun = 0;
+async function extendedVisits(now = new Date()) {
+  const row = await db.systemSetting.findUnique({ where: { key: 'settings.visits' } });
+  const cfg = row?.value as { closingHour: number; closingMinute: number; alertAfterMinutes: number; extendedSms?: boolean } | undefined;
+  if (!cfg?.extendedSms) return;
+  const offset = 330 * 60000;
+  const threshold = (cfg.closingHour * 60 + cfg.closingMinute + cfg.alertAfterMinutes) * 60000;
+  const before = new Date((Math.floor((now.getTime() + offset - threshold) / 86400000) + 1) * 86400000 - offset);
+  const visits = await db.visit.findMany({ where: { status: 'ACTIVE', checkedInAt: { lt: before } }, include: { visitType: true } });
+  if (!visits.length) return;
+  await db.outboxEvent.createMany({ skipDuplicates: true, data: visits.map(v => {
+    const eventId = 'visit:' + v.id + ':EXTENDED';
+    return { type: 'visit.extended', dedupeKey: eventId, payload: { eventId, visitId: v.id, studentId: v.studentId,
+      at: now.toISOString(), purposeEn: v.visitType.nameEn, purposeSi: v.visitType.nameSi } };
+  }) });
+}
+
 export async function scheduleFinanceReminders(now = new Date()) {
   if (now.getTime() - lastReminderRun < 30 * 60_000) return;
   await inBatches(
@@ -183,7 +199,7 @@ async function main() {
   await Promise.all([
     loop('outbox', processOutbox, 1000),
     loop('delivery', processDeliveries, 2000),
-    loop('scheduler', async () => { await scheduleReminders(); await generateSessions(); await expireSubscriptions(); await scheduleFinanceReminders(); stats.lastSchedulerAt = new Date().toISOString(); }, 60_000),
+    loop('scheduler', async () => { await scheduleReminders(); await generateSessions(); await expireSubscriptions(); await scheduleFinanceReminders(); await extendedVisits(); stats.lastSchedulerAt = new Date().toISOString(); }, 60_000),
   ]);
   clearInterval(beat);
   await heartbeat().catch(() => undefined);
@@ -214,7 +230,7 @@ export function startEmbeddedWorker(): { stop: () => Promise<void> } {
   const loops = Promise.all([
     loop('outbox', processOutbox, 1000),
     loop('delivery', processDeliveries, 2000),
-    loop('scheduler', async () => { await scheduleReminders(); await generateSessions(); await expireSubscriptions(); await scheduleFinanceReminders(); stats.lastSchedulerAt = new Date().toISOString(); }, 60_000),
+    loop('scheduler', async () => { await scheduleReminders(); await generateSessions(); await expireSubscriptions(); await scheduleFinanceReminders(); await extendedVisits(); stats.lastSchedulerAt = new Date().toISOString(); }, 60_000),
   ]);
   log('embedded.started', { owner: OWNER });
   return { stop: async () => { stopping = true; clearInterval(beat); await loops.catch(() => undefined); await db.$disconnect(); } };

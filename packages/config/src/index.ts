@@ -11,6 +11,7 @@ export const PERMISSIONS = [
   'classes.read', 'classes.manage', 'enrollments.manage',
   'schedules.manage', 'sessions.manage',
   'attendance.read', 'attendance.scan', 'attendance.correct',
+  'visits.read', 'visits.scan', 'visits.manage',
   'zoom.manage',
   'courses.read', 'courses.manage',
   'packages.manage', 'subscriptions.read', 'subscriptions.manage',
@@ -60,7 +61,8 @@ export const ROLE_PERMISSIONS: Record<SystemRole, Permission[]> = {
     'users.read', 'branches.read', 'students.read', 'students.manage', 'students.approve',
     'guardians.read', 'guardians.manage', 'guardians.verify', 'teachers.read', 'academics.read',
     'classes.read', 'classes.manage', 'enrollments.manage', 'schedules.manage', 'sessions.manage',
-    'attendance.read', 'attendance.scan', 'attendance.correct', 'finance.read', 'finance.collect',
+    'attendance.read', 'attendance.scan', 'attendance.correct', 'visits.read', 'visits.scan', 'visits.manage',
+    'finance.read', 'finance.collect',
     'finance.verify', 'finance.refund.request', 'exams.read', 'reports.read', 'reports.export',
     'announcements.manage', 'support.handle', 'subscriptions.read',
     'documents.view', 'documents.preview', 'documents.print', 'documents.export',
@@ -70,6 +72,7 @@ export const ROLE_PERMISSIONS: Record<SystemRole, Permission[]> = {
   ACADEMIC_COORDINATOR: [
     'students.read', 'teachers.read', 'academics.read', 'academics.manage', 'classes.read',
     'classes.manage', 'enrollments.manage', 'schedules.manage', 'sessions.manage', 'attendance.read',
+    'visits.read',
     'exams.read', 'exams.manage', 'results.publish', 'courses.read', 'reports.read', 'announcements.manage',
   ],
   TEACHER: [
@@ -85,9 +88,9 @@ export const ROLE_PERMISSIONS: Record<SystemRole, Permission[]> = {
   ],
   RECEPTIONIST: [
     'students.read', 'students.manage', 'guardians.read', 'guardians.manage', 'classes.read',
-    'enrollments.manage', 'attendance.read', 'attendance.scan', 'finance.collect', 'support.handle',
+    'enrollments.manage', 'attendance.read', 'attendance.scan', 'visits.read', 'visits.scan', 'finance.collect', 'support.handle',
   ],
-  ATTENDANCE_OFFICER: ['students.read', 'classes.read', 'attendance.read', 'attendance.scan'],
+  ATTENDANCE_OFFICER: ['students.read', 'classes.read', 'attendance.read', 'attendance.scan', 'visits.read', 'visits.scan'],
   STUDENT: [],
   PARENT: [],
   CONTENT_MANAGER: ['courses.read', 'courses.manage', 'resources.manage', 'cms.manage', 'announcements.manage', 'docs.manage'],

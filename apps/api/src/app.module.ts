@@ -19,6 +19,8 @@ import { NotificationsController } from "./modules/notifications/notifications.c
 import { NotificationStreamController } from "./modules/notifications/stream.controller";
 import { AttendanceController } from "./modules/attendance/attendance.controller";
 import { AttendanceService } from "./modules/attendance/attendance.service";
+import { VisitsController } from "./modules/visits/visits.controller";
+import { VisitsService } from "./modules/visits/visits.service";
 import { ClassesController } from "./modules/academics/classes.controller";
 import { ClassPictureController } from "./modules/academics/class-picture.controller";
 import { TeacherPhotoController } from "./modules/academics/teacher-photo.controller";
@@ -64,6 +66,7 @@ import { HelpController } from "./modules/help/help.controller";
     ProfileController,
     StudentsController,
     AttendanceController,
+    VisitsController,
     NotificationStreamController,
     NotificationsController,
     ReferenceController,
@@ -97,6 +100,7 @@ import { HelpController } from "./modules/help/help.controller";
     AuthService,
     StudentsService,
     AttendanceService,
+    VisitsService,
     ClassesService,
     FinanceService,
     ZoomService,

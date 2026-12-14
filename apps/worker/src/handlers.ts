@@ -74,6 +74,26 @@ const ANNOUNCEMENT_CHUNK = 50;
 const studentName = (s: { preferredName: string | null; fullNameEn: string; fullNameSi: string | null }, l: Locale) =>
   s.preferredName ?? (l === 'si' ? s.fullNameSi ?? s.fullNameEn : s.fullNameEn);
 
+async function visitNotice(tx: Tx, p: Payload, event: 'VISIT_ARRIVAL' | 'VISIT_DEPARTURE' | 'VISIT_EXTENDED') {
+  const visit = await tx.visit.findUniqueOrThrow({ where: { id: p.visitId }, include: { student: true } });
+  if (visit.status === 'CANCELLED' || (event === 'VISIT_EXTENDED' && visit.status !== 'ACTIVE')) return;
+  const targets = new Set<string>();
+  for (const link of await guardiansOf(tx, visit.studentId, true)) {
+    const user = link.guardian.user!;
+    const locale = user.locale as Locale;
+    const phone = link.guardian.phone;
+    const sms = phone && !targets.has(phone);
+    const row = await notify(tx, {
+      userId: user.id, event, dedupeKey: p.eventId + ':' + user.id, email: false,
+      vars: { studentName: studentName(visit.student, locale), time: timeFor(p.at, locale),
+        purpose: locale === 'si' ? p.purposeSi : p.purposeEn },
+      channels: sms ? [{ channel: 'SMS', target: phone }] : [],
+      data: { visitId: visit.id, studentId: visit.studentId },
+    });
+    if (row && sms && await tx.notificationDelivery.count({ where: { notificationId: row.id, channel: 'SMS', status: { not: 'SKIPPED' } } })) targets.add(phone);
+  }
+}
+
 async function attendance(tx: Tx, p: Payload, event: 'ATTENDANCE_CHECK_IN' | 'ATTENDANCE_CHECK_OUT') {
   const student = await tx.student.findUniqueOrThrow({ where: { id: p.studentId } });
   const cls = await className(tx, { sessionId: p.sessionId });
@@ -130,6 +150,9 @@ async function applicantEmails(tx: Tx, studentId: string) {
 }
 
 export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
+  'visit.arrival': (tx, p) => visitNotice(tx, p, 'VISIT_ARRIVAL'),
+  'visit.departure': (tx, p) => visitNotice(tx, p, 'VISIT_DEPARTURE'),
+  'visit.extended': (tx, p) => visitNotice(tx, p, 'VISIT_EXTENDED'),
   'attendance.check_in': (tx, p) => attendance(tx, p, 'ATTENDANCE_CHECK_IN'),
   'attendance.check_out': (tx, p) => attendance(tx, p, 'ATTENDANCE_CHECK_OUT'),
 

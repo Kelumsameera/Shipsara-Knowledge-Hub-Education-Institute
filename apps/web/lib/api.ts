@@ -116,6 +116,8 @@ export function errorMessage(e: unknown, t: (k: string) => string) {
   if (c === 'CONTACT_REQUIRED') return t('errors.contactRequired');
   if (c === 'FILE_CONTENT_MISMATCH' || c === 'IMAGE_REQUIRED') return t('errors.fileContent');
   if (c === 'GALLERY_FULL' || c === 'EVENTS_FULL') return t('errors.siteListFull');
+  if (c === 'SESSION_IN_FUTURE') return t('errors.sessionInFuture');
+  if (c === 'REMOTE_DELETE_FAILED') return t('errors.remoteDeleteFailed');
   if (c === 'VIDEO_STORAGE_NOT_CONFIGURED') return t('errors.videoStorage');
   if (c === 'REASON_REQUIRED') return t('errors.reasonRequired');
   if (c === 'END_BEFORE_START') return t('errors.endBeforeStart');

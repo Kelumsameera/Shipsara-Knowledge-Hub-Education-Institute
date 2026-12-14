@@ -1,0 +1,80 @@
+.visits,
+.visits .panel,
+.visit-fields > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.visit-fields,
+.visit-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+  align-items: end;
+}
+.visit-fields label {
+  display: block;
+  font-weight: 600;
+}
+.visits :is(input:not([type='checkbox']), textarea, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.65rem;
+  margin-top: 0.25rem;
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+.visits .btn {
+  white-space: normal;
+  min-height: 42px;
+}
+.visit-ticket {
+  padding: 1rem;
+  border-inline-start: 4px solid #eabb48;
+  background: var(--secondary);
+  border-radius: 0.5rem;
+}
+.visit-counts {
+  align-items: center;
+  background: #48217a;
+  color: white;
+  padding: 1rem;
+  border-radius: 0.75rem;
+}
+.visit-counts strong {
+  display: block;
+  font-size: 1.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.visit-counts .btn {
+  color: #211934;
+  background: #ffdf86;
+}
+.visit-counts .btn[aria-pressed='true'] {
+  outline: 3px solid white;
+}
+.visit-scroll {
+  max-width: 100%;
+  overflow: auto;
+}
+.visit-scroll table {
+  min-width: 46rem;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.visit-scroll td {
+  vertical-align: top;
+  white-space: normal;
+  min-width: 7rem;
+}
+.visit-said {
+  display: block;
+  padding: 0.85rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--success-bg);
+  color: var(--success);
+  font-size: 1.15rem;
+}

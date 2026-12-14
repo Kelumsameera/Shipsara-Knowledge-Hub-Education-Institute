@@ -146,6 +146,111 @@ export const manualAttendanceSchema = z.object({
 export type ManualAttendanceEntryInput = z.infer<typeof manualAttendanceEntrySchema>;
 export type ManualAttendanceInput = z.infer<typeof manualAttendanceSchema>;
 
+// ── Institute visits & presence ─────────────────────────
+
+const visitRef = z
+  .object({
+    qr: z.string().min(8).max(512).optional(),
+    studentNo: z.string().trim().max(40).optional(),
+  })
+  .refine((v) => Boolean(v.qr || v.studentNo), { message: "validation.qrOrId" });
+
+/** Identify a student (QR/ID) and show current presence without recording anything. */
+export const visitLookupSchema = visitRef;
+
+export const visitScanSchema = z.object({ qr: z.string().min(8).max(512) })
+  .and(
+    z.object({
+      action: z.enum(["CHECK_IN", "CHECK_OUT", "CHANGE_TYPE"]),
+      visitTypeId: z.string().uuid().optional(),
+      classroomId: z.string().uuid().optional(),
+      location: z.string().trim().max(120).optional(),
+      note: z.string().trim().max(500).optional(),
+      idempotencyKey: z.string().min(8).max(100),
+      deviceTime: z.coerce.date().optional(),
+    }),
+  )
+  .superRefine((v, ctx) => {
+    if ((v.action === "CHECK_IN" || v.action === "CHANGE_TYPE") && !v.visitTypeId)
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["visitTypeId"], message: "validation.visitPurpose" });
+  });
+export type VisitScanInput = z.infer<typeof visitScanSchema>;
+
+export const visitManualSchema = z
+  .object({
+    studentId: z.string().uuid(),
+    action: z.enum(["CHECK_IN", "CHECK_OUT", "CHANGE_TYPE"]),
+    visitTypeId: z.string().uuid().optional(),
+    classroomId: z.string().uuid().optional(),
+    location: z.string().trim().max(120).optional(),
+    note: z.string().trim().max(500).optional(),
+    reason: z.string().trim().min(3).max(500),
+    idempotencyKey: z.string().min(8).max(100),
+  }).strict()
+  .superRefine((v, ctx) => {
+    if ((v.action === "CHECK_IN" || v.action === "CHANGE_TYPE") && !v.visitTypeId)
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["visitTypeId"], message: "validation.visitPurpose" });
+  });
+export type VisitManualInput = z.infer<typeof visitManualSchema>;
+
+/** Administrative correction: append-only, confirmed, and always reasoned. */
+export const visitCorrectionSchema = z
+  .object({
+    checkedInAt: z.coerce.date().optional(),
+    checkedOutAt: z.coerce.date().nullable().optional(),
+    visitTypeId: z.string().uuid().optional(),
+    classroomId: z.string().uuid().nullable().optional(),
+    location: z.string().trim().max(120).nullable().optional(),
+    note: z.string().trim().max(500).nullable().optional(),
+    reason: z.string().trim().min(3).max(500),
+    confirm: z.literal(true),
+    notifyParents: z.boolean().optional(),
+  })
+  .refine(
+    (v) =>
+      v.checkedInAt !== undefined ||
+      v.checkedOutAt !== undefined ||
+      v.visitTypeId !== undefined ||
+      v.classroomId !== undefined ||
+      v.location !== undefined ||
+      v.note !== undefined,
+    { message: "validation.visitCorrectionEmpty" },
+  );
+export type VisitCorrectionInput = z.infer<typeof visitCorrectionSchema>;
+
+export const visitVoidSchema = z.object({
+  reason: z.string().trim().min(3).max(500),
+  confirm: z.literal(true),
+});
+
+export const visitTypeCreateSchema = z
+  .object({
+    code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_]{2,40}$/, "validation.visitTypeCode"),
+    nameEn: z.string().trim().min(2).max(80),
+    nameSi: z.string().trim().min(2).max(80),
+    descriptionEn: z.string().trim().max(300).optional(),
+    descriptionSi: z.string().trim().max(300).optional(),
+    colour: z.string().trim().max(30).optional(),
+    sortOrder: z.number().int().min(0).max(9999).default(100),
+    isActive: z.boolean().default(true),
+  })
+  .strict();
+
+export const visitTypePatchSchema = z
+  .object({
+    nameEn: z.string().trim().min(2).max(80),
+    nameSi: z.string().trim().min(2).max(80),
+    descriptionEn: z.string().trim().max(300).nullable(),
+    descriptionSi: z.string().trim().max(300).nullable(),
+    colour: z.string().trim().max(30).nullable(),
+    sortOrder: z.number().int().min(0).max(9999),
+    isActive: z.boolean(),
+  })
+  .partial()
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, { message: "validation.required" });
+
+
 export const paginationSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),

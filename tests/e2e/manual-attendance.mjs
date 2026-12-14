@@ -148,6 +148,7 @@ check('manual mark result shape is PRESENT/MANUAL', mark.body?.data?.results?.[0
 
 const rosterAfterMark = await call('GET', `/attendance/sessions/${sessionId}/roster`, admin);
 const row1 = (rosterAfterMark.body?.data ?? []).find((r) => r.id === s1.studentId);
+check('status alone creates no physical arrival or notification', !mark.body?.data?.results?.[0]?.notification && row1?.attendance?.checkInAt === null && row1?.lastEvent?.type !== 'MANUAL_CHECK_IN');
 check('roster shows student 1 PRESENT after manual mark', rosterAfterMark.status === 200 && row1?.attendance?.status === 'PRESENT', JSON.stringify(row1 ?? null));
 check('roster shows source MANUAL for manual mark', row1?.source === 'MANUAL', JSON.stringify({ source: row1?.source, lastEvent: row1?.lastEvent }));
 check('roster counts show notMarked=1 present=1 after one mark', rosterAfterMark.body?.meta?.counts?.notMarked === 1 && rosterAfterMark.body?.meta?.counts?.present === 1, JSON.stringify(rosterAfterMark.body?.meta?.counts ?? null));

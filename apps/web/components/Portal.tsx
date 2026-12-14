@@ -96,6 +96,8 @@ export interface Me {
   studentId?: string;
   guardianId?: string;
   teacherId?: string;
+  /** Branches this account may work with. */
+  branches?: { id: string; name: string; nameSi?: string | null }[];
   roles: { branchId: string | null; role: { key: string; name: string } }[];
 }
 const MeCtx = createContext<Me | null>(null);
@@ -217,6 +219,9 @@ const STAFF: NavGroup[] = [
   {
     key: "ui.g.attendance",
     items: [
+      {
+        href: "/visits", key: "visits.title", icon: Activity, perm: "visits.read",
+      },
       {
         href: "/admin/attendance/manual",
         key: "ui.n.manualAttendance",
@@ -420,6 +425,12 @@ const STAFF: NavGroup[] = [
         href: "/admin/pages",
         key: "ui.n.pages",
         icon: Globe,
+        perm: "cms.manage",
+      },
+      {
+        href: "/admin/site",
+        key: "web.siteAdmin",
+        icon: ImageIcon,
         perm: "cms.manage",
       },
       {

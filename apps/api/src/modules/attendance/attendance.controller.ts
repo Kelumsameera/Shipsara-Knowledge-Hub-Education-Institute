@@ -28,14 +28,41 @@ export class AttendanceController {
   @Get('sessions/:id/roster') @RequirePermissions('attendance.read')
   async roster(@Auth() a: AuthContext, @Param('id', ParseUUIDPipe) id: string) { return this.svc.sessionRoster(a, id); }
 
+  /** Class roster: enrolled students of a class (with a session's records when exactly one session exists). */
+  @Get('classes/:id/roster') @RequirePermissions('attendance.read')
+  async classRoster(
+    @Auth() a: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query(new ZodPipe(z.object({
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    }))) q: { date?: string },
+  ) {
+    return { data: await this.svc.classRoster(a, id, q.date) };
+  }
+
+  /** Marking a class on a day without a timetabled session: returns that day's session, creating it when there is none. */
+  @Post('classes/:id/session') @HttpCode(200) @RequirePermissions('attendance.scan')
+  async classSession(
+    @Auth() a: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodPipe(z.object({
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+      endTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    }))) b: { date: string; startTime: string; endTime: string },
+  ) {
+    return { data: await this.svc.sessionForMarking(a, id, b) };
+  }
+
   @Get('manual/sessions') @RequirePermissions('attendance.read')
   async manualSessions(
     @Auth() a: AuthContext,
     @Query(new ZodPipe(z.object({
+      sessionId: z.string().uuid().optional(),
       date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       branchId: z.string().uuid().optional(),
       classId: z.string().uuid().optional(),
-    }))) q: { date?: string; branchId?: string; classId?: string },
+    }))) q: { sessionId?: string; date?: string; branchId?: string; classId?: string },
   ) {
     return { data: await this.svc.manualContext(a, q) };
   }

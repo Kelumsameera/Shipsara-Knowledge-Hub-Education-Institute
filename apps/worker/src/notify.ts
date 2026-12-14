@@ -5,6 +5,9 @@ type Tx = Prisma.TransactionClient;
 export type Channel = 'IN_APP' | 'EMAIL' | 'SMS' | 'PUSH';
 
 export const CATEGORY: Record<string, { category: string; urgent: boolean }> = {
+  VISIT_ARRIVAL: { category: 'ATTENDANCE', urgent: true },
+  VISIT_DEPARTURE: { category: 'ATTENDANCE', urgent: true },
+  VISIT_EXTENDED: { category: 'ATTENDANCE', urgent: true },
   ATTENDANCE_CHECK_IN: { category: 'ATTENDANCE', urgent: true },
   ATTENDANCE_CHECK_OUT: { category: 'ATTENDANCE', urgent: true },
   ATTENDANCE_ABSENT: { category: 'ATTENDANCE', urgent: true },
