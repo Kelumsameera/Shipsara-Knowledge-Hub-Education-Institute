@@ -16,6 +16,8 @@ private-storage
 playwright-report
 test-results
 reports
+!apps/web/app/admin/attendance/reports
+!apps/web/app/admin/attendance/reports/page.tsx
 backups
 .git
 .github
