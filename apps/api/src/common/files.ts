@@ -34,6 +34,15 @@ export function acceptUpload(file: Upload | undefined, sub: string) {
   if (!SIGNATURES[file.mimetype]?.(head)) { discard(file); throw Errors.badRequest('FILE_CONTENT_MISMATCH'); }
   return `${sub}/${path.basename(file.path)}`;
 }
+const OFFICE_97 = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]); // .doc, .xls, .ppt
+/** True when the first bytes are what the declared type says. Office 2007+ files and archives are all ZIP containers. */
+export function contentMatches(file: Upload) {
+  const head = readFileSync(file.path).subarray(0, 16);
+  const known = SIGNATURES[file.mimetype];
+  if (known) return known(head);
+  if (/zip|openxmlformats/.test(file.mimetype)) return head[0] === 0x50 && head[1] === 0x4b;
+  return /msword|ms-excel|ms-powerpoint/.test(file.mimetype) && head.subarray(0, 8).equals(OFFICE_97);
+}
 export function discard(file?: Upload) { if (file) try { unlinkSync(file.path); } catch { /* gone */ } }
 export const safeName = (n: string) => n.replace(/[^\p{L}\p{N}._ -]/gu, '_').slice(0, 120) || 'file';
 

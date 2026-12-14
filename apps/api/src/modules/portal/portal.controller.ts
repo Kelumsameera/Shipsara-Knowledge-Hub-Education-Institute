@@ -92,6 +92,10 @@ export class PublicController {
     return { data: await this.db.announcement.findMany({ where: { audience: 'PUBLIC', publishAt: { lte: new Date() } }, orderBy: { publishAt: 'desc' }, take: 10, select: { id: true, titleEn: true, titleSi: true, bodyEn: true, bodySi: true, publishAt: true, isEmergency: true } }) };
   }
 
+  /** Which text pages exist, for the sitemap. */
+  @Public() @Get('pages')
+  async pageList() { return { data: await this.db.cmsPage.findMany({ where: { isPublished: true }, select: { slug: true, updatedAt: true }, orderBy: { slug: 'asc' } }) }; }
+
   @Public() @Get('pages/:slug')
   async page(@Param('slug') slug: string) {
     const p = await this.db.cmsPage.findUnique({ where: { slug } });

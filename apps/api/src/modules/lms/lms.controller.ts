@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { Prisma } from '@skh/database';
 import { Auth, AuthContext, Errors, assertBranch, PrismaService, Public, RequirePermissions, ZodPipe, patchOf, audit, emit, hmac, nextDocumentNumber, randomToken, safeEqual, AppError } from '../../common/core';
 import { AccessService } from '../../common/access.service';
+import { contentMatches } from '../../common/files';
 import { isDeployed } from '../../env';
 import { partPlan } from '../../common/objectStore';
 import { resolveStorage } from '../../common/storage';
@@ -68,6 +69,24 @@ const courseBody = z.object({
 });
 const sectionBody = z.object({ titleEn: z.string().trim().min(1).max(200), titleSi: z.string().max(200).optional().nullable(), sortOrder: z.number().int().default(0) });
 const lessonBody = z.object({ sectionId: uuid, titleEn: z.string().trim().min(1).max(200), titleSi: z.string().max(200).optional().nullable(), bodyEn: z.string().max(50_000).optional().nullable(), bodySi: z.string().max(50_000).optional().nullable(), sortOrder: z.number().int().default(0), isPreview: z.boolean().default(false), releaseAt: z.coerce.date().optional().nullable(), durationSec: z.number().int().min(0).optional().nullable() });
+
+/** What the website may show of a published course. Teachers appear only when the institute marked their profile public. */
+const PUBLIC_COURSE = {
+  id: true, slug: true, titleEn: true, titleSi: true, category: true,
+  descriptionEn: true, descriptionSi: true, shortDescriptionEn: true, shortDescriptionSi: true,
+  fullDescriptionEn: true, fullDescriptionSi: true, thumbnailKey: true, coverKey: true,
+  courseFee: true, registrationFee: true, durationTextEn: true, durationTextSi: true,
+  ageRange: true, targetAudienceEn: true, targetAudienceSi: true,
+  entryRequirementsEn: true, entryRequirementsSi: true, objectivesEn: true, objectivesSi: true,
+  syllabusEn: true, syllabusSi: true, deliveryModes: true, association: true,
+  certificatesApplicable: true, assignmentsAvailable: true, examinationsAvailable: true,
+  recordedLessonsAvailable: true, enrollmentOpen: true, isFeatured: true, isFree: true,
+  seoTitleEn: true, seoTitleSi: true, seoDescriptionEn: true, seoDescriptionSi: true,
+  courseTeachers: { where: { teacher: { isPublic: true } }, select: { teacher: { select: { id: true, fullName: true, fullNameSi: true } } } },
+  courseGrades: { select: { grade: { select: { id: true, code: true, nameEn: true, nameSi: true } } } },
+  subject: { select: { nameEn: true, nameSi: true } },
+  grade: { select: { nameEn: true, nameSi: true } },
+} satisfies Prisma.CourseSelect;
 
 @ApiTags('lms')
 @Controller()
@@ -341,6 +360,7 @@ export class LmsController {
   async uploadResource(@Auth() a: AuthContext, @Body(new ZodPipe(z.object({ titleEn: z.string().trim().min(1).max(200), titleSi: z.string().max(200).optional().nullable(), category: z.string().trim().max(60).optional().nullable(), lessonId: uuid.optional().nullable() }))) b: { titleEn: string; titleSi?: string | null; category?: string | null; lessonId?: string | null }, @UploadedFile() file?: Upload) {
     if (!file) throw Errors.badRequest('RESOURCE_FILE_REQUIRED');
     try {
+      if (!contentMatches(file)) throw Errors.badRequest('FILE_CONTENT_MISMATCH');
       if (b.lessonId) { const lesson = await this.courseOfLesson(b.lessonId); await this.assertCourseEditor(a, lesson.section.courseId); }
       const storageKey = `resources/${path.basename(file.path)}`;
       await persistFile(this.db, storageKey, file);
@@ -386,6 +406,7 @@ export class LmsController {
     if (!file || !['thumbnail','cover'].includes(kind)) throw Errors.badRequest('IMAGE_REQUIRED');
     const storageKey = `course-images/${path.basename(file.path)}`;
     try {
+      if (!contentMatches(file)) throw Errors.badRequest('FILE_CONTENT_MISMATCH');
       await persistFile(this.db, storageKey, file);
       await this.db.course.update({ where: { id }, data: kind === 'thumbnail' ? { thumbnailKey: storageKey } : { coverKey: storageKey } });
       await audit(this.db, a, `course.${kind}_uploaded`, 'Course', id, { mime: file.mimetype, size: file.size });
@@ -402,22 +423,7 @@ export class LmsController {
     return { data: await this.db.course.findMany({
       where: { isPublished: true, status: 'PUBLISHED' },
       select: {
-        id: true, slug: true, titleEn: true, titleSi: true, category: true,
-        descriptionEn: true, descriptionSi: true, shortDescriptionEn: true, shortDescriptionSi: true,
-        fullDescriptionEn: true, fullDescriptionSi: true, thumbnailKey: true, coverKey: true,
-        courseFee: true, registrationFee: true, durationTextEn: true, durationTextSi: true,
-        ageRange: true, targetAudienceEn: true, targetAudienceSi: true,
-        entryRequirementsEn: true, entryRequirementsSi: true, objectivesEn: true, objectivesSi: true,
-        syllabusEn: true, syllabusSi: true, deliveryModes: true, association: true,
-        certificatesApplicable: true, assignmentsAvailable: true, examinationsAvailable: true,
-        recordedLessonsAvailable: true, enrollmentOpen: true, isFeatured: true,
-        seoTitleEn: true, seoTitleSi: true, seoDescriptionEn: true, seoDescriptionSi: true,
-        isFree: true,
-        teacher: { select: { fullName: true, fullNameSi: true } },
-        courseTeachers: { include: { teacher: { select: { id: true, fullName: true, fullNameSi: true } } } },
-        courseGrades: { include: { grade: { select: { id: true, code: true, nameEn: true, nameSi: true } } } },
-        subject: { select: { nameEn: true, nameSi: true } },
-        grade: { select: { nameEn: true, nameSi: true } },
+        ...PUBLIC_COURSE,
         packageItems: { where: { package: { isActive: true } }, select: { package: { select: { id: true, nameEn: true, nameSi: true, price: true, type: true, durationDays: true } } } },
       },
       orderBy: [{ isFeatured: 'desc' }, { titleEn: 'asc' }],
@@ -428,12 +434,8 @@ export class LmsController {
   async publicCourse(@Param('slug') slug: string) {
     const course = await this.db.course.findFirst({
       where: { slug, isPublished: true, status: 'PUBLISHED' },
-      include: {
-        teacher: { select: { id: true, fullName: true, fullNameSi: true, bio: true, bioSi: true } },
-        courseTeachers: { include: { teacher: { select: { id: true, fullName: true, fullNameSi: true, bio: true, bioSi: true } } } },
-        courseGrades: { include: { grade: { select: { id: true, code: true, nameEn: true, nameSi: true } } } },
-        subject: { select: { id: true, nameEn: true, nameSi: true } },
-        grade: { select: { id: true, nameEn: true, nameSi: true } },
+      select: {
+        ...PUBLIC_COURSE,
         sections: { orderBy: { sortOrder: 'asc' }, select: { id: true, titleEn: true, titleSi: true, sortOrder: true, lessons: { orderBy: { sortOrder: 'asc' }, select: { id: true, titleEn: true, titleSi: true, isPreview: true } } } },
       },
     });
@@ -446,7 +448,8 @@ export class LmsController {
     if (!['thumbnail','cover'].includes(kind)) throw Errors.notFound();
     const course = await this.db.course.findFirst({ where: { slug, isPublished: true, status: 'PUBLISHED' }, select: kind === 'thumbnail' ? { thumbnailKey: true } : { coverKey: true } });
     const key = kind === 'thumbnail' ? (course as { thumbnailKey?: string | null } | null)?.thumbnailKey : (course as { coverKey?: string | null } | null)?.coverKey;
-    if (!course || !key) throw Errors.notFound();
+    // coverKey is also an editable text field, so only files of this folder may ever be served without a login.
+    if (!course || !key?.startsWith('course-images/')) throw Errors.notFound();
     const ext = path.extname(key).toLowerCase();
     await sendStored(this.db, res, key, `course-${kind}${ext}`, ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg', { inline: true, cache: 'public, max-age=300' });
   }

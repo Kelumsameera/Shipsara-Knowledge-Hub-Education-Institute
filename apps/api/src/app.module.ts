@@ -42,6 +42,7 @@ import { UiController } from "./modules/portal/ui.controller";
 import { AccessAdminController } from "./modules/portal/admin.controller";
 import { CommunicationController } from "./modules/portal/communication.controller";
 import { SettingsController } from "./modules/portal/settings.controller";
+import { SiteContentController } from "./modules/portal/site-content.controller";
 import { StorageController } from "./modules/portal/storage.controller";
 import { SupportController } from "./modules/portal/support.controller";
 import { DocumentsController } from "./modules/documents/documents.controller";
@@ -81,6 +82,7 @@ import { HelpController } from "./modules/help/help.controller";
     AccessAdminController,
     CommunicationController,
     SettingsController,
+    SiteContentController,
     StorageController,
     SupportController,
     DocumentsController,
