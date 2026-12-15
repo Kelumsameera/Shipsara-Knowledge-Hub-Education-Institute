@@ -78,3 +78,13 @@
   color: var(--success);
   font-size: 1.15rem;
 }
+
+/* Six large buttons: purpose × arrival / departure. */
+.visit-quick { display: grid; gap: 0.5rem; }
+.visit-quick h2 { margin: 0; font-size: 1.1rem; }
+.visit-quick p { margin: 0; color: var(--muted-fg); font-size: 0.9rem; }
+.visit-quick-row { display: grid; grid-template-columns: minmax(9rem, 1fr) 1fr 1fr; gap: 0.5rem; align-items: center; }
+.visit-quick-row .btn { min-height: 48px; border: 1.5px solid var(--border); background: var(--card); color: var(--fg); font-weight: 700; }
+.visit-quick-in[aria-pressed='true'] { background: var(--success); border-color: var(--success); color: #fff; }
+.visit-quick-out[aria-pressed='true'] { background: var(--danger); border-color: var(--danger); color: #fff; }
+@media (max-width: 520px) { .visit-quick-row { grid-template-columns: 1fr 1fr; } .visit-quick-row b { grid-column: 1 / -1; } }

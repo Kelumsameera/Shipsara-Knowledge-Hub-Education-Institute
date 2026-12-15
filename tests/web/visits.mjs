@@ -4,6 +4,15 @@ try {
   await signInPage(page, 'admin@dev.skh.local', '/visits');
   const button = (name) => page.getByRole('button', { name, exact: true });
   const field = (name) => page.getByLabel(name, { exact: true });
+  const quick = page.locator('.visit-quick-row .btn');
+  await quick.first().waitFor();
+  check('six purpose buttons', (await quick.count()) === 6 && (await quick.evaluateAll((b) => b.every((x) => !x.disabled))));
+  await page.locator('.visit-quick-row').nth(1).getByRole('button', { name: 'Departure', exact: true }).click();
+  check(
+    'departure button picks practical',
+    (await page.locator('.visit-fields select').first().locator('option:checked').textContent()) === 'Practical session' &&
+      (await page.locator('.visit-quick-row').nth(1).locator('[aria-pressed="true"]').count()) === 1,
+  );
   await page.locator('.visit-fields select').first().selectOption({ label: 'Practical session' });
   await field('Location').fill('Practice room');
   await field('Student name, ID or QR').fill('SKH-2026-000001');

@@ -104,6 +104,8 @@ export function errorMessage(e: unknown, t: (k: string) => string) {
     const m = Array.isArray(e.details) ? (e.details as { message?: string }[]).find((d) => typeof d?.message === 'string' && /^validation\.[a-zA-Z]+$/.test(d.message))?.message : undefined;
     return t(m ?? 'validation.required');
   }
+  if (c === 'VISIT_ALREADY_ACTIVE') return t('visits.alreadyIn');
+  if (c === 'NOT_CHECKED_IN') return t('visits.notIn');
   if (c === 'CONTACT_IN_USE') return t('errors.contactInUse');
   if (c === 'GUARDIAN_IS_STAFF') return t('errors.guardianIsStaff');
   if (c === 'CLASS_INVALID') return t('errors.classInvalid');

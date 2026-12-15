@@ -13,6 +13,13 @@ type Lookup = {
   sessions: { id: string; startsAt: string; class: { nameEn: string; nameSi: string } }[];
 };
 type Action = 'CHECK_IN' | 'CHECK_OUT' | 'CHANGE_TYPE';
+type Mode = 'CHECK_IN' | 'CHECK_OUT';
+/** The three everyday purposes, each with an arrival and a departure button. */
+const QUICK = [
+  ['REGULAR_CLASS', 'visits.qClass'],
+  ['PRACTICAL', 'visits.qPractical'],
+  ['SELF_STUDY', 'visits.qStudy'],
+] as const;
 type Result = { status: string; at: string; checkOutAllowedAt?: string };
 
 /** Purpose and place of this desk, kept on the device so staff do not choose them again every time. */
@@ -117,6 +124,7 @@ export function VisitScanner({ types }: { types: Purpose[] }) {
     [location, setLocation] = useState(() => desk().location ?? ''),
     [query, setQuery] = useState(''),
     [reason, setReason] = useState('');
+  const [mode, setMode] = useState<Mode | null>(null);
   const [fast, setFast] = useState(false),
     [camera, setCamera] = useState(false),
     [busy, setBusy] = useState(false);
@@ -175,7 +183,8 @@ export function VisitScanner({ types }: { types: Purpose[] }) {
     const key = value.trim(),
       isQr = /^(D1|C1)\./.test(key);
     if (!key) return;
-    const quick = isQr && fast && !!purpose && !!location.trim();
+    const chosen = isQr && !!mode && !!purpose && !!location.trim();
+    const quick = chosen || (isQr && fast && !!purpose && !!location.trim());
     void run(async () => {
       setSelected(null);
       setMatches([]);
@@ -196,7 +205,17 @@ export function VisitScanner({ types }: { types: Purpose[] }) {
       setQr(isQr ? key : '');
       // The server refuses a departure before the minimum stay, so a card shown twice is not a departure.
       if (quick) {
-        await record(person, key, person.presence ? 'CHECK_OUT' : 'CHECK_IN');
+        const same = person.presence?.visitType.id === purpose;
+        const action: Action = !chosen
+          ? person.presence
+            ? 'CHECK_OUT'
+            : 'CHECK_IN'
+          : mode === 'CHECK_OUT'
+            ? 'CHECK_OUT'
+            : person.presence && !same
+              ? 'CHANGE_TYPE'
+              : 'CHECK_IN';
+        await record(person, key, action);
         setSelected(null);
       }
     });
@@ -216,10 +235,43 @@ export function VisitScanner({ types }: { types: Purpose[] }) {
     manualOk = !!qr || reason.trim().length >= 3;
   return (
     <div className="panel stack">
+      <section className="visit-quick" aria-label={t('visits.quick')}>
+        <h2>{t('visits.quick')}</h2>
+        <p>{t('visits.quickHint')}</p>
+        {QUICK.map(([code, label]) => {
+          const type = types.find((p) => p.code === code && p.isActive);
+          return (
+            <div className="visit-quick-row" key={code}>
+              <b>{t(label)}</b>
+              {(['CHECK_IN', 'CHECK_OUT'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={'btn visit-quick-' + (m === 'CHECK_IN' ? 'in' : 'out')}
+                  aria-pressed={!!type && mode === m && purpose === type.id}
+                  disabled={!type}
+                  title={type ? undefined : t('visits.qMissing')}
+                  onClick={() => {
+                    setPurpose(type!.id);
+                    setMode(m);
+                    setFast(false);
+                    if (location.trim()) setCamera(true);
+                  }}
+                >
+                  {t(m === 'CHECK_IN' ? 'visits.qIn' : 'visits.qOut')}
+                </button>
+              ))}
+            </div>
+          );
+        })}
+      </section>
       <div className="visit-fields">
         <label>
           {t('visits.purpose')}
-          <select aria-label={t('visits.purpose')} value={purpose} onChange={(e) => setPurpose(e.target.value)}>
+          <select aria-label={t('visits.purpose')} value={purpose} onChange={(e) => {
+            setPurpose(e.target.value);
+            setMode(null);
+          }}>
             <option value="">—</option>
             {types.map((p) => (
               <option key={p.id} value={p.id}>
@@ -238,7 +290,10 @@ export function VisitScanner({ types }: { types: Purpose[] }) {
           type="checkbox"
           disabled={!ready}
           checked={fast && ready}
-          onChange={(e) => setFast(e.target.checked)}
+          onChange={(e) => {
+            setFast(e.target.checked);
+            if (e.target.checked) setMode(null);
+          }}
         />{' '}
         {t('visits.fast')}
       </label>
