@@ -14,6 +14,15 @@ export interface SendResult {
   segments?: number;
 }
 export class PermanentError extends Error {}
+/**
+ * The provider may already have accepted the message (timeout, dropped connection, unreadable answer) and has no
+ * idempotency key, so sending again could reach the recipient twice. Never retried automatically; staff decide.
+ */
+export class UnknownResultError extends PermanentError {
+  constructor(detail: string) { super(`SEND_RESULT_UNKNOWN: ${detail}`); }
+}
+/** Connection failures that happen before any request leaves this host: certainly not sent, safe to retry. */
+const NOT_SENT = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT']);
 
 /** key: stable idempotency key (the delivery id) so a retry after an ambiguous result is not sent twice by the relay. */
 export interface Adapter { send(target: string, subject: string | null, body: string, key?: string): Promise<SendResult> }
@@ -40,18 +49,29 @@ class DevAdapter implements Adapter {
  * Notify.lk HTTP API (https://developer.notify.lk). Response "success" means the message was accepted,
  * which we record as SENT — not DELIVERED. PENDING LIVE VERIFICATION with real credentials.
  */
-class NotifyLkAdapter implements Adapter {
+export class NotifyLkAdapter implements Adapter {
   constructor(private userId: string, private apiKey: string, private senderId: string) {}
   async send(target: string, _s: string | null, body: string): Promise<SendResult> {
     const to = target.replace(/^\+/, '');
     const qs = new URLSearchParams({ user_id: this.userId, api_key: this.apiKey, sender_id: this.senderId, to, message: body });
     if (/[\u0080-￿]/.test(body)) qs.set('type', 'unicode');
-    const r = await fetch(`https://app.notify.lk/api/v1/send?${qs}`, { method: 'GET', signal: AbortSignal.timeout(15_000) });
-    const json = (await r.json().catch(() => ({}))) as { status?: string; data?: unknown; message?: string };
-    // A wrong key, a timeout or rate limiting says nothing about this message, so those are retried.
-    if (r.status >= 400 && r.status < 500 && ![401, 403, 408, 429].includes(r.status)) throw new PermanentError(`notify.lk ${r.status}: ${json.message ?? ''}`);
-    if (!r.ok || json.status !== 'success') throw new Error(`notify.lk error: ${r.status} ${json.message ?? json.status ?? ''}`);
-    return { status: 'SENT', provider: 'notify.lk', segments: smsSegments(body) };
+    let r: Response;
+    try {
+      r = await fetch(`https://app.notify.lk/api/v1/send?${qs}`, { method: 'GET', signal: AbortSignal.timeout(15_000) });
+    } catch (e) {
+      const cause = (e as { cause?: { code?: string; errors?: { code?: string }[] } }).cause;
+      const code = cause?.code ?? cause?.errors?.[0]?.code ?? (e as Error).name;
+      if (NOT_SENT.has(code)) throw new Error(`notify.lk unreachable: ${code}`);
+      throw new UnknownResultError(`notify.lk ${code}`);
+    }
+    const json = (await r.json().catch(() => null)) as { status?: string; data?: unknown; message?: string } | null;
+    if (r.ok && json?.status === 'success') return { status: 'SENT', provider: 'notify.lk', segments: smsSegments(body) };
+    // A wrong key or rate limiting is refused before sending and says nothing about this message, so those are retried.
+    if ([401, 403, 429].includes(r.status)) throw new Error(`notify.lk error: ${r.status} ${json?.message ?? ''}`);
+    if (r.status >= 400 && r.status < 500 && r.status !== 408) throw new PermanentError(`notify.lk ${r.status}: ${json?.message ?? ''}`);
+    // Only an explicit refusal proves that nothing was sent.
+    if (json?.status === 'error') throw new Error(`notify.lk error: ${r.status} ${json.message ?? ''}`);
+    throw new UnknownResultError(`notify.lk ${r.status}`);
   }
 }
 

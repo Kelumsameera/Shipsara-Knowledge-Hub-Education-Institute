@@ -8,7 +8,7 @@
  */
 import { PrismaClient, Prisma } from '@skh/database';
 import { buildAdapters, loadAdapters } from './adapters';
-import { runEvent, deliverOne, backoffMs } from './dispatch';
+import { runEvent, deliverOne, closeInterruptedSms, backoffMs } from './dispatch';
 import { occurrences, missingOccurrences, existingRange, colomboDate } from '@skh/config';
 import { hostname } from 'node:os';
 
@@ -63,6 +63,8 @@ async function processOutbox(): Promise<number> {
 
 async function processDeliveries(): Promise<number> {
   const adapters = await freshAdapters();
+  const unknown = await closeInterruptedSms(db);
+  if (unknown) log('sms.result_unknown', { count: unknown });
   const claimed = await db.$queryRaw<{ id: string }[]>`
     UPDATE "NotificationDelivery" SET status = 'PROCESSING', attempts = attempts + 1, "nextAttemptAt" = now() + interval '5 minutes'
     WHERE id IN (SELECT id FROM "NotificationDelivery"

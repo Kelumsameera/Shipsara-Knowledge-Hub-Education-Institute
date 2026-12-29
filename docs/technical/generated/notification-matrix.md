@@ -11,9 +11,9 @@ Recipient and channel columns are derived by static analysis of the handler sour
 | `visit.arrival` | — | — | In-app, Email (if address saved) |
 | `visit.departure` | — | — | In-app, Email (if address saved) |
 | `visit.extended` | — | — | In-app, Email (if address saved) |
-| `attendance.check_in` | ATTENDANCE_CHECK_IN, STUDENT_ATTENDANCE_CHECK_IN | Verified guardians with attendance alerts on; Student (own account) | In-app, SMS, Push |
-| `attendance.check_out` | ATTENDANCE_CHECK_OUT, STUDENT_ATTENDANCE_CHECK_OUT | Verified guardians with attendance alerts on; Student (own account) | In-app, SMS, Push |
-| `attendance.absent` | STUDENT_ATTENDANCE_ABSENT, ATTENDANCE_ABSENT | Verified guardians with attendance alerts on; Student (own account) | In-app, SMS, Push |
+| `attendance.check_in` | ATTENDANCE_CHECK_IN, STUDENT_ATTENDANCE_CHECK_IN | Verified guardians with attendance alerts on; Student (own account) | In-app, Push |
+| `attendance.check_out` | ATTENDANCE_CHECK_OUT, STUDENT_ATTENDANCE_CHECK_OUT | Verified guardians with attendance alerts on; Student (own account) | In-app, Push |
+| `attendance.absent` | STUDENT_ATTENDANCE_ABSENT, ATTENDANCE_ABSENT | Verified guardians with attendance alerts on; Student (own account) | In-app, Push |
 | `enrollment.confirmed` | ENROLLMENT_CONFIRMED | Verified guardians; Student (own account) | In-app, Push, Email (if address saved) |
 | `payment.completed` | PAYMENT_RECEIVED | Verified guardians | In-app, Push, Email (if address saved) |
 | `results.published` | RESULTS_PUBLISHED | Verified guardians allowed to view results; Student (own account) | In-app, Push, Email (if address saved) |
@@ -26,11 +26,11 @@ Recipient and channel columns are derived by static analysis of the handler sour
 | `auth.contact_verify` | CONTACT_VERIFY | The address being verified (email or phone) | SMS or Email (the address being verified) |
 | `certificate.issued` | CERTIFICATE_ISSUED | Verified guardians; Student (own account) | In-app, Push, Email (if address saved) |
 | `class.reminder` | CLASS_REMINDER | Verified guardians; Student (own account) | In-app, Push, Email (if address saved) |
-| `class.cancelled` | CLASS_CANCELLED | Enrolled students (own account) + their verified guardians | In-app, SMS, Push, Email (if address saved) |
-| `class.added` | CLASS_ADDED | Enrolled students (own account) + their verified guardians | In-app, SMS, Push, Email (if address saved) |
-| `class.rescheduled` | CLASS_RESCHEDULED | Enrolled students (own account) + their verified guardians | In-app, SMS, Push, Email (if address saved) |
-| `schedule.paused` | CLASS_PAUSED | Enrolled students (own account) + their verified guardians | In-app, SMS, Push, Email (if address saved) |
-| `schedule.resumed` | CLASS_RESUMED | Enrolled students (own account) + their verified guardians | In-app, SMS, Push, Email (if address saved) |
+| `class.cancelled` | CLASS_CANCELLED | Enrolled students (own account) + their verified guardians | In-app, Push, Email (if address saved) |
+| `class.added` | CLASS_ADDED | Enrolled students (own account) + their verified guardians | In-app, Push, Email (if address saved) |
+| `class.rescheduled` | CLASS_RESCHEDULED | Enrolled students (own account) + their verified guardians | In-app, Push, Email (if address saved) |
+| `schedule.paused` | CLASS_PAUSED | Enrolled students (own account) + their verified guardians | In-app, Push, Email (if address saved) |
+| `schedule.resumed` | CLASS_RESUMED | Enrolled students (own account) + their verified guardians | In-app, Push, Email (if address saved) |
 | `user.invited` | INVITE_STUDENT, INVITE_STAFF, INVITE_PARENT | The account holder | SMS, Email (if address saved) |
 | `auth.password_changed` | PASSWORD_CHANGED | The account holder | In-app, SMS, Email (if address saved) |
 | `student.registered` | REGISTRATION_RECEIVED | Applicant / guardian email addresses from the form | Email |

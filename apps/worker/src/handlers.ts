@@ -23,6 +23,20 @@ async function guardiansOf(tx: Tx, studentId: string, attendanceOnly = false) {
   });
 }
 
+/**
+ * Remembers which phones one message has been queued for, so guardians who share a phone get one SMS, not one each.
+ * A phone counts as used only once an SMS is really queued: if the first guardian switched SMS off, the next still gets it.
+ */
+function smsOnce(tx: Tx) {
+  const used = new Set<string>();
+  return {
+    channel: (phone: string | null | undefined) => (phone && used.has(phone) ? [] : [{ channel: 'SMS' as const, target: phone }]),
+    async sent(row: { id: string } | null, phone: string | null | undefined) {
+      if (row && phone && !used.has(phone) && await tx.notificationDelivery.count({ where: { notificationId: row.id, channel: 'SMS', status: { not: 'SKIPPED' } } })) used.add(phone);
+    },
+  };
+}
+
 async function className(tx: Tx, sessionOrClass: { sessionId?: string; classId?: string }) {
   if (sessionOrClass.sessionId) {
     const s = await tx.classSession.findUniqueOrThrow({ where: { id: sessionOrClass.sessionId }, include: { class: true } });
@@ -47,11 +61,13 @@ async function classFamilies(tx: Tx, classId: string) {
   return [...out.values()];
 }
 async function tellFamilies(tx: Tx, classId: string, event: string, key: string, vars: (l: Locale) => Record<string, string>) {
+  const once = smsOnce(tx);
   for (const r of await classFamilies(tx, classId)) {
-    await notify(tx, {
+    const row = await notify(tx, {
       userId: r.userId, event, dedupeKey: `${key}:${r.userId}`, vars: vars(r.locale),
-      channels: [...(r.sms ? [{ channel: 'SMS' as const, target: r.sms }] : []), ...(await pushTargets(tx, r.userId))],
+      channels: [...(r.sms ? once.channel(r.sms) : []), ...(await pushTargets(tx, r.userId))],
     });
+    await once.sent(row, r.sms);
   }
 }
 type Audience = { id: string; audience: string; classId: string | null; branchId: string | null };
@@ -77,20 +93,19 @@ const studentName = (s: { preferredName: string | null; fullNameEn: string; full
 async function visitNotice(tx: Tx, p: Payload, event: 'VISIT_ARRIVAL' | 'VISIT_DEPARTURE' | 'VISIT_EXTENDED') {
   const visit = await tx.visit.findUniqueOrThrow({ where: { id: p.visitId }, include: { student: true } });
   if (visit.status === 'CANCELLED' || (event === 'VISIT_EXTENDED' && visit.status !== 'ACTIVE')) return;
-  const targets = new Set<string>();
+  const once = smsOnce(tx);
   for (const link of await guardiansOf(tx, visit.studentId, true)) {
     const user = link.guardian.user!;
     const locale = user.locale as Locale;
     const phone = link.guardian.phone;
-    const sms = phone && !targets.has(phone);
     const row = await notify(tx, {
       userId: user.id, event, dedupeKey: p.eventId + ':' + user.id, email: false,
       vars: { studentName: studentName(visit.student, locale), time: timeFor(p.at, locale),
         purpose: locale === 'si' ? p.purposeSi : p.purposeEn },
-      channels: sms ? [{ channel: 'SMS', target: phone }] : [],
+      channels: phone ? once.channel(phone) : [],
       data: { visitId: visit.id, studentId: visit.studentId },
     });
-    if (row && sms && await tx.notificationDelivery.count({ where: { notificationId: row.id, channel: 'SMS', status: { not: 'SKIPPED' } } })) targets.add(phone);
+    await once.sent(row, phone);
   }
 }
 
@@ -107,16 +122,18 @@ async function attendance(tx: Tx, p: Payload, event: 'ATTENDANCE_CHECK_IN' | 'AT
       data: { sessionId: p.sessionId, delayed: !!p.delayed },
     });
   }
+  const once = smsOnce(tx);
   for (const g of await guardiansOf(tx, p.studentId, true)) {
     const u = g.guardian.user!;
     const l = u.locale as Locale;
     const delayedNote = p.delayed ? ` ${t(l, 'notifications.ATTENDANCE_DELAYED_NOTE')}` : '';
-    await notify(tx, {
+    const row = await notify(tx, {
       userId: u.id, event, dedupeKey: `${p.eventId}:${u.id}`,
       vars: { studentName: studentName(student, l), className: l === 'si' ? cls.si : cls.en, time: timeFor(p.at, l) + '' },
-      channels: [{ channel: 'SMS', target: g.guardian.phone }, ...(await pushTargets(tx, u.id))],
+      channels: [...once.channel(g.guardian.phone), ...(await pushTargets(tx, u.id))],
       data: { studentId: p.studentId, sessionId: p.sessionId, delayed: !!p.delayed },
     });
+    await once.sent(row, g.guardian.phone);
     if (delayedNote) {
       // Append the "sent late" note so parents are never misled about timing.
       const n = await tx.notification.findUniqueOrThrow({ where: { dedupeKey: `${p.eventId}:${u.id}` } });
@@ -169,13 +186,15 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
         channels: await pushTargets(tx, student.userId), email: false, data: { sessionId: p.sessionId },
       });
     }
+    const once = smsOnce(tx);
     for (const g of await guardiansOf(tx, p.studentId, true)) {
       const u = g.guardian.user!, l = u.locale as Locale;
-      await notify(tx, {
+      const row = await notify(tx, {
         userId: u.id, event: 'ATTENDANCE_ABSENT', dedupeKey: `absent:${p.sessionId}:${p.studentId}:${u.id}`,
         vars: { studentName: studentName(student, l), className: l === 'si' ? cls.si : cls.en, date: dateFor(cls.session!.startsAt, l) },
-        channels: [{ channel: 'SMS', target: g.guardian.phone }, ...(await pushTargets(tx, u.id))],
+        channels: [...once.channel(g.guardian.phone), ...(await pushTargets(tx, u.id))],
       });
+      await once.sent(row, g.guardian.phone);
     }
   },
 
@@ -239,9 +258,14 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
   'announcement.published': async (tx, p) => {
     const ann = await tx.announcement.findUnique({ where: { id: String(p.announcementId) } });
     if (!ann) return;
-    const ids = (await announcementRecipients(tx, ann)).map((u) => u.id);
+    const recipients = await announcementRecipients(tx, ann);
+    const ids = recipients.map((u) => u.id);
+    // Decided here, over the whole audience: accounts sharing a phone can land in different jobs. Urgent messages ignore
+    // preferences, so the first account always keeps the SMS.
+    const phones = new Set<string>(), shared = new Set<string>();
+    for (const u of recipients) if (u.phone) { if (phones.has(u.phone)) shared.add(u.id); else phones.add(u.phone); }
     const jobs: Prisma.OutboxEventCreateManyInput[] = [];
-    for (let i = 0; i < ids.length; i += ANNOUNCEMENT_CHUNK) jobs.push({ type: 'announcement.deliver', payload: { announcementId: ann.id, userIds: ids.slice(i, i + ANNOUNCEMENT_CHUNK) }, dedupeKey: `announcement:${ann.id}:${i / ANNOUNCEMENT_CHUNK}` });
+    for (let i = 0; i < ids.length; i += ANNOUNCEMENT_CHUNK) jobs.push({ type: 'announcement.deliver', payload: { announcementId: ann.id, userIds: ids.slice(i, i + ANNOUNCEMENT_CHUNK), noSmsIds: ids.slice(i, i + ANNOUNCEMENT_CHUNK).filter((id) => shared.has(id)) }, dedupeKey: `announcement:${ann.id}:${i / ANNOUNCEMENT_CHUNK}` });
     if (jobs.length) await tx.outboxEvent.createMany({ data: jobs, skipDuplicates: true });
   },
 
@@ -249,12 +273,13 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
   'announcement.deliver': async (tx, p) => {
     const ann = await tx.announcement.findUnique({ where: { id: String(p.announcementId) } });
     if (!ann) return; // deleted before this part was sent
+    const noSms = new Set((p.noSmsIds ?? []) as string[]);
     for (const u of await announcementRecipients(tx, ann, p.userIds as string[])) {
       const si = u.locale === 'si';
       await notify(tx, {
         userId: u.id, event: ann.isEmergency ? 'ANNOUNCEMENT_URGENT' : 'ANNOUNCEMENT', dedupeKey: `announcement:${ann.id}:${u.id}`, data: { announcementId: ann.id },
         vars: { title: si ? ann.titleSi ?? ann.titleEn : ann.titleEn, body: (si ? ann.bodySi ?? ann.bodyEn : ann.bodyEn).slice(0, 300) },
-        channels: [...await pushTargets(tx, u.id), ...(ann.isEmergency ? [{ channel: 'SMS' as const, target: u.phone }] : [])],
+        channels: [...await pushTargets(tx, u.id), ...(ann.isEmergency && !noSms.has(u.id) ? [{ channel: 'SMS' as const, target: u.phone }] : [])],
       });
     }
   },
@@ -271,18 +296,26 @@ export const handlers: Record<string, (tx: Tx, p: Payload) => Promise<void>> = {
   /** Invitation delivery for newly approved students and their guardians. */
   'student.approved': async (tx, p) => {
     const student = await tx.student.findUniqueOrThrow({ where: { id: p.studentId }, include: { guardians: { include: { guardian: true } } } });
-    for (const inv of (p.invites ?? []) as { userId: string; token: string }[]) {
+    const invites = (p.invites ?? []) as { userId: string; token: string }[];
+    const linkOf = (token: string) => `${web()}/invite?token=${encodeURIComponent(token)}`;
+    // Most students have no phone of their own. When their invitation would go to a guardian who is invited here too,
+    // that guardian gets one SMS with both links instead of two messages a second apart.
+    const studentInvite = invites.find((i) => i.userId === student.userId);
+    const studentPhone = student.phone ?? student.guardians.find((g) => g.isPrimary)?.guardian.phone;
+    const familyUserId = studentInvite && studentPhone
+      ? student.guardians.find((g) => g.guardian.phone === studentPhone && invites.some((i) => i.userId === g.guardian.userId))?.guardian.userId : null;
+    for (const inv of invites) {
       const user = await tx.user.findUniqueOrThrow({ where: { id: inv.userId } });
       const l = user.locale as Locale;
       const isStudent = user.id === student.userId;
       const guardian = student.guardians.find((g) => g.guardian.userId === user.id)?.guardian;
-      // Students often have no phone/email: their invitation goes to the guardian's phone as well.
-      const phone = isStudent ? student.phone ?? student.guardians.find((g) => g.isPrimary)?.guardian.phone : guardian?.phone ?? user.phone;
+      const phone = isStudent ? studentPhone : guardian?.phone ?? user.phone;
+      const both = !isStudent && user.id === familyUserId;
       const email = isStudent ? student.email : guardian?.email ?? user.email;
       await notify(tx, {
-        userId: user.id, event: isStudent ? 'INVITE_STUDENT' : 'INVITE_PARENT', dedupeKey: `invite:${p.studentId}:${user.id}`, inApp: false,
-        vars: { studentName: studentName(student, l), studentNo: p.studentNo, link: `${web()}/invite?token=${encodeURIComponent(inv.token)}` },
-        channels: [{ channel: 'SMS', target: phone }, { channel: 'EMAIL', target: email }],
+        userId: user.id, event: isStudent ? 'INVITE_STUDENT' : both ? 'INVITE_FAMILY' : 'INVITE_PARENT', dedupeKey: `invite:${p.studentId}:${user.id}`, inApp: false,
+        vars: { studentName: studentName(student, l), studentNo: p.studentNo, link: linkOf(inv.token), ...(both ? { studentLink: linkOf(studentInvite!.token) } : {}) },
+        channels: [...(isStudent && familyUserId ? [] : [{ channel: 'SMS' as const, target: phone }]), { channel: 'EMAIL', target: email }],
       });
     }
   },

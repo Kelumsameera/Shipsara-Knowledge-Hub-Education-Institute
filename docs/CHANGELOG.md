@@ -1,3 +1,10 @@
+# 29 December 2026
+
+- SMS: approving a student without their own phone sends the parent one message with both account links, not two messages.
+- SMS: a message is sent at most once. When Notify.lk's answer is lost (timeout, dropped connection, restart while sending) the delivery is shown as FAILED with `SEND_RESULT_UNKNOWN` instead of being sent again automatically. Check with the family or the Notify.lk log before pressing Retry.
+- SMS: a database error after a successful send no longer queues the message again.
+- SMS: guardians who share one phone number receive one SMS per attendance, timetable or emergency message; each still gets the in-app notice.
+
 # 15 December 2026
 
 - Shared heartbeat validation across both administrative health views.

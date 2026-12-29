@@ -54,6 +54,8 @@ const link = await waitFor(() => {
   return null;
 });
 check('parent invitation sent by SMS adapter (Sinhala)', !!link);
+const inviteSms = (await call('GET', '/notifications/deliveries?channel=SMS&pageSize=100', admin)).body.data.filter((x) => x.target === phone);
+check('approval sends one invitation SMS to the shared family phone', inviteSms.length === 1 && inviteSms[0].notification.event === 'INVITE_FAMILY', JSON.stringify(inviteSms));
 const insp = await call('GET', `/auth/invitation/${link}`);
 check('invitation inspect', insp.status === 200, JSON.stringify(insp.body));
 check('weak password rejected', (await call('POST', '/auth/invitation/accept', null, { token: link, password: 'short' })).status === 400);

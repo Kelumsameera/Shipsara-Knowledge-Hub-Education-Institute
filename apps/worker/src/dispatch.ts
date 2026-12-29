@@ -5,7 +5,7 @@
  */
 import { Prisma, type PrismaClient } from '@skh/database';
 import { handlers, SECRET_FIELDS } from './handlers';
-import { loadAdapters, PermanentError, type Adapter } from './adapters';
+import { loadAdapters, PermanentError, type Adapter, type SendResult } from './adapters';
 
 /** With backoffMs this covers provider outages of about three hours; a bad recipient still fails at once (PermanentError). */
 export const MAX_DELIVERY_ATTEMPTS = 10;
@@ -35,6 +35,32 @@ async function staleReminder(db: PrismaClient, n: { event: string; data: Prisma.
   return s.startsAt <= new Date() ? 'CLASS_STARTED' : null;
 }
 
+/** lastError marker while a provider call is in progress. If it is still there after the lease, the result is unknown. */
+export const SENDING = 'SENDING';
+
+/** Stores a provider's acceptance. The message is already out, so a database error here must never lead to a second send. */
+async function recordSent(save: () => Promise<unknown>, waits = [200, 1000, 3000]) {
+  for (let i = 0; ; i++) {
+    try { await save(); return; }
+    catch (e) {
+      if (i >= waits.length) throw e;
+      await new Promise((r) => setTimeout(r, waits[i]));
+    }
+  }
+}
+
+/**
+ * SMS has no idempotency key. If the process stopped between calling the provider and saving the result, the message
+ * may have arrived, so it is reported as FAILED for staff to check instead of being sent again.
+ */
+export async function closeInterruptedSms(db: PrismaClient): Promise<number> {
+  const r = await db.notificationDelivery.updateMany({
+    where: { channel: 'SMS', status: 'PROCESSING', lastError: SENDING, nextAttemptAt: { lte: new Date() } },
+    data: { status: 'FAILED', lastError: 'SEND_RESULT_UNKNOWN: interrupted while sending' },
+  });
+  return r.count;
+}
+
 /** Sends one already-claimed delivery and records the outcome (retry with backoff, or FAILED). */
 export async function deliverOne(db: PrismaClient, id: string, adapters: Adapters): Promise<'SENT' | 'RETRY' | 'FAILED' | 'SKIPPED'> {
   const d = await db.notificationDelivery.findUniqueOrThrow({ where: { id }, include: { notification: { select: { category: true, event: true, data: true } } } });
@@ -44,18 +70,16 @@ export async function deliverOne(db: PrismaClient, id: string, adapters: Adapter
     return 'SKIPPED';
   }
   const adapter = adapters[d.channel as 'EMAIL' | 'SMS' | 'PUSH'];
+  // Take the send itself. A slow batch can outlive its lease; whoever claimed the row later (higher attempts) owns it,
+  // and an SMS whose send has already begun is never started a second time.
+  const mine = await db.notificationDelivery.updateMany({
+    where: { id, status: 'PROCESSING', attempts: d.attempts, ...(d.channel === 'SMS' ? { OR: [{ lastError: null }, { lastError: { not: SENDING } }] } : {}) },
+    data: { lastError: SENDING, nextAttemptAt: new Date(Date.now() + 5 * 60_000) },
+  });
+  if (!mine.count) return 'SKIPPED';
+  let r: SendResult;
   try {
-    const r = await adapter.send(d.target, d.subject, d.body, `delivery:${d.id}`);
-    await db.notificationDelivery.update({
-      where: { id },
-      data: {
-        status: r.status, provider: r.provider, providerMsgId: r.providerMsgId, segments: r.segments, sentAt: new Date(),
-        deliveredAt: r.status === 'DELIVERED' ? new Date() : null, lastError: null,
-        // Single-use links must not sit in the database once sent.
-        ...(d.notification.category === 'ACCOUNT' ? { body: d.body.replace(/https?:\/\/\S+token=\S+/g, '[link removed after sending]') } : {}),
-      },
-    });
-    return 'SENT';
+    r = await adapter.send(d.target, d.subject, d.body, `delivery:${d.id}`);
   } catch (e) {
     const permanent = e instanceof PermanentError || d.attempts >= MAX_DELIVERY_ATTEMPTS;
     const msg = (e as Error).message.slice(0, 500);
@@ -67,13 +91,23 @@ export async function deliverOne(db: PrismaClient, id: string, adapters: Adapter
     console.error(`delivery ${d.channel} ${id} ${permanent ? 'FAILED' : 'retry'}: ${msg}`);
     return permanent ? 'FAILED' : 'RETRY';
   }
+  await recordSent(() => db.notificationDelivery.update({
+    where: { id },
+    data: {
+      status: r.status, provider: r.provider, providerMsgId: r.providerMsgId, segments: r.segments, sentAt: new Date(),
+      deliveredAt: r.status === 'DELIVERED' ? new Date() : null, lastError: null,
+      // Single-use links must not sit in the database once sent.
+      ...(d.notification.category === 'ACCOUNT' ? { body: d.body.replace(/https?:\/\/\S+token=\S+/g, '[link removed after sending]') } : {}),
+    },
+  }));
+  return 'SENT';
 }
 
 /**
  * Immediately process one outbox event and send its external deliveries.
  * Safe to race with the worker: each step only proceeds if its conditional claim succeeds.
- * If the send result is ambiguous (e.g. a timeout after the provider accepted it), the delivery is
- * retried with the same idempotency key, which the email service uses to avoid a second send.
+ * If the send result is ambiguous (e.g. a timeout after the provider accepted it), an email is retried with the same
+ * idempotency key, which the email service uses to avoid a second send; an SMS is not retried (see UnknownResultError).
  */
 export type DispatchResult = { claimed: boolean; notified: number; deliveries: number; sent: number };
 
@@ -114,7 +148,11 @@ export async function dispatchNow(db: PrismaClient, eventId: string, adapters?: 
   const send = async () => {
     const a = adapters ?? (await loadAdapters(db));
     let sent = 0;
-    for (const { id } of claimed) if ((await deliverOne(db, id, a)) === 'SENT') sent++;
+    for (const { id } of claimed) {
+      // One delivery that could not be recorded must not hold back the rest of the batch.
+      try { if ((await deliverOne(db, id, a)) === 'SENT') sent++; }
+      catch (e) { console.error(`delivery ${id} not recorded: ${(e as Error).message.slice(0, 200)}`); }
+    }
     return sent;
   };
   if (opts.deferDelivery) {
